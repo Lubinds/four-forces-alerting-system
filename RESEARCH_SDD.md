@@ -10,7 +10,7 @@ A resident should be able to select a neighborhood and ask, for example, **“Ar
 
 Tavily finds relevant public notices. Claude summarizes the evidence in the resident’s selected language. The brief is informational: it cites sources and never issues its own alerts.
 
-**Scope decision:** v1 is a small Python package plus a CLI, built on the pattern in [`quickstart/claude.py`](quickstart/claude.py). Unlike the quickstart, Claude gets **no tools**: the server runs one Tavily search, then asks Claude for one structured summary. Searches run on demand. The outage topic covers electric power. A FastAPI endpoint and web page are stretch goals.
+**Scope decision:** v1 is a single script, [`fourforces/brief.py`](fourforces/brief.py), in its own folder next to `quickstart/` and `langchain-deepagents/`. It follows the pattern in [`quickstart/claude.py`](quickstart/claude.py) and the repo rule in [AGENTS.md](AGENTS.md): short, hackable, one script showing one idea. Unlike the quickstart, Claude gets **no tools**: the script runs one Tavily search, then asks Claude for one structured summary. Searches run on demand. The outage topic covers electric power. A FastAPI endpoint and web page are stretch goals.
 
 ## 2. Coverage
 
@@ -34,9 +34,13 @@ The user picks a topic, a configured neighborhood or county-wide scope, and a la
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es
 uv run fourforces/brief.py --topic heat --lang ht --json      # county-wide, raw JSON
+uv run fourforces/brief.py --topic storms --no-claude         # Tavily source cards only
+uv run fourforces/brief.py --topic smoke --model claude-opus-5-5
 ```
 
-**HTTP (stretch):** `POST /api/research/brief` with the same fields:
+From Python, as with `ask()` in the quickstart: `from brief import brief; brief("road_closures", area="doral", lang="es")` returns the response as a dict.
+
+**HTTP (stretch):** `POST /api/research/brief` wraps the same `brief()` helper with the same fields:
 
 ```json
 {
@@ -62,7 +66,7 @@ The output displays the source beside each finding. If the search succeeds with 
 | ID | Requirement |
 |---|---|
 | **R1 · Validate scope** | Accept only configured topics, neighborhood IDs and languages. Reject invalid input before calling either provider. |
-| **R2 · Search approved sources** | Call `TavilyClient.search` with a code-built query (under 400 characters), topic-specific `include_domains`, `search_depth="basic"`, `max_results=5`, `include_answer=False` and `include_raw_content=False`. Use `topic="news"` and `time_range` where the topic config asks for it, so results carry a publication date. Store publisher domains, jurisdiction names and freshness windows in the city config. Validate returned hosts and deduplicate before synthesis. See [`.agents/skills/tavily-sdk/references/search.md`](.agents/skills/tavily-sdk/references/search.md). |
+| **R2 · Search approved sources** | Call `TavilyClient.search` with a code-built query (under 400 characters), topic-specific `include_domains`, `search_depth="advanced"` (as in `quickstart/claude.py` and the `tavily-search` skill; 2 credits per search), `max_results=5`, `include_answer=False`, `include_raw_content=False` and `include_usage=True`. Use `topic="news"` and `time_range` where the topic config asks for it, so results carry a publication date. Store publisher domains, jurisdiction names and freshness windows in the city config. Validate returned hosts and deduplicate before synthesis. Map Tavily errors (invalid key, usage limit, timeout) to `search_state="unavailable"`. Read [`.agents/skills/tavily-sdk/SKILL.md`](.agents/skills/tavily-sdk/SKILL.md) and [`references/search.md`](.agents/skills/tavily-sdk/references/search.md) before writing this code. |
 | **R3 · Establish relevance** | A notice describing an active condition must name the correct jurisdiction and show that it applies at the requested time. Retrieval time alone cannot establish that. An undated utility outage-map page may appear as a lookup link only. An expired closure notice cannot establish either a current closure or a reopening. |
 | **R4 · Synthesize with Claude** | Send the selected language, normalized evidence and code-assigned IDs to the Messages API (`claude-sonnet-5-5` by default, as in `quickstart/claude.py`). Request schema-constrained findings via structured outputs. Treat retrieved text as quoted source material and give the model no tools. Claude returns evidence IDs, and the code resolves the links. |
 | **R5 · Validate before display** | Reject unknown IDs, missing citations and invalid output shapes. Render consequential details such as closure state, customer counts and restoration times from source-backed fields. If two current sources disagree, display both attributed reports and mark the conflict. |
@@ -70,25 +74,26 @@ The output displays the source beside each finding. If the search succeeds with 
 
 ## 5. Code layout and operating limits
 
-New code lives in a small `fourforces/` package next to the existing examples:
+`fourforces/` follows the shape of `quickstart/` and `langchain-deepagents/`: one runnable script, its config, a README, and one test file.
 
 | File | Purpose |
 |---|---|
+| `fourforces/brief.py` | The whole feature, in clearly marked sections: models → config loading → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES/HT template fallback → CLI. Reuses `check_env()`, `explain()`, `DEFAULT_MODEL` and `rich` output from `quickstart/claude.py`. |
 | `fourforces/miami.json` | Neighborhoods, jurisdiction names, approved domains per topic, freshness windows. |
-| `fourforces/contracts.py` | Request, source, finding and brief models (dataclasses or Pydantic). |
-| `fourforces/search.py` | Tavily query building, host validation, dedup, date and expiry checks. |
-| `fourforces/synthesize.py` | Claude structured-output call, citation validation, template fallback in EN/ES/HT. |
-| `fourforces/brief.py` | CLI entry point. Reuses `check_env` and `explain` ideas from `quickstart/claude.py`. |
-| `tests/` and `tests/fixtures/` | Offline acceptance tests A1–A8 with mocked Tavily and Claude responses. |
+| `fourforces/README.md` | Same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, “Extending it”. |
+| `fourforces/test_brief.py` | Offline acceptance tests A1–A8 with mocked Tavily and Claude responses. |
+| `fourforces/fixtures.json` | Mocked provider responses, including the real G20 Doral closures (Dec 12–16, 2026). |
 
-- **Configuration.** Use the existing `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in `.env`, and add an optional `ANTHROPIC_MODEL` to `.env.example`. With Tavily alone, show validated source cards. With Claude alone, label web search disabled and state that no evidence is available. Never print key values.
+The repo [README](README.md) lists `fourforces/` in its “Where to start” table.
+
+- **Configuration.** Use the existing `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in `.env`, and add an optional `ANTHROPIC_MODEL` to `.env.example`. `--model` overrides it, as in the quickstart. With Tavily alone, show validated source cards. With Claude alone, label web search disabled and state that no evidence is available. Never print key values.
 - **Dependencies.** Add test tooling with `uv add --dev pytest`. Add `fastapi` and `uvicorn` only if the HTTP stretch goal is built.
 - **Pilot limits.** One Tavily request and one Claude request per uncached brief. Cap each provider call at 10 seconds. Cache searches for 10 minutes by scope and topic in a local file. Cache rendered briefs by evidence snapshot and language. Honor source expiry even on a cache hit.
 - **Visibility and cost.** Print provider outcome, latency, cache hit and usage per run (`include_usage=True` on Tavily, `usage` on Claude responses). Map key and credit errors to one plain line, as `explain()` does in the quickstart.
 
 ## 6. Acceptance tests
 
-All acceptance tests run offline with fixtures and mocked provider responses (`uv run pytest -q`).
+All acceptance tests run offline with `fourforces/fixtures.json` and mocked provider responses: `uv run pytest -q fourforces` (after `uv add --dev pytest`).
 
 | Test | Given | Required result |
 |---|---|---|
@@ -103,9 +108,9 @@ All acceptance tests run offline with fixtures and mocked provider responses (`u
 
 ## 7. Delivery sequence and definition of done
 
-1. **Specify the contracts first.** Add models, `miami.json`, and fixtures for A1–A8. Run the CLI with template output and mocked search before connecting providers.
+1. **Specify the contracts first.** Add the models section of `brief.py`, `miami.json`, `fixtures.json` and `test_brief.py` for A1–A8. Run the CLI with template output and mocked search before connecting providers.
 2. **Integrate Tavily.** Implement config-driven searches, publisher and jurisdiction checks, date handling, caching and source cards.
 3. **Integrate Claude.** Add structured multilingual output, citation validation, time limits and the deterministic fallback.
-4. **Demo.** Run the Doral walkthrough live, show usage per run, and (stretch) serve the same brief over HTTP.
+4. **Demo.** Write `fourforces/README.md`, add the row to the repo README, run the Doral walkthrough live, show usage per run, and (stretch) serve the same brief over HTTP.
 
-**Done** means A1–A8 pass with `uv run pytest -q`, a reviewer can trace each displayed finding to its source and time, and a Miami-Dade resident can distinguish a reported hazard, a search with no match and an unavailable search in their selected language.
+**Done** means A1–A8 pass with `uv run pytest -q fourforces`, a reviewer can trace each displayed finding to its source and time, and a Miami-Dade resident can distinguish a reported hazard, a search with no match and an unavailable search in their selected language.

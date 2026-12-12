@@ -1,0 +1,148 @@
+{
+  "_meta": {
+    "city_id": "miami",
+    "description": "Miami-Dade County pilot config for FourForces Watch research briefs. See RESEARCH_SDD.md sections 4-5.",
+    "sources_checked": "2026-12-12",
+    "notes": [
+      "official_domains are agencies whose notices can establish a condition (closure, warning, outage count).",
+      "media_domains are local newsrooms. They can support a reported observation (e.g. street flooding) but never establish an official status.",
+      "Subdomains are listed explicitly when the useful pages live there; host validation should accept exact host or a subdomain of a listed domain.",
+      "freshness_hours: a dated result older than this cannot support a current condition (R3)."
+    ]
+  },
+  "county": {
+    "name": "Miami-Dade County",
+    "state": "FL",
+    "aliases": ["Miami-Dade", "Miami Dade", "Dade County"],
+    "nws_county_zone": "FLC086",
+    "nws_forecast_zones": ["FLZ173"],
+    "official_domains": ["miamidade.gov", "mdso.com"]
+  },
+  "neighborhoods": [
+    {
+      "id": "doral",
+      "name": "Doral",
+      "jurisdiction": "City of Doral",
+      "official_domains": ["cityofdoral.com"],
+      "lat": 25.8195,
+      "lon": -80.3553
+    },
+    {
+      "id": "miami",
+      "name": "City of Miami",
+      "jurisdiction": "City of Miami",
+      "official_domains": ["miami.gov"],
+      "lat": 25.7743,
+      "lon": -80.1937
+    },
+    {
+      "id": "miami_beach",
+      "name": "Miami Beach",
+      "jurisdiction": "City of Miami Beach",
+      "official_domains": ["miamibeachfl.gov"],
+      "lat": 25.7907,
+      "lon": -80.1300
+    },
+    {
+      "id": "hialeah",
+      "name": "Hialeah",
+      "jurisdiction": "City of Hialeah",
+      "official_domains": ["hialeahfl.gov"],
+      "lat": 25.8576,
+      "lon": -80.2781
+    },
+    {
+      "id": "miami_gardens",
+      "name": "Miami Gardens",
+      "jurisdiction": "City of Miami Gardens",
+      "official_domains": ["miamigardens-fl.gov"],
+      "lat": 25.9420,
+      "lon": -80.2456
+    },
+    {
+      "id": "homestead",
+      "name": "Homestead",
+      "jurisdiction": "City of Homestead",
+      "official_domains": ["cityofhomestead.com"],
+      "lat": 25.4687,
+      "lon": -80.4776
+    },
+    {
+      "id": "kendall",
+      "name": "Kendall",
+      "jurisdiction": "Unincorporated Miami-Dade County",
+      "official_domains": [],
+      "lat": 25.6793,
+      "lon": -80.3173
+    }
+  ],
+  "media_domains": [
+    "nbcmiami.com",
+    "local10.com",
+    "wsvn.com",
+    "cbsnews.com",
+    "miamiherald.com"
+  ],
+  "topics": {
+    "storms": {
+      "forces": ["air", "water"],
+      "query_terms": "tropical storm hurricane flood warning tornado warning storm surge",
+      "official_domains": ["weather.gov", "forecast.weather.gov", "nhc.noaa.gov"],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "day",
+      "freshness_hours": 12
+    },
+    "heat": {
+      "forces": ["fire"],
+      "query_terms": "heat advisory extreme heat warning heat index",
+      "official_domains": ["weather.gov", "forecast.weather.gov"],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "day",
+      "freshness_hours": 24
+    },
+    "wildfire": {
+      "forces": ["fire"],
+      "query_terms": "wildfire brush fire acres containment Florida Forest Service",
+      "official_domains": ["fdacs.gov", "fireinfo.fdacs.gov", "nps.gov"],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "week",
+      "freshness_hours": 48
+    },
+    "smoke": {
+      "forces": ["air", "fire"],
+      "query_terms": "air quality alert smoke advisory PM2.5",
+      "official_domains": ["weather.gov", "airnow.gov", "floridadep.gov"],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "day",
+      "freshness_hours": 24
+    },
+    "power_outages": {
+      "forces": ["land"],
+      "query_terms": "FPL power outage customers without power restoration",
+      "official_domains": ["fpl.com", "newsroom.fpl.com"],
+      "lookup_links": [
+        {"title": "FPL Power Tracker (live outage map)", "url": "https://www.fpl.com/powertracker"}
+      ],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "day",
+      "freshness_hours": 6
+    },
+    "road_closures": {
+      "forces": ["land"],
+      "query_terms": "road closure lane closure detour traffic advisory",
+      "official_domains": ["fdot.gov", "fdotmiamidade.com", "fl511.com", "flhsmv.gov"],
+      "lookup_links": [
+        {"title": "FL511 live traffic and closures", "url": "https://fl511.com"}
+      ],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "week",
+      "freshness_hours": 24
+    }
+  }
+}

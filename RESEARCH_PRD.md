@@ -15,8 +15,9 @@ Use the PRD when deciding **what residents need and why**. Use the research spec
 
 ## Starting point
 
-This repository is the Tavily agent starter pack. FourForces Watch is built on top of it:
+This repository is the Tavily agent starter pack. FourForces Watch is built on top of it and keeps its structure:
 
+- FourForces lives in [`fourforces/`](fourforces/), a third folder alongside [`quickstart/`](quickstart/) and [`langchain-deepagents/`](langchain-deepagents/). Like them, it is one runnable script (`brief.py`), its config (`miami.json`), a README and one test file, run with `uv run`.
 - [`quickstart/claude.py`](quickstart/claude.py) is the base. It already shows the Anthropic SDK + `TavilyClient` wiring, key checks and friendly error messages.
 - No hazard feeds, rule engine or dashboard exist yet. In v1, **Tavily search over approved public-agency domains is the evidence source**, and Claude only summarizes what Tavily returned.
 - Keys come from `.env` (`ANTHROPIC_API_KEY`, `TAVILY_API_KEY`), as in [`.env.example`](.env.example).
@@ -29,7 +30,7 @@ FourForces Watch should bring them into one brief and make clear which question 
 
 ## Resident experience
 
-1. The resident selects **Doral → Road closures → Español** and requests a brief (CLI in v1, simple web page as a stretch goal).
+1. The resident selects **Doral → Road closures → Español** and requests a brief (`uv run fourforces/brief.py --topic road_closures --area doral --lang es` in v1, simple web page as a stretch goal).
 2. FourForces Watch searches, through Tavily, the public agencies configured for that topic and jurisdiction.
 3. The resident sees each relevant report as a separate finding. Each shows its location, time, and source. Claude summarizes the supported details in Spanish.
 4. If the agency notice covers only westbound lanes, the brief preserves that direction. If the search finds no applicable notice, the brief says the road’s current closure status is unknown. If the search service fails, the resident sees “search unavailable”, not “no closures”.
@@ -50,9 +51,9 @@ FourForces Watch should bring them into one brief and make clear which question 
 
 | Milestone | Deliverable | Status |
 |---|---|---|
-| 1. Contracts | Request, evidence and response models, Miami-Dade config, template renderer and offline tests | Planned |
+| 1. Contracts | Models section of `fourforces/brief.py`, Miami-Dade config, template renderer and offline tests | In progress (`fourforces/miami.json` done) |
 | 2. Official-notice search | Tavily retrieval with publisher, jurisdiction, freshness, and expiry checks | Planned |
 | 3. Multilingual synthesis | Claude summaries with validated citations and fallback source cards | Planned |
-| 4. Demo | CLI (and optional web page) for the Doral walkthrough, caching and usage report | Planned |
+| 4. Demo | `fourforces/README.md`, repo README entry, CLI (and optional web page) for the Doral walkthrough, caching and usage report | Planned |
 
-**Demo release gate:** All eight SDD acceptance scenarios pass offline, including provider failure and conflicting evidence. In a live walkthrough of the Doral road-closure case, a resident can identify which road segment a notice covers, when it applies, who published it, and what remains unknown.
+**Demo release gate:** All eight SDD acceptance scenarios pass offline (`uv run pytest -q fourforces`), including provider failure and conflicting evidence. In a live walkthrough of the Doral road-closure case, a resident can identify which road segment a notice covers, when it applies, who published it, and what remains unknown.
