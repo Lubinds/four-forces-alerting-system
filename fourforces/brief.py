@@ -150,6 +150,7 @@ TEMPLATES = {
         "lookup": "Check directly",
         "sources": "Sources",
         "expired": "{n} finding(s) removed: the notice period has ended.",
+        "unsourced": "{n} finding(s) removed: they gave safety instructions that no source gives.",
         "fallback": "Summary unavailable; showing the validated sources instead.",
         "stale": "{n} older result(s) ignored: too old to show the current status.",
         "official": "official",
@@ -163,6 +164,7 @@ TEMPLATES = {
         "lookup": "Consulta directamente",
         "sources": "Fuentes",
         "expired": "Se quitaron {n} hallazgo(s): el periodo del aviso ya terminó.",
+        "unsourced": "Se quitaron {n} hallazgo(s): daban instrucciones de seguridad que ninguna fuente da.",
         "fallback": "Resumen no disponible; se muestran las fuentes validadas.",
         "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
         "official": "oficial",
@@ -413,6 +415,26 @@ def evidence_payload(sources: list[Source]) -> str:
     return json.dumps(items, ensure_ascii=False, indent=1)
 
 
+# R6: safety instructions a finding may only repeat when a cited source says the same thing.
+# Each group lists EN/ES stems; matching is case-insensitive on the finding text and source text.
+INSTRUCTION_GROUPS = [
+    ("evacuat", "evacu", "evacú"),
+    ("shelter in place", "refugi"),
+    ("boil water", "hervir el agua", "hierva el agua"),
+    ("do not drive", "no conduzca", "no maneje"),
+]
+
+
+def unsourced_instruction(finding: dict, known: dict[str, Source]) -> bool:
+    """True when the finding gives a safety instruction that none of its cited sources contains."""
+    text = finding["text"].lower()
+    cited = " ".join(((known[i].snippet or "") + " " + known[i].title).lower() for i in finding["evidence_ids"])
+    for group in INSTRUCTION_GROUPS:
+        if any(stem in text for stem in group) and not any(stem in cited for stem in group):
+            return True
+    return False
+
+
 def parse_until(value: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(value)
@@ -458,6 +480,12 @@ def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime)
         if not ids or any(i not in known for i in ids):
             raise ValueError(f"Finding cites unknown or missing evidence: {ids}")
         findings.append(f)
+
+    # R6: drop findings that add safety instructions no cited source gives.
+    unsourced = [f for f in findings if unsourced_instruction(f, known)]
+    findings = [f for f in findings if f not in unsourced]
+    if unsourced:
+        result.limitations.append(TEMPLATES[result.language]["unsourced"].format(n=len(unsourced)))
 
     # R3: an expired notice cannot establish a current condition.
     expired: set[str] = set()

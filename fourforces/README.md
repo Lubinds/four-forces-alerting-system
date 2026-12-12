@@ -50,4 +50,4 @@ data = brief("road_closures", area="doral", lang="es")  # dict, SDD response con
 
 - **Another city:** copy `miami.json`, change the neighborhoods and domains, and pass it as `brief(..., city=json.load(...))`.
 - **A new topic:** add an entry under `topics` in `miami.json` and a label in `TOPIC_LABELS`.
-- **Tests:** pass `tavily_client=` and `claude_client=` mocks to `brief()` (acceptance cases A1–A8 in the SDD).
+- **Tests:** `uv run pytest -q fourforces` runs acceptance cases A1–A8 offline (`test_brief.py` + `fixtures.json`, no keys needed). To add a case, add it to `fixtures.json` and pass `tavily_client=` / `claude_client=` mocks to `brief()`.

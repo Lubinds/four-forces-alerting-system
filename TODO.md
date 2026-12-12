@@ -27,9 +27,9 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 
 ## 4. Keep tests small
 
-- [ ] One file, `fourforces/test_brief.py`, covering A1–A8 with mocked Tavily and Claude responses.
-- [ ] One fixtures file, `fourforces/fixtures.json`, including the G20 Doral closures (Dec 12–16, 2026) as a real-world case.
-- [ ] Add pytest with `uv add --dev pytest`; run with `uv run pytest -q fourforces`.
+- [x] One file, `fourforces/test_brief.py`, covering A1–A8 with mocked Tavily and Claude responses.
+- [x] One fixtures file, `fourforces/fixtures.json`, including the G20 Doral closures (Dec 12–16, 2026) as a real-world case.
+- [x] Add pytest with `uv add --dev pytest`; run with `uv run pytest -q fourforces`.
 
 ## 5. Update the docs
 

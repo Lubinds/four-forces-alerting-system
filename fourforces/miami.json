@@ -160,7 +160,9 @@
       "official_domains": [
         "weather.gov",
         "airnow.gov",
-        "floridadep.gov"
+        "floridadep.gov",
+        "fdacs.gov",
+        "fireinfo.fdacs.gov"
       ],
       "use_media": true,
       "tavily_topic": "news",

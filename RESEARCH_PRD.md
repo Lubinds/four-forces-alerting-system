@@ -51,7 +51,7 @@ FourForces Watch should bring them into one brief and make clear which question 
 
 | Milestone | Deliverable | Status |
 |---|---|---|
-| 1. Contracts | Models section of `fourforces/brief.py`, Miami-Dade config, template renderer and offline tests | Done except offline tests (`fixtures.json`, `test_brief.py`) |
+| 1. Contracts | Models section of `fourforces/brief.py`, Miami-Dade config, template renderer and offline tests | Done (offline tests A1–A8 pass) |
 | 2. Official-notice search | Tavily retrieval with publisher, jurisdiction, freshness, and expiry checks | Done |
 | 3. Multilingual synthesis | Claude summaries with validated citations and fallback source cards | Done |
 | 4. Demo | `fourforces/README.md`, repo README entry, CLI (and optional web page) for the Doral walkthrough, caching and usage report | CLI demo and READMEs done; caching pending |
