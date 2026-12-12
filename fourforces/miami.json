@@ -13,7 +13,8 @@
       "Media entries may carry a path prefix (cbsnews.com/miami) for national sites with a local section. excluded_hosts are never evidence (2026-12-12 live check returned a Bronx fire from cbsnews.com and a job listing from jobs.miamidade.gov).",
       "2026-12-12: miamiherald.com and elnuevoherald.com return no Tavily results (news or general mode), so they are not listed. Spanish-language coverage comes from telemundo51.com and univision.com/local/miami-wltv; public radio from wlrn.org.",
       "2026-12-12 water topics: DOH-Miami-Dade (miamidade.floridahealth.gov) issues and lifts beach advisories; boil water notices are episodic (county via miamidade.gov, utilities in North Miami and North Miami Beach run their own).",
-      "2026-12-12 all 34 municipalities: each city domain was checked by loading its home page (title names the city) or, when the site blocks automated requests (Indian Creek, Pinecrest, Hialeah Gardens, Miami Springs, Sunny Isles Beach), by Tavily results from the city's own pages. Where a city moved domains (nbvillage.com, northmiamibeachfl.gov -> citynmb.com, southmiamifl.gov -> somifl.gov, sibfl.net -> sibfl.gov, cityofwestmiamifl.com -> cityofwestmiami.gov), both are listed so older notices still match. Coordinates from OpenStreetMap Nominatim."
+      "2026-12-12 all 34 municipalities: each city domain was checked by loading its home page (title names the city) or, when the site blocks automated requests (Indian Creek, Pinecrest, Hialeah Gardens, Miami Springs, Sunny Isles Beach), by Tavily results from the city's own pages. Where a city moved domains (nbvillage.com, northmiamibeachfl.gov -> citynmb.com, southmiamifl.gov -> somifl.gov, sibfl.net -> sibfl.gov, cityofwestmiamifl.com -> cityofwestmiami.gov), both are listed so older notices still match. Coordinates from OpenStreetMap Nominatim.",
+      "2026-12-12 nws_events: active alerts from api.weather.gov (point query per area; for the whole county, Florida alerts whose areaDesc names Miami-Dade) become official evidence with their own end time. Event names are the NWS product names. Topics without nws_events (power, roads, boil water, beach water quality) do not query the NWS."
     ]
   },
   "county": {
@@ -412,7 +413,28 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "day",
-      "freshness_hours": 12
+      "freshness_hours": 12,
+      "nws_events": [
+        "Hurricane Watch",
+        "Hurricane Warning",
+        "Tropical Storm Watch",
+        "Tropical Storm Warning",
+        "Storm Surge Watch",
+        "Storm Surge Warning",
+        "Tornado Watch",
+        "Tornado Warning",
+        "Severe Thunderstorm Watch",
+        "Severe Thunderstorm Warning",
+        "Extreme Wind Warning",
+        "Flood Watch",
+        "Flood Warning",
+        "Flash Flood Watch",
+        "Flash Flood Warning",
+        "Tropical Cyclone Statement",
+        "Hurricane Local Statement",
+        "Wind Advisory",
+        "High Wind Warning"
+      ]
     },
     "heat": {
       "forces": [
@@ -426,7 +448,14 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "day",
-      "freshness_hours": 24
+      "freshness_hours": 24,
+      "nws_events": [
+        "Heat Advisory",
+        "Excessive Heat Watch",
+        "Excessive Heat Warning",
+        "Extreme Heat Watch",
+        "Extreme Heat Warning"
+      ]
     },
     "wildfire": {
       "forces": [
@@ -441,7 +470,12 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "week",
-      "freshness_hours": 48
+      "freshness_hours": 48,
+      "nws_events": [
+        "Red Flag Warning",
+        "Fire Weather Watch",
+        "Fire Warning"
+      ]
     },
     "smoke": {
       "forces": [
@@ -459,7 +493,11 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "day",
-      "freshness_hours": 24
+      "freshness_hours": 24,
+      "nws_events": [
+        "Air Quality Alert",
+        "Dense Smoke Advisory"
+      ]
     },
     "power_outages": {
       "forces": [
@@ -520,7 +558,15 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "week",
-      "freshness_hours": 48
+      "freshness_hours": 48,
+      "nws_events": [
+        "Coastal Flood Statement",
+        "Coastal Flood Advisory",
+        "Coastal Flood Watch",
+        "Coastal Flood Warning",
+        "Storm Surge Watch",
+        "Storm Surge Warning"
+      ]
     },
     "boil_water": {
       "forces": [

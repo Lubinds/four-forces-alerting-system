@@ -61,7 +61,8 @@ def searched_hosts(topic: str, area: str | None, lang: str) -> list[str]:
     """The approved hosts Tavily is restricted to, shown on the page while it searches."""
     scope = ff.resolve_scope(CITY, topic, area, lang)
     domains = ff.allowed_domains(CITY, topic, scope)
-    return ff.search_hosts(domains["official"] + domains["media"])
+    hosts = ff.search_hosts(domains["official"] + domains["media"])
+    return hosts + (["api.weather.gov"] if CITY["topics"][topic].get("nws_events") else [])
 
 
 class Handler(BaseHTTPRequestHandler):

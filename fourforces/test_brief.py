@@ -996,3 +996,125 @@ def test_new_city_brief_searches_its_own_domain_and_keeps_scope():
 
     assert data["scope"] == "Coral Gables" and "coralgables.com" in tav.calls[0]["include_domains"]
     assert "Coral Gables" in tav.calls[0]["query"] and "Miami-Dade" in tav.calls[0]["query"]
+
+
+# --- NWS alerts (api.weather.gov) ------------------------------------------------------------------------
+
+
+def nws_alert(event="Heat Advisory", hours_left=6, **extra):
+    now = datetime.now(timezone.utc)
+    alert = {
+        "@id": f"https://api.weather.gov/alerts/urn:oid:test.{event.replace(' ', '')}.{hours_left}",
+        "event": event, "status": "Actual", "messageType": "Alert",
+        "headline": f"{event} issued by NWS Miami FL",
+        "description": "Heat index values up to 110. <script>alert(1)</script>",
+        "instruction": "Drink plenty of fluids.",
+        "areaDesc": "Coastal Miami-Dade County; Inland Miami-Dade County",
+        "sent": (now - timedelta(hours=1)).isoformat(), "ends": (now + timedelta(hours=hours_left)).isoformat(),
+    }
+    return {**alert, **extra}
+
+
+HEAT_FINDING = {
+    "findings": [{"text": "The NWS issued a Heat Advisory for Miami-Dade County.", "kind": "reported_notice",
+                  "scope": "Miami-Dade County", "applies_at": "", "evidence_ids": ["S1"], "conflict": False}],
+    "notice_periods": [], "limitations": [],
+}
+
+
+def test_nws_alert_becomes_official_evidence_even_when_tavily_finds_nothing():
+    calls = []
+
+    def nws(scope, county):
+        calls.append((scope["id"], county))
+        return [nws_alert(), nws_alert("Rip Current Statement")]  # The second one is not a heat event.
+
+    claude = FakeClaude(HEAT_FINDING)
+    data = ff.brief("heat", "doral", "en", tavily_client=FakeTavily([]), claude_client=claude, nws_client=nws)
+
+    assert calls == [("doral", "Miami-Dade County")]
+    nws_sources = [s for s in data["sources"] if s["publisher"] == "weather.gov"]
+    assert len(nws_sources) == 1 and nws_sources[0]["id"] == "S1" and nws_sources[0]["kind"] == "official"
+    assert nws_sources[0]["expires_at"] and nws_sources[0]["scope"].startswith("Coastal Miami-Dade")
+    assert data["search_state"] == "matched" and data["findings"][0]["evidence_ids"] == ["S1"]
+    assert data["usage"]["nws"]["alerts"] == 1 and "NWS: 1 alert(s)" in ff.provider_line(data)
+    assert "weather.gov" in claude.calls[0]["messages"][0]["content"]
+
+
+def test_nws_ids_follow_tavily_sources():
+    case = CASES["A1_storm_geography"]
+    data = ff.brief("storms", "doral", "en", tavily_client=FakeTavily(tavily_results(case)),
+                    claude_client=FakeClaude(claude_output(case)), nws_client=lambda s, c: [nws_alert("Flood Watch")])
+    assert [s["id"] for s in data["sources"] if s["kind"] != "lookup"] == ["S1", "S2"]
+    assert data["sources"][1]["publisher"] == "weather.gov"
+
+
+@pytest.mark.parametrize("alert", [
+    nws_alert(status="Test"), nws_alert(messageType="Cancel"), nws_alert(hours_left=-1),
+    nws_alert(**{"@id": "https://evil.example/alert"}), nws_alert("Rip Current Statement"),
+])
+def test_nws_skips_tests_cancellations_expired_foreign_urls_and_other_events(alert):
+    data = ff.brief("heat", "doral", "en", tavily_client=FakeTavily([]), claude_client=FakeClaude(HEAT_FINDING),
+                    nws_client=lambda s, c: [alert])
+    assert data["search_state"] == "no_match" and not any(s["publisher"] == "weather.gov" for s in data["sources"])
+
+
+def test_nws_failure_is_a_note_not_a_state_change():
+    case = CASES["A1_storm_geography"]
+
+    def down(scope, county):
+        raise TimeoutError("timed out")
+
+    data = ff.brief("storms", "doral", "es", tavily_client=FakeTavily(tavily_results(case)),
+                    claude_client=FakeClaude(claude_output(case)), nws_client=down)
+    assert data["search_state"] == "matched" and data["usage"]["nws"]["error"] == "TimeoutError"
+    assert ff.TEMPLATES["es"]["nws_unavailable"] in data["limitations"]
+
+
+def test_topics_without_nws_events_never_call_the_nws(no_live_nws):
+    case = CASES["A1_storm_geography"]
+    ff.brief("road_closures", "doral", "en", tavily_client=FakeTavily(tavily_results(case)),
+             claude_client=FakeClaude(claude_output(case)))
+    assert no_live_nws == []
+    ff.brief("heat", "doral", "en", tavily_client=FakeTavily([]), claude_client=FakeClaude(HEAT_FINDING))
+    assert no_live_nws == [("doral", "Miami-Dade County")]
+
+
+def test_nws_alert_text_is_cleaned_and_escaped_in_html():
+    data = ff.brief("heat", "doral", "en", tavily_client=FakeTavily([]), claude_client=FakeClaude(HEAT_FINDING),
+                    nws_client=lambda s, c: [nws_alert(headline=f"Heat Advisory {ESC}[2J</h3><script>x</script>")])
+    page = ff.render_html(data)
+    assert ESC not in page and "<script" not in page
+
+
+def test_expired_nws_alert_drops_its_finding_on_a_cached_replay(tmp_path):
+    cache = ff.FileCache(tmp_path / "c.json")
+    alert = nws_alert(hours_left=1)
+    first = ff.brief("heat", "doral", "en", tavily_client=FakeTavily([]), claude_client=FakeClaude(HEAT_FINDING),
+                     nws_client=lambda s, c: [alert], cache=cache)
+    assert first["findings"]
+    # Two hours later the alert has ended: the same cached synthesis must not show it as current.
+    later = datetime.now(timezone.utc) + timedelta(hours=2)
+    result = ff.Brief(scope="Doral", topic="heat", language="en", generated_at=later.isoformat(), searched_at=None,
+                      cached=True, search_state="matched", sources=[ff.Source(**s) for s in first["sources"]])
+    synthesis = {"findings": HEAT_FINDING["findings"], "notice_periods": [], "limitations": [], "unsourced": 0,
+                 "usage": {"input_tokens": 0, "output_tokens": 0}}
+    ff.apply_synthesis(result, synthesis, "m", now=later)
+    assert result.findings == [] and any("ended" in x for x in result.limitations)
+
+
+def test_county_scope_queries_florida_and_keeps_only_alerts_naming_the_county(monkeypatch, real_fetch_nws):
+    import io
+
+    seen = {}
+    body = {"features": [{"properties": nws_alert()}, {"properties": nws_alert(areaDesc="Lake, FL; Volusia, FL")}]}
+
+    def fake_urlopen(request, timeout):
+        seen["url"], seen["ua"] = request.full_url, request.get_header("User-agent")
+        return io.BytesIO(json.dumps(body).encode())
+
+    monkeypatch.setattr(ff.urllib.request, "urlopen", fake_urlopen)
+    county = real_fetch_nws({"id": None}, "Miami-Dade County")
+    assert "area=FL" in seen["url"] and len(county) == 1 and "FourForcesWatch" in seen["ua"]
+    real_fetch_nws({"id": "doral", "lat": 25.8195, "lon": -80.3553}, "Miami-Dade County")
+    assert "point=25.8195%2C-80.3553" in seen["url"]

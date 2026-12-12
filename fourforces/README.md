@@ -23,7 +23,7 @@ flowchart TD
     B -- no --> X["Error: lists the valid choices"]
     B -- yes --> C{"Same search cached<br/>in the last 10 min?"}
     C -- yes --> E
-    C -- no --> D["Tavily search<br/>approved domains only<br/>news · advanced · 20 s timeout"]
+    C -- no --> D["Tavily search<br/>approved domains only<br/>news · advanced · 20 s timeout<br/>+ active NWS alerts"]
     D -- error or no key --> U["search_state = unavailable<br/>(status unknown, not 'nothing found')"]
     D -- results --> E["Evidence checks<br/>host allowlist · freshness · dedupe<br/>strip control and bidi chars"]
     E -- nothing left --> N["search_state = no_match<br/>+ official lookup links"]
@@ -41,6 +41,8 @@ flowchart TD
     O --> O2["--json<br/>SDD contract"]
     O --> O3["--html<br/>report · board · timeline"]
 ```
+
+For storms, heat, wildfire, smoke and coastal flooding, active **National Weather Service alerts** (`api.weather.gov`, no key needed) join the evidence as official sources with their own end time: a point query for the area, or Florida alerts naming Miami-Dade for the whole county. An active alert makes the brief `matched` even if Tavily finds nothing, and it drops out by itself when it ends. If the NWS can't be reached, the brief says so and carries on.
 
 With `--board`, the same pipeline runs for all 9 topics in parallel, and the results are grouped by force (Air, Water, Fire, Land).
 

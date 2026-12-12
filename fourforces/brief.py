@@ -25,6 +25,7 @@ import re
 import sys
 import threading
 import time
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -176,6 +177,7 @@ TEMPLATES = {
         "conflict_note": "Some current sources disagree. Each report is shown with its own source.",
         "fallback": "Summary unavailable; showing the validated sources instead.",
         "stale": "{n} older result(s) ignored: too old to show the current status.",
+        "nws_unavailable": "National Weather Service alerts could not be checked right now.",
         "official": "official",
         "media": "news report",
     },
@@ -193,6 +195,7 @@ TEMPLATES = {
         "conflict_note": "Algunas fuentes actuales no coinciden. Cada informe se muestra con su propia fuente.",
         "fallback": "Resumen no disponible; se muestran las fuentes validadas.",
         "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
+        "nws_unavailable": "No se pudieron consultar las alertas del Servicio Meteorológico Nacional en este momento.",
         "official": "oficial",
         "media": "noticia",
     },
@@ -381,6 +384,73 @@ def search_evidence(city: dict, topic: str, scope: dict, client, *, now: datetim
 
 
 # ---------------------------------------------------------------------------
+# 4b. National Weather Service alerts (api.weather.gov): official, structured, with an end time
+# ---------------------------------------------------------------------------
+
+NWS_URL = "https://api.weather.gov/alerts/active"
+NWS_TIMEOUT_S = 10
+NWS_MAX_ALERTS = 5
+# api.weather.gov asks automated clients for a User-Agent; this one names the app, not a person.
+NWS_HEADERS = {"User-Agent": "FourForcesWatch/0.1 (hackathon demo)", "Accept": "application/geo+json"}
+NWS_ERRORS = (OSError, ValueError)  # Network errors and timeouts (URLError is an OSError), bad JSON.
+
+
+def fetch_nws_alerts(scope: dict, county: str) -> list[dict]:
+    """Active alerts: for a neighborhood, those covering its point; for the county, Florida alerts naming it."""
+    if scope.get("lat") is not None and scope.get("lon") is not None:
+        params = {"point": f"{scope['lat']},{scope['lon']}"}
+    else:
+        params = {"area": "FL"}
+    request = urllib.request.Request(f"{NWS_URL}?{urlencode(params)}", headers=NWS_HEADERS)
+    with urllib.request.urlopen(request, timeout=NWS_TIMEOUT_S) as response:
+        data = json.load(response)
+    alerts = [f.get("properties") or {} for f in data.get("features", [])]
+    if "area" in params:
+        name = county.removesuffix(" County")
+        alerts = [a for a in alerts if name in (a.get("areaDesc") or "")]
+    return alerts
+
+
+def nws_cache_key(scope: dict) -> str:
+    return "nws:" + _digest({"point": [scope.get("lat"), scope.get("lon")], "id": scope.get("id")})
+
+
+def nws_sources(city: dict, topic: str, alerts: list[dict], *, now: datetime, first_id: int) -> list[Source]:
+    """Keep real, current alerts whose event belongs to this topic (e.g. Heat Advisory → heat)."""
+    events = set(city["topics"][topic].get("nws_events", []))
+    retrieved_at = now.isoformat(timespec="seconds")
+    sources: list[Source] = []
+    seen: set[str] = set()
+    for a in alerts:
+        if a.get("status") != "Actual" or a.get("messageType") == "Cancel" or a.get("event") not in events:
+            continue  # Tests, exercises, cancellations and other topics' events are not evidence.
+        url = clean(a.get("@id") or "")
+        ends = parse_until(a.get("ends") or a.get("expires") or "")
+        sent = parse_until(a.get("sent") or a.get("effective") or "")
+        if host_of(url) != "api.weather.gov" or url in seen or (ends and ends < now):
+            continue
+        seen.add(url)
+        text = " ".join(clean(f"{a.get('description') or ''} {a.get('instruction') or ''}").split())
+        sources.append(
+            Source(
+                id=f"S{first_id + len(sources)}",
+                publisher="weather.gov",
+                title=" ".join(clean(a.get("headline") or a.get("event")).split())[:300],
+                url=url,
+                kind="official",
+                retrieved_at=retrieved_at,
+                published_at=sent.isoformat(timespec="seconds") if sent else None,
+                expires_at=ends.isoformat(timespec="seconds") if ends else None,
+                scope=" ".join(clean(a.get("areaDesc") or "").split())[:200] or None,
+                snippet=f"{clean(a.get('event'))}. {text}"[:1500],
+            )
+        )
+        if len(sources) == NWS_MAX_ALERTS:
+            break
+    return sources
+
+
+# ---------------------------------------------------------------------------
 # 5. Claude synthesis and citation validation (R4, R5, R6)
 # ---------------------------------------------------------------------------
 
@@ -444,6 +514,8 @@ Rules:
 - If a later notice lifts, rescinds or ends an earlier one (e.g. "advisory lifted", "boil water notice
   rescinded"), the later notice sets the current status. Report it, and give the earlier notice's
   effective_until as the date it was lifted. This is not a conflict.
+- Evidence from weather.gov whose title reads like "Heat Advisory issued ... until ..." is an active National
+  Weather Service alert: report it as a reported_notice from the NWS with its stated period and areas.
 - Do not add safety instructions (e.g. "evacuate") unless a source gives them; then attribute them.
 - applies_at: the date/time or period the source says the condition applies, in local time, or "" if unknown.
 - notice_periods: for each evidence ID whose text states when the condition ends, give effective_until as an
@@ -601,6 +673,11 @@ def apply_synthesis(result: Brief, synthesis: dict, model: str, *, now: datetime
             if until < now:
                 expired.add(source.id)
 
+    for source in known.values():  # Sources with a structured end (NWS alerts) expire on their own.
+        until = parse_until(source.expires_at or "")
+        if until and until < now:
+            expired.add(source.id)
+
     findings = synthesis["findings"]
     kept = [f for f in findings if not set(f["evidence_ids"]) <= expired]
     result.findings = [
@@ -701,12 +778,14 @@ def brief(
     claude_client=None,
     cache: FileCache | None = None,
     on_step=None,
+    nws_client=None,
 ) -> dict:
     """Build one brief and return it as a dict (the SDD response contract).
 
     Pass `tavily_client` / `claude_client` to inject mocks in tests. Pass `cache` (e.g. FileCache())
     to reuse identical searches and summaries for 10 minutes; the CLI does this by default.
     `on_step("search" | "synthesis")` is called before each live call (the CLI shows it as progress).
+    `nws_client(scope, county)` returns active NWS alerts (default: fetch_nws_alerts; tests pass a fake).
     """
     step = on_step or (lambda name: None)
     city = city or load_city()
@@ -762,6 +841,30 @@ def brief(
             result.search_state = "matched" if has_evidence else "no_match"
             if report["stale"]:
                 result.limitations.append(TEMPLATES[lang]["stale"].format(n=report["stale"]))
+
+    # NWS alerts: official and structured, with their own end time. Topics without nws_events skip this.
+    if with_web and city["topics"][topic].get("nws_events"):
+        started = time.perf_counter()
+        key = nws_cache_key(scope)
+        alerts = cache.get(key) if cache else None
+        nws_cached = alerts is not None
+        try:
+            if alerts is None:
+                alerts = (nws_client or fetch_nws_alerts)(scope, city["county"]["name"])
+                if cache:
+                    cache.set(key, alerts)
+        except NWS_ERRORS as exc:
+            result.usage["nws"] = {"error": type(exc).__name__, "latency_s": round(time.perf_counter() - started, 2)}
+            result.limitations.append(TEMPLATES[lang]["nws_unavailable"])
+        else:
+            # Only Tavily sources (S1..Sn) exist at this point; NWS alerts continue the numbering.
+            nws = nws_sources(city, topic, alerts, now=now, first_id=len(result.sources) + 1)
+            result.usage["nws"] = {"alerts": len(nws), "cached": nws_cached,
+                                   "latency_s": 0 if nws_cached else round(time.perf_counter() - started, 2)}
+            if nws:
+                result.sources += nws
+                result.search_state = "matched"  # An active official alert is evidence even if Tavily found nothing.
+                result.searched_at = result.searched_at or result.generated_at
 
     # Configured live maps (FL511, FPL Power Tracker) always come last, as links.
     result.sources += lookup_sources(city, topic)
@@ -1350,6 +1453,12 @@ def provider_line(data: dict) -> str:
             parts.append(f"Tavily: {tav['error']} after {tav['latency_s']} s")
         else:
             parts.append(f"Tavily: {tav.get('credits', '?')} credits · {tav.get('latency_s', '?')} s")
+    nws = data["usage"].get("nws")
+    if nws:
+        if nws.get("error"):
+            parts.append(f"NWS: {nws['error']}")
+        else:
+            parts.append(f"NWS: {nws['alerts']} alert(s)" + (" (cached)" if nws.get("cached") else f" · {nws['latency_s']} s"))
     cl = data["usage"].get("claude")
     if cl:
         if cl.get("cached"):

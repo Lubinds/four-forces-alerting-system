@@ -66,7 +66,16 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 - [x] Notice timeline ("When it applies" / "Cuándo aplica"): static inline SVG in every HTML brief and board section, one bar per finding over the days in its `applies_at` (else cited source published → stated end), dashed "today" line at generation time, hover via SVG `<title>` (no scripts), undated findings not drawn, window 7–45 days, ticks thinned under 640 px. Series blue validated in light (#257de0) and dark (#338ced).
 - [x] Web app (`fourforces/app.py` + `fourforces/web/`, mirroring the original project's `app.py` + `web/`): one page with area/topic/language, live progress over Server-Sent Events (Tavily hosts, then Claude), brief and board rendered with the report HTML, shareable `?run=` links, and a `?demo=1` mode that plays the 60-second video in one window.
 - [x] All 34 Miami-Dade municipalities in `miami.json` (28 added 2026-12-12), each with a verified official domain (home page title, or Tavily results from the city's own pages when the site blocks bots) and OpenStreetMap coordinates. Old domains kept where cities moved.
-- [ ] Optional: NWS alerts from `api.weather.gov` (PRD P1, 1–1.5 h).
+- [x] NWS alerts from `api.weather.gov` (PRD P1): `nws_events` per topic in `miami.json`; point query per area, Florida alerts naming Miami-Dade for the county; official sources with their own end time (expire on their own, also on cached replays); skips tests, cancellations, expired and non-NWS URLs; failure is a note, not a state change; 10-minute cache per area; `NWS:` in the provider line; tests offline via `conftest.py`. Live 2026-12-12: works; only a Rip Current Statement was active (no topic maps it yet).
+- [ ] Front end UX/UI rework (`fourforces/web/`), with a design pass before any code (2–3 h):
+  - Research: who opens it (resident on a phone, in Spanish, in a hurry) and the top tasks: "is anything happening near me?", "what about X?", "where do I check live?".
+  - Information architecture: area-first landing (the four forces summary for my area), then drill into a topic; keep "unknown" honest and visible.
+  - Mobile first: one column, large tap targets, sticky area picker; check at 360 px.
+  - Visual system: type scale, spacing, status colors (blue = information, yellow = unknown, red = search failed), force symbols, light/dark; reuse the validated palette.
+  - States: loading (Tavily → Claude steps), empty, no match, unavailable, error, cached; skeletons instead of spinners where possible.
+  - Content: plain-language labels in EN/ES, short headlines, dates as "today / until Tue 16 Dec", source names before URLs.
+  - Accessibility: WCAG AA contrast, keyboard and screen reader pass, `prefers-reduced-motion`, no color-only meaning.
+  - Deliverables: wireframes for landing / topic / board, then implementation, screenshots in light/dark at 360 / 768 / 1280 px, tests for the new views.
 
 ## 8. ICE / immigration enforcement briefs (planned)
 
