@@ -118,3 +118,108 @@ All acceptance tests run offline with `fourforces/fixtures.json` and mocked prov
 4. **Demo.** Write `fourforces/README.md`, add the row to the repo README, run the Doral walkthrough live, show usage per run, and (stretch) serve the same brief over HTTP.
 
 **Done** means A1–A8 pass with `uv run pytest -q fourforces`, a reviewer can trace each displayed finding to its source and time, and a Miami-Dade resident can distinguish a reported hazard, a search with no match and an unavailable search in their selected language.
+
+Orginal file structure
+
+```
+├── __pycache__
+│   └── app.cpython-314.pyc
+├── adapters
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── air
+│   ├── base.py
+│   ├── fire
+│   ├── land
+│   ├── nws.py
+│   └── water
+├── AGENTS.md
+├── app.py
+├── cities
+│   ├── _template.yaml
+│   └── miami.yaml
+├── core
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── arcgis.py
+│   ├── auth.py
+│   ├── city.py
+│   ├── http.py
+│   ├── schema.py
+│   └── sentry.py
+├── DELIVERY.md
+├── demo
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── demo_mode.py
+│   ├── images
+│   └── sources.yaml
+├── deploy
+│   └── huggingface-space-README.md
+├── DEPLOY.md
+├── detect
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── grok.py
+│   └── messages.py
+├── Dockerfile
+├── docs
+│   ├── DEMO.md
+│   ├── RESEARCH_PRD.md
+│   └── RESEARCH_SDD.md
+├── forces
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── air.py
+│   ├── base.py
+│   ├── engine.py
+│   ├── fire.py
+│   ├── land.py
+│   └── water.py
+├── LICENSE
+├── MEMORY.md
+├── PLAN.md
+├── pytest.ini
+├── README.md
+├── render.yaml
+├── requirements.in
+├── requirements.txt
+├── research
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── brief.py
+│   ├── contracts.py
+│   └── evidence.py
+├── ROADMAP.md
+├── scripts
+│   ├── __init__.py
+│   ├── check_feeds.py
+│   ├── classify_image.py
+│   └── record_demo.py
+├── skills
+│   └── fourforces-watch
+├── tests
+│   ├── __pycache__
+│   ├── conftest.py
+│   ├── fixtures
+│   ├── test_air.py
+│   ├── test_arcgis.py
+│   ├── test_auth.py
+│   ├── test_core.py
+│   ├── test_dashboard.py
+│   ├── test_fire.py
+│   ├── test_grok.py
+│   ├── test_land.py
+│   ├── test_refresh.py
+│   ├── test_research_contracts.py
+│   ├── test_research.py
+│   ├── test_sentry.py
+│   ├── test_upstream.py
+│   └── test_water.py
+├── TO-DO.md
+└── web
+    ├── app.js
+    ├── index.html
+    ├── login.html
+    └── style.css
+```
