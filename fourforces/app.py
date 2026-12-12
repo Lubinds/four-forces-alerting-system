@@ -1,0 +1,186 @@
+"""FourForces Watch web app: one page (fourforces/web/) over the same brief() and board() as the CLI.
+
+    uv run fourforces/app.py                      # http://127.0.0.1:8000
+    open "http://127.0.0.1:8000/?demo=1"          # the 60-second demo, in one window
+
+Standard library only (no web framework). Progress is streamed with Server-Sent Events:
+`step` events while Tavily searches and Claude writes, then one `result` (or `error`) event.
+Binds to 127.0.0.1: it is a local demo server, not a public deployment.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import queue
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from dotenv import find_dotenv, load_dotenv
+
+sys.path.insert(0, str(Path(__file__).parent))
+import brief as ff  # noqa: E402
+
+WEB = Path(__file__).with_name("web")
+STATIC = {  # Only these files are served.
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+}
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+CITY = ff.load_city()
+CACHE = ff.FileCache()
+
+
+def config() -> dict:
+    """Everything the page needs to build its menus. Key presence only, never key values."""
+    return {
+        "county": CITY["county"]["name"],
+        "areas": [{"id": n["id"], "name": n["name"]} for n in CITY["neighborhoods"]],
+        "topics": [{"id": t, "labels": ff.TOPIC_LABELS[t], "forces": cfg["forces"]} for t, cfg in CITY["topics"].items()],
+        "forces": list(ff.FORCES),
+        "symbols": ff.FORCE_SYMBOLS,
+        "labels": ff.HTML_LABELS,
+        "notice": {lang: ff.TEMPLATES[lang]["label"] for lang in ff.LANGUAGES},
+        "keys": {"tavily": bool(os.getenv("TAVILY_API_KEY")), "anthropic": bool(os.getenv("ANTHROPIC_API_KEY"))},
+    }
+
+
+def searched_hosts(topic: str, area: str | None, lang: str) -> list[str]:
+    """The approved hosts Tavily is restricted to, shown on the page while it searches."""
+    scope = ff.resolve_scope(CITY, topic, area, lang)
+    domains = ff.allowed_domains(CITY, topic, scope)
+    return ff.search_hosts(domains["official"] + domains["media"])
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "FourForcesWatch"
+
+    def log_message(self, fmt, *args):  # Quiet: one line per API call only.
+        # Malformed requests are logged before `path` exists (Python answers them with 400 by itself).
+        path = getattr(self, "path", "") or ""
+        if path.startswith("/api/"):
+            sys.stderr.write(f"{self.command} {urlsplit(path).path}\n")
+
+    def send(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in HEADERS.items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.path in STATIC:
+            name, content_type = STATIC[url.path]
+            self.send(200, (WEB / name).read_bytes(), content_type)
+        elif url.path == "/brief.css":  # The same styles as the static HTML reports.
+            self.send(200, ff.HTML_CSS.encode(), "text/css; charset=utf-8")
+        elif url.path == "/api/config":
+            self.send(200, json.dumps(config(), ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/brief":
+            self.stream(lambda emit: self.run_brief(query, emit))
+        elif url.path == "/api/board":
+            self.stream(lambda emit: self.run_board(query, emit))
+        else:
+            self.send(404, b"Not found", "text/plain; charset=utf-8")
+
+    @staticmethod
+    def params(query: dict) -> tuple[str | None, str]:
+        return query.get("area") or None, query.get("lang", "en")
+
+    def run_brief(self, query: dict, emit) -> dict:
+        topic = query.get("topic", "")
+        area, lang = self.params(query)
+        hosts = searched_hosts(topic, area, lang)  # Also validates topic, area and language.
+        fresh = query.get("fresh") == "1"  # The demo always searches live.
+        data = ff.brief(
+            topic, area, lang, city=CITY, cache=None if fresh else CACHE,
+            on_step=lambda name: emit("step", {"step": name, "hosts": hosts if name == "search" else []}),
+        )
+        parts = [p for p in ff.brief_parts(data) if 'class="label"' not in p]  # The page header shows it once.
+        return {"data": data, "html": "\n".join(parts)}
+
+    def run_board(self, query: dict, emit) -> dict:
+        area, lang = self.params(query)
+        total = len(CITY["topics"])
+        done = []
+
+        def finished(topic: str, data: dict) -> None:
+            done.append(topic)
+            emit("topic", {"topic": topic, "state": data["search_state"], "done": len(done), "total": total})
+
+        b = ff.board(area, lang, city=CITY, cache=CACHE, on_topic=finished)
+        parts = [p for p in ff.board_parts(b) if 'class="label"' not in p]
+        return {"data": b, "html": "\n".join(parts)}
+
+    def stream(self, work) -> None:
+        """Run `work(emit)` in a thread and forward its events to the browser as they happen."""
+        events: queue.Queue = queue.Queue()
+
+        def emit(kind: str, payload) -> None:
+            events.put((kind, payload))
+
+        def run() -> None:
+            try:
+                missing = [k for k in ("TAVILY_API_KEY", "ANTHROPIC_API_KEY") if not os.getenv(k)]
+                if missing:
+                    raise RuntimeError(f"Missing {', '.join(missing)} in .env.")
+                emit("result", work(emit))
+            except ValueError as exc:  # Unknown topic, area or language.
+                emit("error", {"message": str(exc)})
+            except Exception as exc:
+                emit("error", {"message": ff.explain(exc) or str(exc) or type(exc).__name__})
+            events.put(None)
+
+        threading.Thread(target=run, daemon=True).start()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        for name, value in HEADERS.items():
+            self.send_header(name, value)
+        self.end_headers()
+        try:
+            while (item := events.get()) is not None:
+                kind, payload = item
+                self.wfile.write(f"event: {kind}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n".encode())
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The page was closed or reloaded; the work finishes in the background (and fills the cache).
+
+
+def main() -> None:
+    load_dotenv(find_dotenv(usecwd=True) or Path(__file__).resolve().parents[1] / ".env")
+    logging.getLogger("anthropic.lib.credentials._auth").setLevel(logging.ERROR)
+    parser = argparse.ArgumentParser(description="FourForces Watch web app (local).")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+
+    for key in ("TAVILY_API_KEY", "ANTHROPIC_API_KEY"):
+        if not os.getenv(key):
+            print(f"Warning: {key} is not set in .env; live briefs will show an error.", file=sys.stderr)
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    print(f"FourForces Watch: http://127.0.0.1:{args.port}   (demo: http://127.0.0.1:{args.port}/?demo=1)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+
+
+if __name__ == "__main__":
+    main()

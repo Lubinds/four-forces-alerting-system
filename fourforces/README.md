@@ -7,11 +7,13 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 | File | What's inside |
 |---|---|
 | `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → cache → EN/ES templates → HTML (report, board, timeline) → CLI |
+| `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `test_brief.py`, `fixtures.json` | Offline acceptance tests A1–A8, security, cache, HTML, board, timeline |
 | `test_examples.py` | Short tests used as examples in this guide |
-| `video/` | 60-second demo video: timed script, slides and narration ([`video/README.md`](video/README.md)) |
+| `test_app.py` | Web app: whitelisted files, no key values in config, event streams, errors |
+| `video/` | 60-second demo video in one window: launcher and narration ([`video/README.md`](video/README.md)) |
 
 ## How it works
 
@@ -83,7 +85,20 @@ uv run fourforces/brief.py --board --area doral --lang es --html doral-board.htm
 
 The board runs every topic in parallel (~10–30 s, up to 18 Tavily credits uncached). It shows a card grid by force, with topics that have findings first and empty topics collapsed.
 
-### 4. Offline demo (no keys, no API calls)
+### 4. Web app
+
+```bash
+uv run fourforces/app.py            # http://127.0.0.1:8000
+```
+
+One page: pick an area, a topic and a language, then get a brief or the board. While it works, the page shows the approved hosts Tavily is searching, then Claude writing, with live timers. Results use the same HTML as the reports, including the timeline. Links:
+
+- `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
+- `http://127.0.0.1:8000/?demo=1` plays the 60-second video demo in the same window (see [`video/README.md`](video/README.md)).
+
+The server binds to `127.0.0.1` (local demo, not a deployment), serves only the three web files, and sends a strict CSP.
+
+### 5. Offline demo (no keys, no API calls)
 
 ```bash
 uv run fourforces/brief.py --replay fourforces/demo.json
@@ -91,7 +106,7 @@ uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html
 uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 ```
 
-### 5. Other options
+### 6. Other options
 
 | Option | Effect |
 |---|---|
@@ -102,7 +117,7 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 | `--model` | Claude model (default `claude-sonnet-5-5`, or `ANTHROPIC_MODEL` in `.env`) |
 
 **Topics:** `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`, `coastal_flooding`, `boil_water`, `beach_water_quality`.
-**Areas:** `doral`, `miami`, `miami_beach`, `hialeah`, `miami_gardens`, `homestead`, `kendall`.
+**Areas:** all 34 Miami-Dade municipalities, plus `kendall` (unincorporated). For example: `doral`, `miami`, `miami_beach`, `hialeah`, `coral_gables`, `north_miami`, `aventura`, `cutler_bay`, `key_biscayne`, `homestead`. The full list is in `miami.json` (`neighborhoods`); omit `--area` for the whole county.
 
 ### Search states
 

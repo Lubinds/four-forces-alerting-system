@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>FourForces Watch</title>
+<link rel="stylesheet" href="/brief.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="ff">
+<header class="topbar">
+  <div class="brand"><span class="symbols" aria-hidden="true">💨💧🔥⛰️</span> FourForces Watch</div>
+  <p class="notice" data-i18n="notice"></p>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-lang="es">Español</button>
+    <button type="button" data-lang="en">English</button>
+  </div>
+</header>
+
+<main class="wide">
+  <section class="controls" aria-label="Search">
+    <label><span data-i18n="area"></span><select id="area"></select></label>
+    <label><span data-i18n="topic"></span><select id="topic"></select></label>
+    <button type="button" id="go" class="primary" data-i18n="go"></button>
+    <button type="button" id="board" class="secondary" data-i18n="board"></button>
+  </section>
+
+  <section id="progress" class="progress" hidden aria-live="polite">
+    <ol class="steps">
+      <li data-step="search">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong>Tavily</strong> <span data-i18n="step_search"></span><div class="hosts"></div></div>
+        <span class="time"></span>
+      </li>
+      <li data-step="synthesis">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong>Claude</strong> <span data-i18n="step_synthesis"></span></div>
+        <span class="time"></span>
+      </li>
+      <li data-step="done">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong data-i18n="step_done"></strong></div>
+        <span class="time"></span>
+      </li>
+    </ol>
+    <div class="board-progress" hidden>
+      <div class="bar"><span></span></div>
+      <p class="meta"><span class="count"></span> <span data-i18n="topics_done"></span></p>
+    </div>
+  </section>
+
+  <section id="result" class="result" aria-live="polite"></section>
+  <p id="empty" class="hint" data-i18n="hint"></p>
+</main>
+
+<!-- Demo scenes (only with ?demo=1): same window, cross-faded. -->
+<div id="scene-problem" class="scene" hidden>
+  <div class="scene-body">
+    <p class="kicker">FourForces Watch · The problem</p>
+    <h1>In Miami, hazard information is scattered, often outdated, and mostly in English.</h1>
+    <div class="hazards">
+      <span class="hazard">🚧 Road closures</span>
+      <span class="hazard">🌡️ Heat waves</span>
+      <span class="hazard">💧 Floods</span>
+      <span class="hazard">🔥 Fires</span>
+    </div>
+    <div class="boxes">
+      <div class="box">
+        <h2>Scattered</h2>
+        <span class="site">miamidade.gov</span><span class="site">mdso.com</span><span class="site">cityofdoral.com</span><span class="site">weather.gov</span><span class="site">fdot.gov</span>
+        <p>County, city, sheriff and state sites, each with part of the picture.</p>
+      </div>
+      <div class="box warn">
+        <h2>⚠ Outdated</h2>
+        <p>Old notices stay online, and it's hard to tell what still applies today.</p>
+      </div>
+      <div class="box warn">
+        <h2>⚠ Mostly English</h2>
+        <p>Many Miami families speak Spanish at home, but most notices are only in English.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="scene-close" class="scene" hidden>
+  <div class="scene-body center">
+    <p class="big-symbols" aria-hidden="true">💨💧🔥⛰️</p>
+    <h1 class="title">FourForces Watch</h1>
+    <p class="tagline">Reliable, local, multilingual information for everyone in Miami.</p>
+    <div class="pills">
+      <span class="pill">Official sources only</span>
+      <span class="pill">Every fact cited</span>
+      <span class="pill">English · Español</span>
+      <span class="pill">Says "unknown" instead of guessing</span>
+    </div>
+    <p class="thanks">Thanks!</p>
+    <p class="built">Built with Tavily + Claude · Build Day · Track 3: Ready for Anything</p>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

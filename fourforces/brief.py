@@ -812,13 +812,23 @@ def board(
     *,
     city: dict | None = None,
     max_workers: int = 9,
+    on_topic=None,
     **kwargs,
 ) -> dict:
-    """Run brief() for every configured topic in parallel. One failing topic never breaks the board."""
+    """Run brief() for every configured topic in parallel. One failing topic never breaks the board.
+
+    `on_topic(topic, data)` is called as each topic finishes (the web app shows it as progress).
+    """
     city = city or load_city()
     scope = resolve_scope(city, next(iter(city["topics"])), area, lang)  # Validates area and language once.
 
     def one(topic: str) -> dict:
+        data = run_topic(topic)
+        if on_topic:
+            on_topic(topic, data)
+        return data
+
+    def run_topic(topic: str) -> dict:
         try:
             return brief(topic, area, lang, city=city, **kwargs)
         except Exception as exc:  # Unexpected bug in one topic: show it as unavailable, keep the rest.
@@ -1192,6 +1202,12 @@ def _headline(text: str, limit: int = 150) -> str:
 
 def render_board_html(b: dict) -> str:
     """One page: a grid of topic cards by force, then each topic's full brief. Every field is escaped."""
+    sub = f'{b["scope"]} · {HTML_LABELS[b["language"]]["board"]}'
+    return html_page(f"FourForces Watch · {sub}", b["language"], sub, board_parts(b), wide=True)
+
+
+def board_parts(b: dict) -> list[str]:
+    """The board body as HTML fragments (used by the board page and by the web app)."""
     lang = b["language"]
     t, L = TEMPLATES[lang], HTML_LABELS[lang]
     area = b.get("area") or {}
@@ -1258,8 +1274,7 @@ def render_board_html(b: dict) -> str:
             parts += section(topic)
         parts.append("</details>")
 
-    sub = f'{b["scope"]} · {L["board"]}'
-    return html_page(f"FourForces Watch · {sub}", lang, sub, parts, wide=True)
+    return parts
 
 
 def render_board(b: dict) -> None:
