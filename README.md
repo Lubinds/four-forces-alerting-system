@@ -55,6 +55,35 @@ uv run jupyter lab langchain-deepagents/tavily_agent.ipynb
 uv run quickstart/agent.py --compare
 ```
 
+## FourForces Watch: how it works
+
+Source-linked hazard briefs for Miami-Dade neighborhoods, in English or Spanish. One Tavily search over approved public agencies, then one structured Claude summary where every finding must cite a source. It informs, it never alerts.
+
+```mermaid
+flowchart LR
+    A["topic · area · lang"] --> B["Tavily search<br/>approved domains only"]
+    B -- "search fails" --> U["unavailable<br/>status unknown"]
+    B --> C["Evidence checks<br/>allowlist · freshness · dedupe"]
+    C -- "nothing left" --> N["no_match<br/>+ official lookup links"]
+    C --> D["Claude, no tools<br/>structured JSON"]
+    D --> E{"Every finding cites<br/>a real source?"}
+    E -- no --> T["Fallback:<br/>plain source cards"]
+    E -- yes --> M["matched<br/>cited findings"]
+    M --> O["Terminal · JSON · HTML<br/>report · board · timeline"]
+    T --> O
+    N --> O
+    U --> O
+```
+
+```bash
+uv run fourforces/brief.py --topic road_closures --area doral --lang es              # one brief
+uv run fourforces/brief.py --board --area doral --lang es --html board.html          # all topics, four forces board
+uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html     # offline demo, no keys
+uv run pytest -q fourforces                                                           # offline tests
+```
+
+Full guide (detailed workflow, options, search states, test examples): [`fourforces/README.md`](fourforces/README.md).
+
 ## Using Tavily in your coding agent
 
 This repo ships with [`.agents/skills/`](.agents/skills/), [`.mcp.json`](.mcp.json), [`AGENTS.md`](AGENTS.md), and [`CLAUDE.md`](CLAUDE.md), so coding agents already have Tavily SDK docs and MCP config when you open the project.
