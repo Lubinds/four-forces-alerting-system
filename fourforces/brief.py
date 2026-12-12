@@ -4,9 +4,8 @@ Spec: RESEARCH_SDD.md · Requirements: RESEARCH_PRD.md · Config: fourforces/mia
 Based on quickstart/claude.py. Unlike the quickstart, Claude gets no tools: the script
 runs one Tavily search, then asks Claude for one structured summary.
 
-Status: milestone 1 (contracts). Tavily search (milestone 2) and Claude synthesis
-(milestone 3) are not wired yet, so every brief is rendered from templates with
-search_state="disabled".
+Status: milestone 2 (Tavily search). Claude synthesis (milestone 3) is not wired yet,
+so matched results are shown as validated source cards.
 
 Run:
     uv run fourforces/brief.py --topic road_closures --area doral --lang es
@@ -21,12 +20,15 @@ import json
 import os
 import sys
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 import anthropic
+import requests
 import tavily.errors
 from dotenv import find_dotenv, load_dotenv
 from rich.console import Console
@@ -37,6 +39,7 @@ DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
 CONFIG_PATH = Path(__file__).with_name("miami.json")
 LOCAL_TZ = ZoneInfo("America/New_York")
 LANGUAGES = ("en", "es", "ht")
+SEARCH_TIMEOUT_S = 10  # SDD section 5: cap each provider call at 10 seconds.
 
 console = Console()
 
@@ -60,6 +63,8 @@ class Source:
     published_at: str | None = None  # Agency notice date.
     observed_at: str | None = None  # Measurement time.
     expires_at: str | None = None  # Only when the notice states one.
+    scope: str | None = None  # Jurisdiction implied by the publisher, when known.
+    snippet: str | None = None  # Quoted source text: shown on cards, later sent to Claude.
 
 
 @dataclass
@@ -85,6 +90,7 @@ class Brief:
     sources: list[Source] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
     generated_by: str = "template"  # Claude model ID, or "template".
+    usage: dict = field(default_factory=dict)  # Provider credits/tokens for this run.
 
 
 # ---------------------------------------------------------------------------
@@ -142,6 +148,9 @@ TEMPLATES = {
         "disabled": "Web search is disabled. Current {topic} status for {area} is unknown.",
         "lookup": "Check directly",
         "sources": "Sources",
+        "stale": "{n} older result(s) ignored: too old to show the current status.",
+        "official": "official",
+        "media": "news report",
     },
     "es": {
         "label": "Resumen de fuentes públicas. No es una alerta oficial.",
@@ -150,6 +159,9 @@ TEMPLATES = {
         "disabled": "La búsqueda web está desactivada. Se desconoce el estado actual de {topic} en {area}.",
         "lookup": "Consulta directamente",
         "sources": "Fuentes",
+        "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
+        "official": "oficial",
+        "media": "noticia",
     },
     "ht": {
         "label": "Rezime sous piblik. Se pa yon alèt ofisyèl.",
@@ -158,6 +170,9 @@ TEMPLATES = {
         "disabled": "Rechèch sou entènèt la dezaktive. Nou pa konnen sitiyasyon aktyèl {topic} nan {area}.",
         "lookup": "Tcheke dirèkteman",
         "sources": "Sous",
+        "stale": "Nou mete {n} ansyen rezilta sou kote: yo twò ansyen pou montre sitiyasyon aktyèl la.",
+        "official": "ofisyèl",
+        "media": "nouvèl",
     },
 }
 
@@ -191,7 +206,137 @@ def lookup_sources(city: dict, topic: str) -> list[Source]:
 
 
 # ---------------------------------------------------------------------------
-# 4. Building the brief
+# 4. Tavily search and evidence checks (R2, R3)
+# ---------------------------------------------------------------------------
+
+# Errors that mean "search unavailable", not "no closures" (SDD section 3).
+SEARCH_ERRORS = (
+    tavily.errors.InvalidAPIKeyError,
+    tavily.errors.MissingAPIKeyError,
+    tavily.errors.UsageLimitExceededError,
+    tavily.errors.ForbiddenError,
+    tavily.errors.BadRequestError,
+    tavily.errors.TimeoutError,
+    requests.RequestException,
+)
+
+TRACKING_PARAMS = {"ref", "fbclid", "gclid"}
+
+
+def build_query(city: dict, topic: str, scope: dict) -> str:
+    county = city["county"]["name"]
+    place = county if scope["id"] is None else f"{scope['name']} {county}"
+    return f"{place} {city['topics'][topic]['query_terms']}"[:400]  # Tavily: keep under 400 chars.
+
+
+def host_of(url: str) -> str:
+    host = urlsplit(url).hostname or ""
+    return host.removeprefix("www.").lower()
+
+
+def match_domain(host: str, domains: list[str]) -> str | None:
+    """Exact host or a subdomain of an approved domain. Returns the matching domain."""
+    for domain in domains:
+        if host == domain or host.endswith("." + domain):
+            return domain
+    return None
+
+
+def normalize_url(url: str) -> str:
+    """For dedup: drop fragments, tracking params, 'www.' and trailing slashes."""
+    parts = urlsplit(url)
+    query = urlencode([(k, v) for k, v in parse_qsl(parts.query) if k not in TRACKING_PARAMS and not k.startswith("utm_")])
+    return urlunsplit(("https", host_of(url), parts.path.rstrip("/").lower(), query, ""))
+
+
+def parse_published(value: str | None) -> datetime | None:
+    """Tavily news results use RFC 2822 dates, e.g. 'Fri, 11 Dec 2026 19:00:00 GMT'."""
+    if not value:
+        return None
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def publisher_scope(city: dict, scope: dict, domain: str) -> str | None:
+    """County and city sites speak for their jurisdiction. Others depend on the notice text."""
+    if domain in scope["official_domains"]:
+        return scope["jurisdiction"]
+    if domain in city["county"]["official_domains"]:
+        return city["county"]["name"]
+    return None
+
+
+def search_evidence(city: dict, topic: str, scope: dict, client, *, now: datetime) -> tuple[list[Source], dict]:
+    """One Tavily search over approved domains. Returns validated sources and a report."""
+    cfg = city["topics"][topic]
+    domains = allowed_domains(city, topic, scope)
+    response = client.search(
+        build_query(city, topic, scope),
+        search_depth="advanced",
+        topic=cfg.get("tavily_topic", "general"),
+        time_range=cfg.get("time_range"),
+        include_domains=domains["official"] + domains["media"],
+        max_results=5,
+        include_answer=False,
+        include_raw_content=False,
+        include_usage=True,
+        timeout=SEARCH_TIMEOUT_S,
+    )
+
+    retrieved_at = now.isoformat(timespec="seconds")
+    max_age = timedelta(hours=cfg["freshness_hours"])
+    sources: list[Source] = []
+    seen: set[str] = set()
+    report = {"rejected_host": 0, "duplicate": 0, "stale": 0, "undated": 0, "usage": response.get("usage", {})}
+
+    for item in response.get("results", []):
+        url = item.get("url") or ""
+        host = host_of(url)
+        official = match_domain(host, domains["official"])
+        media = None if official else match_domain(host, domains["media"])
+        if not (official or media):
+            report["rejected_host"] += 1  # include_domains is a filter we still verify (R2).
+            continue
+        key = normalize_url(url)
+        if key in seen:
+            report["duplicate"] += 1
+            continue
+        seen.add(key)
+
+        published = parse_published(item.get("published_date"))
+        if published is None:
+            report["undated"] += 1  # R3: an undated page can only be a lookup link.
+            kind: SourceKind = "lookup"
+        elif now - published > max_age:
+            report["stale"] += 1  # R3: too old to support a current condition.
+            continue
+        else:
+            kind = "official" if official else "media"
+
+        sources.append(
+            Source(
+                id=f"S{len(sources) + 1}",
+                publisher=host,
+                title=" ".join((item.get("title") or host).split()),
+                url=url,
+                kind=kind,
+                retrieved_at=retrieved_at,
+                published_at=published.isoformat(timespec="seconds") if published else None,
+                scope=publisher_scope(city, scope, official) if official else None,
+                snippet=" ".join((item.get("content") or "").split()).lstrip("# ")[:500] or None,
+            )
+        )
+    return sources, report
+
+
+# ---------------------------------------------------------------------------
+# 5. Building the brief
 # ---------------------------------------------------------------------------
 
 
@@ -204,36 +349,63 @@ def brief(
     with_claude: bool = True,
     model: str = DEFAULT_MODEL,
     city: dict | None = None,
+    tavily_client=None,
 ) -> dict:
-    """Build one brief and return it as a dict (the SDD response contract)."""
+    """Build one brief and return it as a dict (the SDD response contract).
+
+    Pass `tavily_client` to inject a mock in tests; otherwise a TavilyClient is created.
+    """
     city = city or load_city()
     scope = resolve_scope(city, topic, area, lang)
+    now = datetime.now(timezone.utc)
 
     result = Brief(
         scope=scope["name"],
         topic=topic,
         language=lang,
-        generated_at=_now(),
+        generated_at=now.isoformat(timespec="seconds"),
         searched_at=None,
         cached=False,
         search_state="disabled",
-        sources=lookup_sources(city, topic),
     )
+    reason = None
 
-    # TODO milestone 2: if with_web, run one Tavily search over allowed_domains(),
-    #   validate hosts, dates and expiry, and set search_state to matched / no_match / unavailable.
-    # TODO milestone 3: if with_claude and there is evidence, ask `model` for structured
-    #   findings, validate citations, and fall back to source cards on invalid output.
-    _ = (with_web, with_claude, model)
+    if with_web:
+        result.searched_at = result.generated_at
+        try:
+            if tavily_client is None:
+                from tavily import TavilyClient
+
+                tavily_client = TavilyClient()
+            sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
+        except SEARCH_ERRORS as exc:
+            result.search_state = "unavailable"
+            reason = explain(exc) or f"{type(exc).__name__}: {exc}"
+        else:
+            result.sources = sources
+            result.usage["tavily"] = report["usage"]
+            has_evidence = any(s.kind != "lookup" for s in sources)
+            result.search_state = "matched" if has_evidence else "no_match"
+            if report["stale"]:
+                result.limitations.append(TEMPLATES[lang]["stale"].format(n=report["stale"]))
+
+    # Configured live maps (FL511, FPL Power Tracker) always come last, as links.
+    result.sources += lookup_sources(city, topic)
+
+    # TODO milestone 3: if with_claude and search_state == "matched", ask `model` for structured
+    #   findings, validate citations, and fall back to these source cards on invalid output.
+    _ = (with_claude, model)
 
     message = state_message(result)
     if message:
-        result.limitations.append(message)
+        result.limitations.insert(0, message)
+    if reason:
+        result.limitations.append(reason)
     return asdict(result)
 
 
 # ---------------------------------------------------------------------------
-# 5. CLI (same shape as quickstart/claude.py)
+# 6. CLI (same shape as quickstart/claude.py)
 # ---------------------------------------------------------------------------
 
 
@@ -272,24 +444,37 @@ def explain(exc: Exception) -> str | None:
 
 def render(data: dict) -> None:
     t = TEMPLATES[data["language"]]
-    lines = [f"[dim]{t['label']}[/dim]", ""]
+    lines = [f"[dim]{t['label']}[/dim]"]
+    if data["findings"] or data["limitations"]:
+        lines.append("")
     for f in data["findings"]:
         cites = ", ".join(f["evidence_ids"])
         lines.append(f"• {escape(f['text'])} [dim]({escape(f['scope'])} · {f['applies_at'] or '?'} · {cites})[/dim]")
     for note in data["limitations"]:
         lines.append(f"[yellow]{escape(note)}[/yellow]")
-    if data["sources"]:
+    evidence = [s for s in data["sources"] if s["kind"] != "lookup"]
+    links = [s for s in data["sources"] if s["kind"] == "lookup"]
+    if evidence:
         lines += ["", f"[bold]{t['sources']}[/bold]"]
-        for s in data["sources"]:
-            prefix = t["lookup"] if s["kind"] == "lookup" else s["id"]
-            lines.append(f"{prefix}: {escape(s['title'])} — {escape(s['url'] or s['publisher'])}")
+        for s in evidence:
+            when = _local_time(s["published_at"]) if s["published_at"] else "?"
+            meta = " · ".join(filter(None, [t[s["kind"]], s["publisher"], s["scope"], when]))
+            lines.append(f"[bold]{s['id']}[/bold] {escape(s['title'])} [dim]({escape(meta)})[/dim]")
+            if s["snippet"]:
+                lines.append(f"   [italic]“{escape(s['snippet'][:280])}…”[/italic]")
+            lines.append(f"   [cyan]{escape(s['url'])}[/cyan]")
+    if links:
+        lines += ["", f"[bold]{t['lookup']}[/bold]"]
+        lines += [f"• {escape(s['title'])} — [cyan]{escape(s['url'] or s['publisher'])}[/cyan]" for s in links]
 
     topic = TOPIC_LABELS[data["topic"]][data["language"]]
+    credits = data["usage"].get("tavily", {}).get("credits")
     console.print(
         Panel(
             "\n".join(lines),
             title=f"FourForces Watch · {data['scope']} · {topic}",
-            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}",
+            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}"
+            + (f" · Tavily credits: {credits}" if credits is not None else ""),
             border_style="green" if data["search_state"] == "matched" else "yellow",
         )
     )

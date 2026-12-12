@@ -4,11 +4,11 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 
 ## 1. Simplify the code layout
 
-- [ ] Replace the five-module plan (`contracts.py`, `search.py`, `synthesize.py`, `brief.py`, `tests/`) with one script: `fourforces/brief.py`.
+- [x] Replace the five-module plan (`contracts.py`, `search.py`, `synthesize.py`, `brief.py`, `tests/`) with one script: `fourforces/brief.py`.
 - [ ] Inside `brief.py`, keep clear sections: models → config loading → Tavily search → Claude synthesis → template fallback → CLI.
-- [ ] Mirror `quickstart/claude.py`: reuse its `check_env()` and `explain()` patterns, `DEFAULT_MODEL = "claude-sonnet-5-5"`, `--model` flag, `rich` output.
-- [ ] Expose an importable helper, like `ask()` in the quickstart: `brief(topic, area=None, lang="en") -> dict`.
-- [ ] Keep `fourforces/miami.json` as the only config file.
+- [x] Mirror `quickstart/claude.py`: reuse its `check_env()` and `explain()` patterns, `DEFAULT_MODEL = "claude-sonnet-5-5"`, `--model` flag, `rich` output.
+- [x] Expose an importable helper, like `ask()` in the quickstart: `brief(topic, area=None, lang="en") -> dict`.
+- [x] Keep `fourforces/miami.json` as the only config file.
 
 ## 2. Add the folder README
 
@@ -21,9 +21,9 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 ## 3. Align Tavily usage with the skill
 
 - [x] Change `search_depth` from `"basic"` to `"advanced"` in the code and in [RESEARCH_SDD.md](RESEARCH_SDD.md) R2 (matches `quickstart/claude.py` and `.agents/skills/tavily-search/SKILL.md`; costs 2 credits).
-- [ ] Re-read `.agents/skills/tavily-sdk/SKILL.md` and `references/search.md` before writing the search code.
-- [ ] Use `include_usage=True` to print credits per run.
-- [ ] Map Tavily errors (`InvalidAPIKeyError`, `UsageLimitExceededError`, timeouts) to `search_state = "unavailable"` with a plain message.
+- [x] Re-read `.agents/skills/tavily-sdk/SKILL.md` and `references/search.md` before writing the search code.
+- [x] Use `include_usage=True` to print credits per run.
+- [x] Map Tavily errors (`InvalidAPIKeyError`, `UsageLimitExceededError`, timeouts) to `search_state = "unavailable"` with a plain message.
 
 ## 4. Keep tests small
 
