@@ -108,5 +108,6 @@ def test_malformed_requests_get_400_and_the_server_keeps_working(server):
         with socket.create_connection((host, int(port)), timeout=5) as s:
             s.sendall(garbage)
             reply = s.recv(200)
-        assert reply.startswith(b"HTTP/1.0 400") or reply.startswith(b"HTTP/1.1 400") or reply == b""
+        # A 400 (with or without a status line: Python 3.11 answers bad versions HTTP/0.9-style), or a closed socket.
+        assert b"400" in reply or reply == b""
     assert get(server + "/")[0] == 200
