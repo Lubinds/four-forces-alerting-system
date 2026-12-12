@@ -1,0 +1,340 @@
+"""FourForces Watch: a source-linked hazard brief for a Miami-Dade neighborhood.
+
+Spec: RESEARCH_SDD.md · Requirements: RESEARCH_PRD.md · Config: fourforces/miami.json
+Based on quickstart/claude.py. Unlike the quickstart, Claude gets no tools: the script
+runs one Tavily search, then asks Claude for one structured summary.
+
+Status: milestone 1 (contracts). Tavily search (milestone 2) and Claude synthesis
+(milestone 3) are not wired yet, so every brief is rendered from templates with
+search_state="disabled".
+
+Run:
+    uv run fourforces/brief.py --topic road_closures --area doral --lang es
+    uv run fourforces/brief.py --topic heat --lang ht --json
+    uv run fourforces/brief.py --topic storms --no-claude
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+import anthropic
+import tavily.errors
+from dotenv import find_dotenv, load_dotenv
+from rich.console import Console
+from rich.markup import escape
+from rich.panel import Panel
+
+DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
+CONFIG_PATH = Path(__file__).with_name("miami.json")
+LOCAL_TZ = ZoneInfo("America/New_York")
+LANGUAGES = ("en", "es", "ht")
+
+console = Console()
+
+# ---------------------------------------------------------------------------
+# 1. Models (RESEARCH_SDD.md section 3)
+# ---------------------------------------------------------------------------
+
+SearchState = Literal["matched", "no_match", "unavailable", "disabled"]
+FindingKind = Literal["observation", "forecast", "reported_notice"]
+SourceKind = Literal["official", "media", "lookup"]
+
+
+@dataclass
+class Source:
+    id: str  # Assigned by this script (S1, S2, ...), never by the model.
+    publisher: str  # Host, e.g. "cityofdoral.com".
+    title: str
+    url: str | None
+    kind: SourceKind
+    retrieved_at: str | None = None
+    published_at: str | None = None  # Agency notice date.
+    observed_at: str | None = None  # Measurement time.
+    expires_at: str | None = None  # Only when the notice states one.
+
+
+@dataclass
+class Finding:
+    text: str
+    kind: FindingKind
+    scope: str  # Geographic scope of the evidence, e.g. "Miami-Dade County".
+    applies_at: str | None
+    evidence_ids: list[str]
+    conflict: bool = False
+
+
+@dataclass
+class Brief:
+    scope: str
+    topic: str
+    language: str
+    generated_at: str
+    searched_at: str | None
+    cached: bool
+    search_state: SearchState
+    findings: list[Finding] = field(default_factory=list)
+    sources: list[Source] = field(default_factory=list)
+    limitations: list[str] = field(default_factory=list)
+    generated_by: str = "template"  # Claude model ID, or "template".
+
+
+# ---------------------------------------------------------------------------
+# 2. Config loading and scope validation (R1)
+# ---------------------------------------------------------------------------
+
+
+def load_city(path: Path = CONFIG_PATH) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def resolve_scope(city: dict, topic: str, area: str | None, lang: str) -> dict:
+    """Validate input before any provider call. Raises ValueError with a plain message."""
+    if topic not in city["topics"]:
+        raise ValueError(f"Unknown topic '{topic}'. Choose one of: {', '.join(city['topics'])}.")
+    if lang not in LANGUAGES:
+        raise ValueError(f"Unsupported language '{lang}'. Choose one of: {', '.join(LANGUAGES)}.")
+
+    county = city["county"]
+    if area is None:
+        return {"id": None, "name": county["name"], "jurisdiction": county["name"], "official_domains": []}
+    for hood in city["neighborhoods"]:
+        if hood["id"] == area:
+            return hood
+    ids = ", ".join(h["id"] for h in city["neighborhoods"])
+    raise ValueError(f"Unknown area '{area}'. Choose one of: {ids}, or omit --area for the whole county.")
+
+
+def allowed_domains(city: dict, topic: str, scope: dict) -> dict[str, list[str]]:
+    """Approved publishers for this request, split into official and media (R2)."""
+    cfg = city["topics"][topic]
+    official = city["county"]["official_domains"] + scope["official_domains"] + cfg["official_domains"]
+    media = city["media_domains"] if cfg.get("use_media") else []
+    return {"official": list(dict.fromkeys(official)), "media": list(dict.fromkeys(media))}
+
+
+# ---------------------------------------------------------------------------
+# 3. Templates (EN / ES / HT). HT strings should be reviewed by a native speaker.
+# ---------------------------------------------------------------------------
+
+TOPIC_LABELS = {
+    "storms": {"en": "storm", "es": "tormentas", "ht": "tanpèt"},
+    "heat": {"en": "heat", "es": "calor", "ht": "chalè"},
+    "wildfire": {"en": "wildfire", "es": "incendios forestales", "ht": "dife forè"},
+    "smoke": {"en": "smoke", "es": "humo", "ht": "lafimen"},
+    "power_outages": {"en": "power outage", "es": "cortes de luz", "ht": "pàn kouran"},
+    "road_closures": {"en": "road closure", "es": "cierres de vías", "ht": "wout fèmen"},
+}
+
+TEMPLATES = {
+    "en": {
+        "label": "Summary of public sources. Not an official alert.",
+        "no_match": "No matching {topic} notice found for {area} as of {time}. Current status is unknown.",
+        "unavailable": "{Topic} search unavailable. Current status is unknown.",
+        "disabled": "Web search is disabled. Current {topic} status for {area} is unknown.",
+        "lookup": "Check directly",
+        "sources": "Sources",
+    },
+    "es": {
+        "label": "Resumen de fuentes públicas. No es una alerta oficial.",
+        "no_match": "No se encontró ningún aviso de {topic} para {area} a las {time}. El estado actual es desconocido.",
+        "unavailable": "La búsqueda de {topic} no está disponible. El estado actual es desconocido.",
+        "disabled": "La búsqueda web está desactivada. Se desconoce el estado actual de {topic} en {area}.",
+        "lookup": "Consulta directamente",
+        "sources": "Fuentes",
+    },
+    "ht": {
+        "label": "Rezime sous piblik. Se pa yon alèt ofisyèl.",
+        "no_match": "Nou pa jwenn okenn avi sou {topic} pou {area} depi {time}. Nou pa konnen sitiyasyon aktyèl la.",
+        "unavailable": "Rechèch sou {topic} pa disponib. Nou pa konnen sitiyasyon aktyèl la.",
+        "disabled": "Rechèch sou entènèt la dezaktive. Nou pa konnen sitiyasyon aktyèl {topic} nan {area}.",
+        "lookup": "Tcheke dirèkteman",
+        "sources": "Sous",
+    },
+}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _local_time(iso: str) -> str:
+    return datetime.fromisoformat(iso).astimezone(LOCAL_TZ).strftime("%Y-%m-%d %H:%M %Z")
+
+
+def state_message(brief: Brief) -> str | None:
+    """The resident-facing line for no_match / unavailable / disabled (SDD section 3)."""
+    if brief.search_state == "matched":
+        return None
+    topic = TOPIC_LABELS[brief.topic][brief.language]
+    time = _local_time(brief.searched_at or brief.generated_at)
+    return TEMPLATES[brief.language][brief.search_state].format(
+        topic=topic, Topic=topic[:1].upper() + topic[1:], area=brief.scope, time=time
+    )
+
+
+def lookup_sources(city: dict, topic: str) -> list[Source]:
+    """Undated live maps (FPL Power Tracker, FL511): links only, never evidence (R3)."""
+    links = city["topics"][topic].get("lookup_links", [])
+    return [
+        Source(id=f"L{i}", publisher=link["url"].split("/")[2], title=link["title"], url=link["url"], kind="lookup")
+        for i, link in enumerate(links, start=1)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 4. Building the brief
+# ---------------------------------------------------------------------------
+
+
+def brief(
+    topic: str,
+    area: str | None = None,
+    lang: str = "en",
+    *,
+    with_web: bool = True,
+    with_claude: bool = True,
+    model: str = DEFAULT_MODEL,
+    city: dict | None = None,
+) -> dict:
+    """Build one brief and return it as a dict (the SDD response contract)."""
+    city = city or load_city()
+    scope = resolve_scope(city, topic, area, lang)
+
+    result = Brief(
+        scope=scope["name"],
+        topic=topic,
+        language=lang,
+        generated_at=_now(),
+        searched_at=None,
+        cached=False,
+        search_state="disabled",
+        sources=lookup_sources(city, topic),
+    )
+
+    # TODO milestone 2: if with_web, run one Tavily search over allowed_domains(),
+    #   validate hosts, dates and expiry, and set search_state to matched / no_match / unavailable.
+    # TODO milestone 3: if with_claude and there is evidence, ask `model` for structured
+    #   findings, validate citations, and fall back to source cards on invalid output.
+    _ = (with_web, with_claude, model)
+
+    message = state_message(result)
+    if message:
+        result.limitations.append(message)
+    return asdict(result)
+
+
+# ---------------------------------------------------------------------------
+# 5. CLI (same shape as quickstart/claude.py)
+# ---------------------------------------------------------------------------
+
+
+def check_env(require_claude: bool, require_tavily: bool) -> None:
+    needed = (["ANTHROPIC_API_KEY"] if require_claude else []) + (["TAVILY_API_KEY"] if require_tavily else [])
+    missing = [key for key in needed if not os.getenv(key)]
+    if missing:
+        console.print(
+            Panel(
+                f"Missing env var(s): [bold red]{', '.join(missing)}[/]\n\n"
+                "Copy [cyan].env.example[/] to [cyan].env[/] and add your keys:\n"
+                "• ANTHROPIC_API_KEY → https://console.anthropic.com/\n"
+                "• TAVILY_API_KEY → https://app.tavily.com/\n\n"
+                "Or run with [cyan]--no-claude[/] / [cyan]--no-web[/].",
+                title="Setup required",
+                border_style="red",
+            )
+        )
+        sys.exit(1)
+
+
+def explain(exc: Exception) -> str | None:
+    """Turn the common key and credit errors into one plain line. None means: not one we know."""
+    if isinstance(exc, anthropic.AuthenticationError):
+        return "Claude rejected ANTHROPIC_API_KEY. Copy it again from https://console.anthropic.com/ into .env."
+    if isinstance(exc, anthropic.NotFoundError):
+        return "Claude does not know that model ID. Try --model claude-sonnet-5-5."
+    if isinstance(exc, anthropic.APIStatusError) and "credit balance" in str(exc).lower():
+        return "This Claude API account has no credits yet. Use a teammate's key for now and tell your host."
+    if isinstance(exc, (tavily.errors.InvalidAPIKeyError, tavily.errors.MissingAPIKeyError)):
+        return "Tavily rejected TAVILY_API_KEY. Copy it again from https://app.tavily.com/ into .env."
+    if isinstance(exc, tavily.errors.UsageLimitExceededError):
+        return "This Tavily key is out of credits. Check your plan at https://app.tavily.com/."
+    return None
+
+
+def render(data: dict) -> None:
+    t = TEMPLATES[data["language"]]
+    lines = [f"[dim]{t['label']}[/dim]", ""]
+    for f in data["findings"]:
+        cites = ", ".join(f["evidence_ids"])
+        lines.append(f"• {escape(f['text'])} [dim]({escape(f['scope'])} · {f['applies_at'] or '?'} · {cites})[/dim]")
+    for note in data["limitations"]:
+        lines.append(f"[yellow]{escape(note)}[/yellow]")
+    if data["sources"]:
+        lines += ["", f"[bold]{t['sources']}[/bold]"]
+        for s in data["sources"]:
+            prefix = t["lookup"] if s["kind"] == "lookup" else s["id"]
+            lines.append(f"{prefix}: {escape(s['title'])} — {escape(s['url'] or s['publisher'])}")
+
+    topic = TOPIC_LABELS[data["topic"]][data["language"]]
+    console.print(
+        Panel(
+            "\n".join(lines),
+            title=f"FourForces Watch · {data['scope']} · {topic}",
+            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}",
+            border_style="green" if data["search_state"] == "matched" else "yellow",
+        )
+    )
+
+
+def main() -> None:
+    load_dotenv(find_dotenv())  # Before argparse, so ANTHROPIC_MODEL from .env sets the default.
+    city = load_city()
+    parser = argparse.ArgumentParser(description="FourForces Watch hazard brief (Claude + Tavily).")
+    parser.add_argument("--topic", required=True, choices=list(city["topics"]))
+    parser.add_argument("--area", help="Neighborhood id from miami.json. Omit for the whole county.")
+    parser.add_argument("--lang", default="en", choices=LANGUAGES)
+    parser.add_argument("--json", action="store_true", help="Print the raw response as JSON.")
+    parser.add_argument("--no-web", action="store_true", help="Skip the Tavily search.")
+    parser.add_argument("--no-claude", action="store_true", help="Skip Claude; show source cards only.")
+    parser.add_argument("--model", default=os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL, help="Anthropic model ID.")
+    args = parser.parse_args()
+
+    check_env(require_claude=not args.no_claude, require_tavily=not args.no_web)
+
+    try:
+        data = brief(
+            args.topic,
+            args.area,
+            args.lang,
+            with_web=not args.no_web,
+            with_claude=not args.no_claude,
+            model=args.model,
+            city=city,
+        )
+    except ValueError as exc:
+        console.print(Panel(str(exc), title="Invalid request", border_style="red"))
+        sys.exit(2)
+    except Exception as exc:
+        message = explain(exc)
+        if message is None:
+            raise
+        console.print(Panel(message, title="Something to fix", border_style="red"))
+        sys.exit(1)
+
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+    else:
+        render(data)
+
+
+if __name__ == "__main__":
+    main()
