@@ -160,6 +160,7 @@ TOPIC_LABELS = {
     "coastal_flooding": {"en": "coastal flooding", "es": "inundación costera"},
     "boil_water": {"en": "boil water", "es": "hervir el agua"},
     "beach_water_quality": {"en": "beach water quality", "es": "calidad del agua en playas"},
+    "rip_currents": {"en": "rip current", "es": "corrientes de resaca"},
 }
 
 TEMPLATES = {
@@ -1072,7 +1073,7 @@ MONTHS = {
     "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     "es": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
 }
-_ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")  # Also "2026-12-12T07:00".
 TIMELINE_MAX_DAYS = 45  # Longer windows are clipped so day ticks stay readable.
 
 

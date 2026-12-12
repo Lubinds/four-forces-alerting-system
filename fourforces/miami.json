@@ -14,7 +14,8 @@
       "2026-12-12: miamiherald.com and elnuevoherald.com return no Tavily results (news or general mode), so they are not listed. Spanish-language coverage comes from telemundo51.com and univision.com/local/miami-wltv; public radio from wlrn.org.",
       "2026-12-12 water topics: DOH-Miami-Dade (miamidade.floridahealth.gov) issues and lifts beach advisories; boil water notices are episodic (county via miamidade.gov, utilities in North Miami and North Miami Beach run their own).",
       "2026-12-12 all 34 municipalities: each city domain was checked by loading its home page (title names the city) or, when the site blocks automated requests (Indian Creek, Pinecrest, Hialeah Gardens, Miami Springs, Sunny Isles Beach), by Tavily results from the city's own pages. Where a city moved domains (nbvillage.com, northmiamibeachfl.gov -> citynmb.com, southmiamifl.gov -> somifl.gov, sibfl.net -> sibfl.gov, cityofwestmiamifl.com -> cityofwestmiami.gov), both are listed so older notices still match. Coordinates from OpenStreetMap Nominatim.",
-      "2026-12-12 nws_events: active alerts from api.weather.gov (point query per area; for the whole county, Florida alerts whose areaDesc names Miami-Dade) become official evidence with their own end time. Event names are the NWS product names. Topics without nws_events (power, roads, boil water, beach water quality) do not query the NWS."
+      "2026-12-12 nws_events: active alerts from api.weather.gov (point query per area; for the whole county, Florida alerts whose areaDesc names Miami-Dade) become official evidence with their own end time. Event names are the NWS product names. Topics without nws_events (power, roads, boil water, beach water quality) do not query the NWS.",
+      "2026-12-12 rip_currents: NWS Rip Current Statement / High Surf / Beach Hazards alerts (a Rip Current Statement for Coastal Miami-Dade was active on 2026-12-12). Lookup links checked: NWS Miami surf zone forecast (product SRF) and Miami Beach Ocean Rescue."
     ]
   },
   "county": {
@@ -601,6 +602,36 @@
       "tavily_topic": "news",
       "time_range": "month",
       "freshness_hours": 168
+    },
+    "rip_currents": {
+      "forces": [
+        "water"
+      ],
+      "query_terms": "rip current risk high surf advisory beach hazards ocean rescue",
+      "official_domains": [
+        "weather.gov",
+        "forecast.weather.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "NWS Miami surf zone forecast (rip current risk by beach)",
+          "url": "https://forecast.weather.gov/product.php?site=MFL&issuedby=MFL&product=SRF"
+        },
+        {
+          "title": "Miami Beach Ocean Rescue",
+          "url": "https://www.miamibeachfl.gov/city-hall/fire/ocean-rescue/"
+        }
+      ],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "week",
+      "freshness_hours": 48,
+      "nws_events": [
+        "Rip Current Statement",
+        "High Surf Advisory",
+        "High Surf Warning",
+        "Beach Hazards Statement"
+      ]
     }
   },
   "excluded_hosts": [

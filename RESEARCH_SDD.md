@@ -27,6 +27,7 @@ The “four forces” group the topics. Air, Water, Fire and Land are labels for
 | Coastal flooding | Water | NWS coastal flood advisories and king-tide flooding without a storm. Preserve the advisory window and affected shoreline. |
 | Boil water | Water | Precautionary boil water notices from the county, utilities (North Miami, North Miami Beach) or the Department of Health, including the area served and when the notice was rescinded. |
 | Beach water quality | Water | DOH-Miami-Dade swim advisories (enterococcus) and sargassum updates. A later notice that lifts an advisory sets the current status. |
+| Rip currents | Water | NWS Rip Current Statements, High Surf and Beach Hazards alerts for the coast. Preserve the alert window and the coastal zones; link the NWS Miami surf zone forecast and Ocean Rescue. |
 
 ## 3. Interface and contract
 

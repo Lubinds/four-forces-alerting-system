@@ -865,7 +865,7 @@ def test_board_shows_found_topics_first_and_collapses_empty_ones():
     details = page.index('<details class="empty-topics">')
     assert page.index('id="road_closures"') < details  # Topic with findings, expanded, before the fold.
     assert page.index('id="heat"') > details  # Empty topics inside the collapsed block.
-    assert "Temas sin avisos que coincidan (8)" in page
+    assert f"Temas sin avisos que coincidan ({len(ff.TOPIC_LABELS) - 1})" in page
     assert page.count('class="label"') == 1  # The "not an official alert" label is shown once.
 
 
@@ -879,7 +879,7 @@ def test_board_cards_show_headline_emphasis_and_relative_time():
     assert "A Tropical Storm Warning is in effect for all of Miami-Dade County, per Miami-Dade County." in card
     assert "hace 2 h" in card  # Fixture source was published 2 hours before the brief.
     assert "Ver en Google Maps" in card
-    assert page.count('<div class="card empty">') == 8
+    assert page.count('<div class="card empty">') == len(ff.TOPIC_LABELS) - 1
     empty = page[page.index('<div class="card empty">'):]
     assert "Ver en Google Maps" not in empty[: empty.index("</div>")]  # No map link on empty cards.
 
@@ -914,6 +914,8 @@ def test_finding_period_reads_iso_dates_from_applies_at():
     assert ff.finding_period({"applies_at": "2026-12-14 15:00-19:00"}, {}) == (datetime(2026, 12, 14).date(),) * 2
     assert ff.finding_period({"applies_at": "2026-13-45 bogus"}, {}) is None  # Impossible dates are ignored.
     assert ff.finding_period({"applies_at": "this weekend"}, {}) is None
+    assert ff.finding_period({"applies_at": "2026-12-12T07:00 a 2026-12-13T19:00"}, {}) == (
+        datetime(2026, 12, 12).date(), datetime(2026, 12, 13).date())
 
 
 def test_finding_period_falls_back_to_cited_source_dates_only_when_an_end_is_stated():
@@ -1118,3 +1120,24 @@ def test_county_scope_queries_florida_and_keeps_only_alerts_naming_the_county(mo
     assert "area=FL" in seen["url"] and len(county) == 1 and "FourForcesWatch" in seen["ua"]
     real_fetch_nws({"id": "doral", "lat": 25.8195, "lon": -80.3553}, "Miami-Dade County")
     assert "point=25.8195%2C-80.3553" in seen["url"]
+
+
+RIP_FINDING = {
+    "findings": [{"text": "The NWS issued a Rip Current Statement for Coastal Miami-Dade County.",
+                  "kind": "reported_notice", "scope": "Coastal Miami-Dade County", "applies_at": "",
+                  "evidence_ids": ["S1"], "conflict": False}],
+    "notice_periods": [], "limitations": [],
+}
+
+
+def test_rip_current_statement_goes_to_rip_currents_not_coastal_flooding():
+    alert = nws_alert("Rip Current Statement", areaDesc="Coastal Palm Beach County; Coastal Broward County; Coastal Miami-Dade County")
+    rip = ff.brief("rip_currents", "miami_beach", "es", tavily_client=FakeTavily([]),
+                   claude_client=FakeClaude(RIP_FINDING), nws_client=lambda s, c: [alert])
+    flood = ff.brief("coastal_flooding", "miami_beach", "es", tavily_client=FakeTavily([]),
+                     claude_client=FakeClaude(RIP_FINDING), nws_client=lambda s, c: [alert])
+
+    assert rip["search_state"] == "matched" and rip["sources"][0]["publisher"] == "weather.gov"
+    assert flood["search_state"] == "no_match"
+    assert [s["title"] for s in rip["sources"] if s["kind"] == "lookup"][0].startswith("NWS Miami surf zone forecast")
+    assert ff.load_city()["topics"]["rip_currents"]["forces"] == ["water"]

@@ -42,9 +42,9 @@ flowchart TD
     O --> O3["--html<br/>report · board · timeline"]
 ```
 
-For storms, heat, wildfire, smoke and coastal flooding, active **National Weather Service alerts** (`api.weather.gov`, no key needed) join the evidence as official sources with their own end time: a point query for the area, or Florida alerts naming Miami-Dade for the whole county. An active alert makes the brief `matched` even if Tavily finds nothing, and it drops out by itself when it ends. If the NWS can't be reached, the brief says so and carries on.
+For storms, heat, wildfire, smoke, coastal flooding and rip currents, active **National Weather Service alerts** (`api.weather.gov`, no key needed) join the evidence as official sources with their own end time: a point query for the area, or Florida alerts naming Miami-Dade for the whole county. An active alert makes the brief `matched` even if Tavily finds nothing, and it drops out by itself when it ends. If the NWS can't be reached, the brief says so and carries on.
 
-With `--board`, the same pipeline runs for all 9 topics in parallel, and the results are grouped by force (Air, Water, Fire, Land).
+With `--board`, the same pipeline runs for all 10 topics in parallel, and the results are grouped by force (Air, Water, Fire, Land).
 
 ## Setup
 
@@ -85,7 +85,7 @@ The static page (no scripts, light/dark) includes a status badge, findings with 
 uv run fourforces/brief.py --board --area doral --lang es --html doral-board.html && open doral-board.html
 ```
 
-The board runs every topic in parallel (~10–30 s, up to 18 Tavily credits uncached). It shows a card grid by force, with topics that have findings first and empty topics collapsed.
+The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits uncached). It shows a card grid by force, with topics that have findings first and empty topics collapsed.
 
 ### 4. Web app
 
@@ -118,7 +118,7 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 | `--no-cache` | Force a fresh search (otherwise a repeat within 10 minutes is free, served from `fourforces/.cache.json`) |
 | `--model` | Claude model (default `claude-sonnet-5-5`, or `ANTHROPIC_MODEL` in `.env`) |
 
-**Topics:** `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`, `coastal_flooding`, `boil_water`, `beach_water_quality`.
+**Topics:** `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`, `coastal_flooding`, `boil_water`, `beach_water_quality`, `rip_currents`.
 **Areas:** all 34 Miami-Dade municipalities, plus `kendall` (unincorporated). For example: `doral`, `miami`, `miami_beach`, `hialeah`, `coral_gables`, `north_miami`, `aventura`, `cutler_bay`, `key_biscayne`, `homestead`. The full list is in `miami.json` (`neighborhoods`); omit `--area` for the whole county.
 
 ### Search states
