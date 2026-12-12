@@ -1,5 +1,6 @@
 # CI: run the FourForces offline test suite on every push and pull request.
 # Tests mock Tavily and Claude (fourforces/fixtures.json), so no API keys or secrets are needed.
+# Actions are pinned to commit SHAs (tags can be moved); the comment shows the release.
 name: CI
 
 on:
@@ -25,9 +26,9 @@ jobs:
         python-version: ["3.11", "3.13"] # Lowest supported (pyproject) and a current release.
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2 (no floating major tag)
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
