@@ -49,3 +49,45 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 ## 7. Next
 
 - [x] 10-minute cache (PRD milestone 4): reuse the Tavily search and the Claude summary for identical requests; keep the original search time and re-check notice expiry on every hit.
+
+## 8. ICE / immigration enforcement briefs (planned)
+
+Scope agreed: **A + B + help links**. Out of scope: **C** (real-time sightings).
+
+- **A · Policy and official decisions** (287(g) agreements, city/county votes, state laws, court rulings). Low risk.
+- **B · Already-reported operations** (ICE/DHS press releases, news about Krome or enforcement operations), every claim attributed to its source. Medium risk.
+- **Help resources as lookup links only** (rapid-response hotline, legal aid, ICE detainee locator). Know-your-rights advice comes only from legal-aid organizations, never written by Claude.
+- **Excluded · C · Real-time sightings / agent locations.** Our evidence model (approved, dated publishers, no social media) cannot verify them; false rumors cause panic, a false "nothing found" gives false safety, and agent locations raise legal and personal-safety risks. Would be a separate product (community intake, moderation, push, legal review), weeks of work.
+
+New rules on top of R1–R6:
+- Never name or identify individuals (detainees or officers) or private home addresses.
+- Attribute loaded language to its source ("according to ICE…").
+- No-match wording: "No publicly reported operations found. This does not mean there is no activity." (not "status unknown").
+- Not a natural hazard: new "community" category (closer to Track 1 in IDEAS.md). Revisit Haitian Creole for this topic.
+
+Tasks (estimated ≈ 3.5–4.5 h of technical work):
+- [ ] 0. Confirm scope and no-match wording with the team (30 min).
+- [ ] 1. Verify sources: official (`ice.gov`, `dhs.gov`, `miamidade.gov`, state), news (WLRN, Miami Herald, El Nuevo Herald…), help links (45 min).
+- [ ] 2. Code: topics `immigration_policy` (~30-day freshness) and `immigration_enforcement` (~72 h) in `miami.json`; topic-specific prompt rules; "no personal names" check; EN/ES templates (1–1.5 h).
+- [ ] 3. Tests: cited policy change, ICE release with attributed language, unconfirmed news report labeled as such, personal name removed, no-match wording (1 h).
+- [ ] 4. Docs: PRD and SDD scope and limits (30 min).
+- [ ] 5. External review by an immigrant legal-aid organization before any public launch (days, outside the tech team).
+
+## 9. Extend beyond Miami-Dade (Broward first)
+
+Feasible: the code is config-driven. Miami-Dade is hardcoded only in `CONFIG_PATH`, the first line of `SYSTEM_PROMPT`, and the context line sent to Claude. The cache key already includes `city_id`.
+
+Broward sources found (2026-12-12):
+- County: `broward.org` (has `/Closures` and `/emergency/AllHazards`).
+- FDOT District 4: `d4fdot.com` (lane closures by Broward zone).
+- Cities: `fortlauderdale.gov` (dated traffic advisories, incl. G20), `hollywoodfl.org`, `hallandalebeachfl.gov`, `oaklandparkfl.gov`.
+- Shared with Miami-Dade: NWS (`weather.gov`), FPL, regional news (NBC6, Local10, WSVN, CBS Miami).
+- Not confirmed yet: `sheriff.org` (BSO), `sun-sentinel.com`, `ppines.com`, `coralsprings.gov`.
+
+Design decision needed: regional notices that span counties (e.g. G20 Turnpike closures, published on `miamidade.gov`) are rejected in a Broward brief because the host is not approved for Broward. Option: allow neighbor-county domains as "regional" evidence with their own county scope.
+
+Tasks (estimated ≈ 2–2.5 h):
+- [ ] 1. Code: `--city` flag (`miami` default), load `fourforces/<city>.json`, take county name/state from config in `SYSTEM_PROMPT` and the Claude context line (30–45 min).
+- [ ] 2. `fourforces/broward.json`: neighborhoods (Fort Lauderdale, Hollywood, Hallandale Beach, Oakland Park, Pembroke Pines, Coral Springs…), domains per topic, NWS zones, lookup links (45 min incl. verifying the unconfirmed domains).
+- [ ] 3. Tests: Broward A1 variant (county scope label), Miami-Dade host rejected in a Broward brief (or accepted as regional, per decision), `--city` validation (30 min).
+- [ ] 4. Docs: PRD/SDD pilot scope, READMEs (20 min).

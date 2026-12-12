@@ -153,6 +153,8 @@ TEMPLATES = {
         "sources": "Sources",
         "expired": "{n} finding(s) removed: the notice period has ended.",
         "unsourced": "{n} finding(s) removed: they gave safety instructions that no source gives.",
+        "conflict": "sources disagree",
+        "conflict_note": "Some current sources disagree. Each report is shown with its own source.",
         "fallback": "Summary unavailable; showing the validated sources instead.",
         "stale": "{n} older result(s) ignored: too old to show the current status.",
         "official": "official",
@@ -167,6 +169,8 @@ TEMPLATES = {
         "sources": "Fuentes",
         "expired": "Se quitaron {n} hallazgo(s): el periodo del aviso ya terminó.",
         "unsourced": "Se quitaron {n} hallazgo(s): daban instrucciones de seguridad que ninguna fuente da.",
+        "conflict": "las fuentes no coinciden",
+        "conflict_note": "Algunas fuentes actuales no coinciden. Cada informe se muestra con su propia fuente.",
         "fallback": "Resumen no disponible; se muestran las fuentes validadas.",
         "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
         "official": "oficial",
@@ -528,6 +532,8 @@ def apply_synthesis(result: Brief, synthesis: dict, model: str, *, now: datetime
     ]
     if len(kept) < len(findings):
         result.limitations.append(t["expired"].format(n=len(findings) - len(kept)))
+    if any(f.conflict for f in result.findings):
+        result.limitations.append(t["conflict_note"])  # R5: mark disagreement, keep both reports.
     result.limitations += synthesis["limitations"]
     result.generated_by = model
     result.usage["claude"] = synthesis["usage"]
@@ -635,13 +641,16 @@ def brief(
             report = {**hit["report"], "usage": {"credits": 0, "cached": True}}
         else:
             result.searched_at = result.generated_at
+            started = time.perf_counter()
             try:
                 if tavily_client is None:
                     from tavily import TavilyClient
 
                     tavily_client = TavilyClient()
                 sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
+                report["usage"] = {**report["usage"], "latency_s": round(time.perf_counter() - started, 2)}
             except SEARCH_ERRORS as exc:
+                result.usage["tavily"] = {"error": type(exc).__name__, "latency_s": round(time.perf_counter() - started, 2)}
                 result.search_state = "unavailable"
                 reason = explain(exc) or f"{type(exc).__name__}: {exc}"
                 sources, report = None, None
@@ -666,7 +675,9 @@ def brief(
             if synthesis is None:
                 if claude_client is None:
                     claude_client = Anthropic()
+                started = time.perf_counter()
                 synthesis = request_synthesis(result, scope, model, claude_client, now=now)
+                synthesis["usage"]["latency_s"] = round(time.perf_counter() - started, 2)
                 if cache:
                     cache.set(key, synthesis)
             else:
@@ -724,6 +735,26 @@ def explain(exc: Exception) -> str | None:
     return None
 
 
+def provider_line(data: dict) -> str:
+    """One line per run: provider outcome, latency, cache hits and usage (SDD section 5)."""
+    parts = []
+    tav = data["usage"].get("tavily")
+    if tav:
+        if tav.get("cached"):
+            parts.append(f"Tavily: cached (searched {_local_time(data['searched_at'])[11:16]}), 0 credits")
+        elif tav.get("error"):
+            parts.append(f"Tavily: {tav['error']} after {tav['latency_s']} s")
+        else:
+            parts.append(f"Tavily: {tav.get('credits', '?')} credits · {tav.get('latency_s', '?')} s")
+    cl = data["usage"].get("claude")
+    if cl:
+        if cl.get("cached"):
+            parts.append("Claude: cached, 0 tokens")
+        else:
+            parts.append(f"Claude: {cl['input_tokens']} in / {cl['output_tokens']} out tokens · {cl.get('latency_s', '?')} s")
+    return " | ".join(parts)
+
+
 def render(data: dict) -> None:
     t = TEMPLATES[data["language"]]
     lines = [f"[dim]{t['label']}[/dim]"]
@@ -731,7 +762,8 @@ def render(data: dict) -> None:
         lines.append("")
     for f in data["findings"]:
         cites = ", ".join(f["evidence_ids"])
-        lines.append(f"• {escape(f['text'])} [dim]({escape(f['scope'])} · {f['applies_at'] or '?'} · {cites})[/dim]")
+        flag = f" [bold red]⚠ {t['conflict']}[/bold red]" if f.get("conflict") else ""
+        lines.append(f"• {escape(f['text'])}{flag} [dim]({escape(f['scope'])} · {f['applies_at'] or '?'} · {cites})[/dim]")
     for note in data["limitations"]:
         lines.append(f"[yellow]{escape(note)}[/yellow]")
     evidence = [s for s in data["sources"] if s["kind"] != "lookup"]
@@ -749,15 +781,16 @@ def render(data: dict) -> None:
         lines += ["", f"[bold]{t['lookup']}[/bold]"]
         lines += [f"• {escape(s['title'])} — [cyan]{escape(s['url'] or s['publisher'])}[/cyan]" for s in links]
 
+    footer = provider_line(data)
+    if footer:
+        lines += ["", f"[dim]{escape(footer)}[/dim]"]
+
     topic = TOPIC_LABELS[data["topic"]][data["language"]]
-    credits = data["usage"].get("tavily", {}).get("credits")
     console.print(
         Panel(
             "\n".join(lines),
             title=f"FourForces Watch · {data['scope']} · {topic}",
-            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}"
-            + (f" · Tavily credits: {credits}" if credits is not None and not data.get("cached") else "")
-            + (f" · cached {_local_time(data['searched_at'])[11:16]}" if data.get("cached") else ""),
+            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}",
             border_style="green" if data["search_state"] == "matched" else "yellow",
         )
     )

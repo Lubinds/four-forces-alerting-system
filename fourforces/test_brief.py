@@ -307,8 +307,56 @@ def test_a7_one_search_and_one_claude_call_per_brief():
     call = tav.calls[0]
     assert call["search_depth"] == "advanced" and call["max_results"] == 5
     assert call["include_usage"] is True and call["timeout"] == ff.SEARCH_TIMEOUT_S
-    assert data["usage"]["tavily"] == {"credits": 2}
-    assert data["usage"]["claude"] == {"input_tokens": 100, "output_tokens": 50}
+    assert data["usage"]["tavily"]["credits"] == 2
+    assert data["usage"]["claude"]["input_tokens"] == 100 and data["usage"]["claude"]["output_tokens"] == 50
+    # SDD section 5: latency is recorded per provider and shown in one line.
+    assert data["usage"]["tavily"]["latency_s"] >= 0 and data["usage"]["claude"]["latency_s"] >= 0
+    line = ff.provider_line(data)
+    assert line.startswith("Tavily: 2 credits") and "Claude: 100 in / 50 out tokens" in line
+
+
+def test_a7_failed_search_records_error_and_latency():
+    data, _, _ = run_case("A1_storm_geography", tavily_client=FakeTavily(error=tavily.errors.TimeoutError(10)))
+
+    assert data["usage"]["tavily"]["error"] == "TimeoutError"
+    assert ff.provider_line(data).startswith("Tavily: TimeoutError after")
+
+
+# ---------------------------------------------------------------------------
+# P0 · Conflicting reports
+# ---------------------------------------------------------------------------
+
+
+def test_conflicting_reports_are_both_shown_and_marked():
+    case = json.loads(json.dumps(CASES["A3_outage_evidence"]))
+    case["tavily"].append({
+        "url": "https://www.nbcmiami.com/news/local/outages-2",
+        "title": "Thousands without power in Miami-Dade",
+        "content": "About 3,000 FPL customers lost power in Miami-Dade County.",
+        "published_hours_ago": 1,
+    })
+    output = claude_output(case)
+    output["findings"][0]["conflict"] = True
+    output["findings"].append({
+        "text": "NBC 6 reports about 3,000 FPL customers without power in Miami-Dade County.",
+        "kind": "reported_notice", "scope": "Miami-Dade County", "applies_at": "",
+        "evidence_ids": ["S2"], "conflict": True,
+    })
+    data, _, _ = run_case(
+        "A3_outage_evidence", tavily_client=FakeTavily(tavily_results(case)), claude_client=FakeClaude(output)
+    )
+
+    assert [f["evidence_ids"] for f in data["findings"]] == [["S1"], ["S2"]]
+    assert all(f["conflict"] for f in data["findings"])
+    assert any("sources disagree" in note for note in data["limitations"])
+
+
+def test_render_marks_conflicts(capsys):
+    data, _, _ = run_case("A1_storm_geography")
+    data["findings"][0]["conflict"] = True
+    ff.render(data)
+
+    assert "sources disagree" in capsys.readouterr().out
 
 
 def test_a7_disabled_search_makes_no_calls():
