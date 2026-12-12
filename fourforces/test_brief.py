@@ -786,8 +786,8 @@ def test_board_runs_every_topic_and_groups_by_force():
     assert set(b["briefs"]) == set(city["topics"])
     assert len(tav.calls) == len(city["topics"])  # One search per topic.
     page = ff.render_board_html(b)
-    for force in ("Aire", "Agua", "Fuego", "Tierra"):
-        assert f"<h2>{force}</h2>" in page
+    for force, symbol in (("Aire", "💨"), ("Agua", "💧"), ("Fuego", "🔥"), ("Tierra", "⛰️")):
+        assert f'<span aria-hidden="true">{symbol}</span> {force}</h2>' in page  # Symbol always with its name.
     for topic in city["topics"]:
         assert f'href="#{topic}"' in page and f'id="{topic}"' in page
 
@@ -847,4 +847,55 @@ def test_saved_board_replays_to_html(tmp_path):
     ff.write_html(data, str(out))
 
     page = out.read_text(encoding="utf-8")
-    assert page.count('class="card"') == len(data["briefs"]) and "<script" not in page
+    assert page.count('<div class="card ') == len(data["briefs"]) and "<script" not in page
+
+
+def _board_with_one_topic_found():
+    b = ff.board("doral", "es", tavily_client=TopicAwareTavily(fail_on="", error=None),
+                 claude_client=FakeClaude(claude_output(CASES["A1_storm_geography"])))
+    for topic, d in b["briefs"].items():  # Keep findings only on road closures.
+        if topic != "road_closures":
+            d["findings"] = []
+    return b
+
+
+def test_board_shows_found_topics_first_and_collapses_empty_ones():
+    page = ff.render_board_html(_board_with_one_topic_found())
+
+    details = page.index('<details class="empty-topics">')
+    assert page.index('id="road_closures"') < details  # Topic with findings, expanded, before the fold.
+    assert page.index('id="heat"') > details  # Empty topics inside the collapsed block.
+    assert "Temas sin avisos que coincidan (8)" in page
+    assert page.count('class="label"') == 1  # The "not an official alert" label is shown once.
+
+
+def test_board_cards_show_headline_emphasis_and_relative_time():
+    b = _board_with_one_topic_found()
+    page = ff.render_board_html(b)
+    card = page[page.index('<div class="card has">'):]
+    card = card[: card.index("</div>")]
+
+    assert "<strong>1</strong>" in card
+    assert "A Tropical Storm Warning is in effect for all of Miami-Dade County, per Miami-Dade County." in card
+    assert "hace 2 h" in card  # Fixture source was published 2 hours before the brief.
+    assert "Ver en Google Maps" in card
+    assert page.count('<div class="card empty">') == 8
+    empty = page[page.index('<div class="card empty">'):]
+    assert "Ver en Google Maps" not in empty[: empty.index("</div>")]  # No map link on empty cards.
+
+
+@pytest.mark.parametrize(
+    "hours, lang, expected",
+    [(0.5, "es", "hace menos de 1 h"), (5, "es", "hace 5 h"), (24, "es", "hace 1 día"), (72, "es", "hace 3 días"),
+     (5, "en", "5 h ago"), (48, "en", "2 days ago")],
+)
+def test_relative_time(hours, lang, expected):
+    now = datetime(2026, 12, 12, 20, 0, tzinfo=timezone.utc)
+    assert ff.relative_time((now - timedelta(hours=hours)).isoformat(), now.isoformat(), lang) == expected
+
+
+def test_headline_is_first_sentence_and_cut_at_a_word():
+    assert ff._headline("First sentence. Second one.") == "First sentence."
+    long = "word " * 60
+    out = ff._headline(long)
+    assert out.endswith("…") and len(out) <= 151 and not out[:-1].endswith(" wor")

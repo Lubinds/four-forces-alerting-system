@@ -851,6 +851,7 @@ HTML_LABELS = {
         "map": "View on Google Maps", "findings_n": "finding(s)", "latest": "latest", "also": "also",
         "board": "Four forces board", "details": "Details",
         "air": "Air", "water": "Water", "fire": "Fire", "land": "Land",
+        "empty_topics": "Topics with no matching notice",
     },
     "es": {
         "matched": "Avisos encontrados", "no_match": "Sin avisos que coincidan: estado desconocido",
@@ -862,6 +863,7 @@ HTML_LABELS = {
         "map": "Ver en Google Maps", "findings_n": "hallazgo(s)", "latest": "último", "also": "también",
         "board": "Tablero de las cuatro fuerzas", "details": "Detalle",
         "air": "Aire", "water": "Agua", "fire": "Fuego", "land": "Tierra",
+        "empty_topics": "Temas sin avisos que coincidan",
     },
 }
 
@@ -898,8 +900,16 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--sur
 .ff .force h2{margin:8px 0 8px}.ff .card{display:block;border:1px solid var(--border);border-radius:8px;padding:10px;margin:0 0 10px;background:var(--surface-2)}
 .ff .card h3{font-size:14px;margin:0 0 6px}.ff .card .status{font-size:12px;padding:2px 8px 2px 4px}.ff .card .dot{width:16px;height:16px;font-size:10px}
 .ff .card p{margin:6px 0 0;font-size:12px;color:var(--muted)}.ff .card a{font-size:12px}
-.ff section.topic{border-top:1px solid var(--border);margin-top:28px}.ff .maplink{font-size:12px;margin-left:6px}
+.ff section.topic{border-top:1px solid var(--border);margin-top:28px}.ff .maplink{font-size:12px;margin-left:6px;white-space:nowrap}
+.ff .finding p,.ff .card .headline{overflow-wrap:anywhere}
 .ff main.wide{max-width:1100px}
+.ff .card.has{border-left:4px solid #257de0}.ff .card.empty{background:transparent}.ff .card.empty h3 a{color:var(--muted)}
+.ff .card .count{font-size:13px;color:var(--text);margin-top:8px}.ff .card .count strong{font-size:20px;margin-right:2px}
+.ff .card .headline{font-size:13px;color:var(--text);line-height:1.4}
+.ff details.empty-topics{margin-top:28px;border-top:1px solid var(--border);padding-top:12px}
+.ff details.empty-topics summary{cursor:pointer;font-weight:600;color:var(--muted)}
+.ff details.empty-topics section.topic{opacity:1}
+@media (max-width:420px){.ff .grid{grid-template-columns:1fr}}
 .ff footer{margin-top:28px;border-top:1px solid var(--border);padding-top:10px;color:var(--muted);font-size:13px}
 """
 
@@ -1036,6 +1046,28 @@ def _card_place(d: dict, area_place: str) -> str:
     return (scope if d["scope"] in scope else f"{scope}, {d['scope']}") + ", Florida"
 
 
+FORCE_SYMBOLS = {"air": "💨", "water": "💧", "fire": "🔥", "land": "⛰️"}  # Always shown with the force name.
+
+
+def relative_time(iso: str, now_iso: str, lang: str) -> str:
+    """'2 days ago' / 'hace 2 días', measured from when the brief was generated (stable on --replay)."""
+    seconds = (datetime.fromisoformat(now_iso) - datetime.fromisoformat(iso)).total_seconds()
+    hours, days = int(seconds // 3600), int(seconds // 86400)
+    if lang == "es":
+        if seconds < 3600:
+            return "hace menos de 1 h"
+        return f"hace {hours} h" if hours < 24 else f"hace {days} día{'s' if days != 1 else ''}"
+    if seconds < 3600:
+        return "less than 1 h ago"
+    return f"{hours} h ago" if hours < 24 else f"{days} day{'s' if days != 1 else ''} ago"
+
+
+def _headline(text: str, limit: int = 150) -> str:
+    """First sentence of a finding, cut at a word boundary."""
+    first = re.split(r"(?<=[.!?])\s", clean(text).strip(), maxsplit=1)[0]
+    return first if len(first) <= limit else first[:limit].rsplit(" ", 1)[0] + "…"
+
+
 def render_board_html(b: dict) -> str:
     """One page: a grid of topic cards by force, then each topic's full brief. Every field is escaped."""
     lang = b["language"]
@@ -1044,6 +1076,7 @@ def render_board_html(b: dict) -> str:
     where = area_query(b["scope"], area.get("lat"), area.get("lon"))
     when = _local_time(b["generated_at"])
 
+    # Step 2: cards say what is happening, weigh more when they have findings, and show freshness.
     columns = []
     for force in FORCES:
         cards = []
@@ -1053,31 +1086,55 @@ def render_board_html(b: dict) -> str:
             d = b["briefs"][topic]
             color, icon = STATUS_STYLE.get(d["search_state"], ("#8a8a8a", "–"))
             label = L.get(d["search_state"], d["search_state"]).split(":")[0]
-            latest = _latest_source(d)
-            extra = [f'{len(d["findings"])} {L["findings_n"]}'] if d["findings"] else []
-            if latest:
-                extra.append(f'{L["latest"]}: {latest["publisher"]} · {_local_time(latest["published_at"])[:10]}')
+            has = bool(d["findings"])
+            body = []
+            if has:
+                body.append(f'<p class="count"><strong>{len(d["findings"])}</strong> {_h(L["findings_n"])}</p>')
+                body.append(f'<p class="headline">{_h(_headline(d["findings"][0]["text"]))}</p>')
+                latest = _latest_source(d)
+                if latest:
+                    ago = relative_time(latest["published_at"], d["generated_at"], lang)
+                    stamp = _local_time(latest["published_at"])[:10]
+                    body.append(f'<p>{_h(L["latest"])}: {_h(latest["publisher"])} · <span title="{_h(stamp)}">{_h(ago)}</span></p>')
             also = [L[f] for f in forces[1:] if f in L]
             if also:
-                extra.append(f'{L["also"]}: {", ".join(also)}')
+                body.append(f'<p>{_h(L["also"])}: {_h(", ".join(also))}</p>')
+            if has:  # Empty cards skip the map link: the header already links to the area.
+                body.append(f'<p>{_map_link(_card_place(d, where), L["map"])}</p>')
             cards.append(
-                f'<div class="card"><h3><a href="#{_h(topic)}">{_h(TOPIC_LABELS[topic][lang])}</a></h3>'
+                f'<div class="card{" has" if has else " empty"}"><h3><a href="#{_h(topic)}">{_h(TOPIC_LABELS[topic][lang])}</a></h3>'
                 f'<span class="status"><span class="dot{_ink(color)}" style="background:{color}" aria-hidden="true">{icon}</span>{_h(label)}</span>'
-                + "".join(f"<p>{_h(x)}</p>" for x in extra)
-                + f'<p>{_map_link(_card_place(d, where), L["map"])}</p></div>'
+                + "".join(body)
+                + "</div>"
             )
-        columns.append(f'<div class="force"><h2>{_h(L[force])}</h2>{"".join(cards)}</div>')
+        # Step 3: a symbol per force, always next to its name and never in a status color.
+        columns.append(
+            f'<div class="force"><h2><span aria-hidden="true">{FORCE_SYMBOLS[force]}</span> {_h(L[force])}</h2>{"".join(cards)}</div>'
+        )
 
     parts = [
         f'<p class="label">{_h(t["label"])}</p>',
         f'<p class="meta">{_h(L["generated"])}: {_h(when)} {_map_link(where, b["scope"])}</p>',
         f'<div class="grid">{"".join(columns)}</div>',
     ]
-    for topic in b["forces"]:
+
+    # Step 1: topics with findings first (most findings first); empty topics collapsed (no JavaScript).
+    topics = list(b["forces"])
+    with_findings = sorted((x for x in topics if b["briefs"][x]["findings"]), key=lambda x: -len(b["briefs"][x]["findings"]))
+    without = [x for x in topics if not b["briefs"][x]["findings"]]
+
+    def section(topic: str) -> list[str]:
         d = b["briefs"][topic]
-        parts.append(f'<section class="topic" id="{_h(topic)}"><h2>{_h(TOPIC_LABELS[topic][lang])}</h2>')
-        parts += brief_parts(d, heading="h3")
-        parts.append("</section>")
+        body = [x for x in brief_parts(d, heading="h3") if 'class="label"' not in x]  # The page label is shown once.
+        return [f'<section class="topic" id="{_h(topic)}"><h2>{_h(TOPIC_LABELS[topic][lang])}</h2>', *body, "</section>"]
+
+    for topic in with_findings:
+        parts += section(topic)
+    if without:
+        parts.append(f'<details class="empty-topics"><summary>{_h(L["empty_topics"])} ({len(without)})</summary>')
+        for topic in without:
+            parts += section(topic)
+        parts.append("</details>")
 
     sub = f'{b["scope"]} · {L["board"]}'
     return html_page(f"FourForces Watch · {sub}", lang, sub, parts, wide=True)
