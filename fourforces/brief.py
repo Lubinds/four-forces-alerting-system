@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -786,7 +787,145 @@ def brief(
 
 
 # ---------------------------------------------------------------------------
-# 8. CLI (same shape as quickstart/claude.py)
+# 8. HTML report (static file, no server, no scripts)
+# ---------------------------------------------------------------------------
+
+HTML_LABELS = {
+    "en": {
+        "matched": "Notices found", "no_match": "No matching notice: status unknown",
+        "unavailable": "Search unavailable: status unknown", "disabled": "Web search disabled",
+        "findings": "Findings", "limitations": "What we don't know", "generated": "Generated",
+        "searched": "Searched", "cached": "from cache", "expires": "ends", "published": "published",
+        "observation": "observation", "forecast": "forecast", "reported_notice": "reported notice",
+        "by": "Summary by", "template": "templates (no AI summary)", "open": "Open source",
+    },
+    "es": {
+        "matched": "Avisos encontrados", "no_match": "Sin avisos que coincidan: estado desconocido",
+        "unavailable": "Búsqueda no disponible: estado desconocido", "disabled": "Búsqueda web desactivada",
+        "findings": "Hallazgos", "limitations": "Lo que no sabemos", "generated": "Generado",
+        "searched": "Búsqueda", "cached": "desde caché", "expires": "termina", "published": "publicado",
+        "observation": "observación", "forecast": "pronóstico", "reported_notice": "aviso informado",
+        "by": "Resumen por", "template": "plantillas (sin resumen de IA)", "open": "Abrir fuente",
+    },
+}
+
+# Status palette (dataviz reference): color is never alone, it always ships with an icon and a label.
+STATUS_STYLE = {
+    "matched": ("#0aac23", "✓"),
+    "no_match": ("#fbb315", "?"),
+    "unavailable": ("#dc3c3d", "!"),
+    "disabled": ("#8a8a8a", "–"),
+}
+
+HTML_CSS = """
+.ff{color-scheme:light;--surface:#fff;--surface-2:#f5f5f5;--border:#e2e2e2;--text:#191919;--muted:#666;--link:#1f6fd1;--serious:#f18a59;
+font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--surface);color:var(--text);margin:0}
+@media (prefers-color-scheme:dark){.ff{color-scheme:dark;--surface:#191919;--surface-2:#232323;--border:#383838;--text:#efefef;--muted:#9c9c9c;--link:#6fa8ef}}
+.ff main{max-width:820px;margin:0 auto;padding:28px 20px 48px}
+.ff h1{font-size:22px;margin:0 0 2px}.ff h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:28px 0 10px}
+.ff .sub{color:var(--muted);margin:0 0 14px}.ff .label{font-size:13px;color:var(--muted);border-left:3px solid var(--border);padding-left:8px;margin:0 0 16px}
+.ff .status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 6px;font-weight:600}
+.ff .dot{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;color:#191919;font-size:12px;font-weight:700}
+.ff .meta{color:var(--muted);font-size:13px}.ff ul{padding-left:0;list-style:none;margin:0}
+.ff .finding{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 8px;background:var(--surface-2)}
+.ff .finding p{margin:0 0 4px}.ff .chip{display:inline-block;font-size:12px;border:1px solid var(--border);border-radius:4px;padding:0 6px;margin-right:4px;color:var(--text);text-decoration:none}
+.ff a.chip:hover{border-color:var(--link)}.ff .conflict{display:inline-block;font-size:12px;font-weight:600;border-left:4px solid var(--serious);padding:0 6px;margin-left:6px}
+.ff .limits li{margin:0 0 6px;padding-left:14px;position:relative}.ff .limits li:before{content:"•";position:absolute;left:0;color:var(--muted)}
+.ff .source{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 8px}.ff .source:target{outline:2px solid var(--link)}
+.ff .source h3{font-size:15px;margin:0 0 2px}.ff blockquote{margin:6px 0;color:var(--muted);font-size:13px;font-style:italic}
+.ff a{color:var(--link)}.ff .tag{font-size:12px;font-weight:600;border:1px solid var(--border);border-radius:4px;padding:0 6px;margin-right:6px}
+.ff footer{margin-top:28px;border-top:1px solid var(--border);padding-top:10px;color:var(--muted);font-size:13px}
+"""
+
+
+def _h(value) -> str:
+    """HTML-escape untrusted text after stripping control/bidi characters."""
+    return html.escape(clean(value), quote=True)
+
+
+def _href(url) -> str | None:
+    """Only http(s) links are clickable; anything else is shown as text."""
+    url = clean(url)
+    return _h(url) if urlsplit(url).scheme in ("http", "https") else None
+
+
+def render_html(data: dict) -> str:
+    """A self-contained HTML page for one brief. `data` may come from --replay: every field is escaped."""
+    lang = data["language"]
+    t, L = TEMPLATES[lang], HTML_LABELS[lang]
+    color, icon = STATUS_STYLE.get(data["search_state"], ("#8a8a8a", "–"))
+    topic = TOPIC_LABELS[data["topic"]][lang]
+    when = _local_time(data["generated_at"])
+    searched = _local_time(data["searched_at"]) if data.get("searched_at") else None
+
+    parts = [
+        f'<p class="label">{_h(t["label"])}</p>',
+        f'<p><span class="status"><span class="dot" style="background:{color}" aria-hidden="true">{icon}</span>'
+        f'{_h(L.get(data["search_state"], data["search_state"]))}</span></p>',
+        f'<p class="meta">{_h(L["generated"])}: {_h(when)}'
+        + (f' · {_h(L["searched"])}: {_h(searched)}' if searched else "")
+        + (f' ({_h(L["cached"])})' if data.get("cached") else "")
+        + "</p>",
+    ]
+
+    if data["findings"]:
+        parts.append(f'<h2>{_h(L["findings"])}</h2><ul>')
+        for f in data["findings"]:
+            chips = "".join(f'<a class="chip" href="#{_h(i)}">{_h(i)}</a>' for i in f["evidence_ids"])
+            conflict = f'<span class="conflict">⚠ {_h(t["conflict"])}</span>' if f.get("conflict") else ""
+            meta = " · ".join(_h(x) for x in [L.get(f["kind"], f["kind"]), f["scope"], f.get("applies_at") or "?"])
+            parts.append(f'<li class="finding"><p>{_h(f["text"])}{conflict}</p><div class="meta">{meta} · {chips}</div></li>')
+        parts.append("</ul>")
+
+    if data["limitations"]:
+        parts.append(f'<h2>{_h(L["limitations"])}</h2><ul class="limits">')
+        parts += [f"<li>{_h(note)}</li>" for note in data["limitations"]]
+        parts.append("</ul>")
+
+    evidence = [s for s in data["sources"] if s["kind"] != "lookup"]
+    links = [s for s in data["sources"] if s["kind"] == "lookup"]
+    if evidence:
+        parts.append(f'<h2>{_h(t["sources"])}</h2>')
+        for s in evidence:
+            href = _href(s.get("url"))
+            published = _local_time(s["published_at"]) if s.get("published_at") else "?"
+            meta = [s["publisher"], s.get("scope"), f'{L["published"]} {published}']
+            if s.get("expires_at"):
+                meta.append(f'{L["expires"]} {_local_time(s["expires_at"])}')
+            title = f'<a href="{href}" rel="noopener noreferrer nofollow" target="_blank">{_h(s["title"])}</a>' if href else _h(s["title"])
+            parts.append(
+                f'<article class="source" id="{_h(s["id"])}"><h3><span class="tag">{_h(s["id"])}</span>{title}</h3>'
+                f'<div class="meta"><span class="tag">{_h(t.get(s["kind"], s["kind"]))}</span>{" · ".join(_h(m) for m in meta if m)}</div>'
+                + (f'<blockquote>“{_h(s["snippet"][:400])}…”</blockquote>' if s.get("snippet") else "")
+                + "</article>"
+            )
+    if links:
+        parts.append(f'<h2>{_h(t["lookup"])}</h2><ul class="limits">')
+        for s in links:
+            href = _href(s.get("url"))
+            item = f'<a href="{href}" rel="noopener noreferrer nofollow" target="_blank">{_h(s["title"])}</a>' if href else _h(s["title"])
+            parts.append(f"<li>{item}</li>")
+        parts.append("</ul>")
+
+    by = L["template"] if data["generated_by"] == "template" else data["generated_by"]
+    footer = provider_line(data)
+    parts.append(f'<footer>{_h(L["by"])}: {_h(by)}' + (f"<br>{_h(footer)}" if footer else "") + "</footer>")
+
+    title = f"FourForces Watch · {data['scope']} · {topic}"
+    return (
+        f'<!doctype html><html lang="{_h(lang)}"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        # No scripts, no remote loads: the page can only show text and open links.
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
+        f'<meta name="referrer" content="no-referrer"><title>{_h(title)}</title><style>{HTML_CSS}</style></head>'
+        f'<body class="ff"><main><h1>FourForces Watch</h1><p class="sub">{_h(data["scope"])} · {_h(topic)}</p>'
+        + "\n".join(parts)
+        + "</main></body></html>\n"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 9. CLI (same shape as quickstart/claude.py)
 # ---------------------------------------------------------------------------
 
 
@@ -899,6 +1038,7 @@ def main() -> None:
     parser.add_argument("--area", help="Neighborhood id from miami.json. Omit for the whole county.")
     parser.add_argument("--lang", default="en", choices=LANGUAGES)
     parser.add_argument("--json", action="store_true", help="Print the raw response as JSON.")
+    parser.add_argument("--html", metavar="FILE", help="Also write a static HTML report, e.g. brief.html.")
     parser.add_argument("--no-web", action="store_true", help="Skip the Tavily search.")
     parser.add_argument("--no-claude", action="store_true", help="Skip Claude; show source cards only.")
     parser.add_argument("--no-cache", action="store_true", help="Ignore the 10-minute cache (fourforces/.cache.json).")
@@ -906,7 +1046,12 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.replay:
-        render(json.loads(Path(args.replay).read_text(encoding="utf-8")))
+        data = json.loads(Path(args.replay).read_text(encoding="utf-8"))
+        if args.json:
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+        else:
+            render(data)
+        write_html(data, args.html)
         return
     if not args.topic:
         parser.error("--topic is required (or use --replay FILE)")
@@ -938,6 +1083,13 @@ def main() -> None:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     else:
         render(data)
+    write_html(data, args.html)
+
+
+def write_html(data: dict, path: str | None) -> None:
+    if path:
+        Path(path).write_text(render_html(data), encoding="utf-8")
+        Console(stderr=True).print(f"[dim]HTML report: {escape(str(Path(path).resolve()))}[/dim]", highlight=False)
 
 
 if __name__ == "__main__":

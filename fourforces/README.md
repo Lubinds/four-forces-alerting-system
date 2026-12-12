@@ -31,6 +31,10 @@ uv run fourforces/brief.py --topic road_closures --area doral --json
 # Repeat within 10 minutes: served from fourforces/.cache.json (0 credits). Add --no-cache to force a fresh search
 uv run fourforces/brief.py --topic road_closures --area doral --lang es
 
+# HTML report (static page, light/dark, no scripts): add --html to any run or replay
+uv run fourforces/brief.py --topic road_closures --area doral --lang es --html doral.html && open doral.html
+uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html
+
 # Offline backup: render a saved good run (Doral, Spanish, Dec 12 2026) with no API calls
 uv run fourforces/brief.py --replay fourforces/demo.json
 ```

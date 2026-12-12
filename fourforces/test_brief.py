@@ -706,3 +706,53 @@ def test_contact_details_from_the_source_are_kept():
     )
 
     assert len(data["findings"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# HTML report
+# ---------------------------------------------------------------------------
+
+
+def test_html_report_has_all_parts_and_links_citations_to_sources():
+    data, _, _ = run_case("A1_storm_geography")
+    page = ff.render_html(data)
+
+    assert page.startswith("<!doctype html>") and 'lang="en"' in page
+    assert "Not an official alert" in page and "Notices found" in page
+    assert 'href="#S1"' in page and 'id="S1"' in page  # Citation chip jumps to its source card.
+    assert "Content-Security-Policy" in page and "default-src 'none'" in page
+    assert "<script" not in page
+
+
+def test_html_report_escapes_untrusted_text_and_blocks_bad_links():
+    data, _, _ = run_case("A1_storm_geography")
+    data["scope"] = '<script>alert(1)</script>'
+    data["findings"][0]["text"] = '<img src=x onerror=alert(1)> "quoted"'
+    data["sources"][0]["title"] = f"Title {ESC}[2J</h3><script>alert(2)</script>"
+    data["sources"][0]["url"] = "javascript:alert(3)"
+    data["limitations"].append('<a href="https://evil.example">click</a>')
+    page = ff.render_html(data)
+
+    assert "<script" not in page and "<img" not in page and ESC not in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert 'href="javascript' not in page and 'href="https://evil.example"' not in page
+
+
+@pytest.mark.parametrize("state", ["matched", "no_match", "unavailable", "disabled"])
+def test_html_status_badge_always_has_icon_and_label(state):
+    data, _, _ = run_case("A1_storm_geography", lang="es")
+    data["search_state"] = state
+    page = ff.render_html(data)
+
+    color, icon = ff.STATUS_STYLE[state]
+    assert color in page and f">{icon}</span>" in page
+    assert ff.HTML_LABELS["es"][state].split(":")[0] in page  # Color is never the only signal.
+
+
+def test_html_from_replayed_demo_file(tmp_path):
+    data = json.loads(Path(__file__).with_name("demo.json").read_text(encoding="utf-8"))
+    out = tmp_path / "demo.html"
+    ff.write_html(data, str(out))
+
+    page = out.read_text(encoding="utf-8")
+    assert "Doral" in page and page.count('class="source"') == len([s for s in data["sources"] if s["kind"] != "lookup"])

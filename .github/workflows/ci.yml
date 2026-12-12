@@ -40,4 +40,7 @@ jobs:
         run: uv run pytest -q fourforces
 
       - name: Demo replay smoke test (no API calls)
-        run: uv run fourforces/brief.py --replay fourforces/demo.json
+        run: uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html
+
+      - name: Check the HTML report was written
+        run: test -s demo.html && grep -q "FourForces Watch" demo.html
