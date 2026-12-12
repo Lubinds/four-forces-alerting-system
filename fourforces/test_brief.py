@@ -962,3 +962,37 @@ def test_timeline_clips_very_long_periods():
 def test_headline_keeps_initials_inside_the_sentence():
     assert ff._headline("Southern Boulevard/President Donald J. Trump Highway closes. Next.") == (
         "Southern Boulevard/President Donald J. Trump Highway closes.")
+
+
+# --- Miami-Dade municipalities ------------------------------------------------------------------------
+
+MUNICIPALITIES = {
+    "aventura", "bal_harbour", "bay_harbor_islands", "biscayne_park", "coral_gables", "cutler_bay", "doral",
+    "el_portal", "florida_city", "golden_beach", "hialeah", "hialeah_gardens", "homestead", "indian_creek",
+    "key_biscayne", "medley", "miami", "miami_beach", "miami_gardens", "miami_lakes", "miami_shores",
+    "miami_springs", "north_bay_village", "north_miami", "north_miami_beach", "opa_locka", "palmetto_bay",
+    "pinecrest", "south_miami", "sunny_isles_beach", "surfside", "sweetwater", "virginia_gardens", "west_miami",
+}
+
+
+def test_all_34_municipalities_are_configured_with_clean_domains_and_coordinates():
+    areas = ff.load_city()["neighborhoods"]
+    ids = [a["id"] for a in areas]
+
+    assert len(ids) == len(set(ids)) and MUNICIPALITIES <= set(ids) and len(MUNICIPALITIES) == 34
+    for a in areas:
+        assert 25.1 < a["lat"] < 26.0 and -80.9 < a["lon"] < -80.1, a["id"]  # Inside Miami-Dade.
+        for domain in a["official_domains"]:
+            assert domain == domain.lower().strip() and "/" not in domain and ":" not in domain, domain
+            assert not domain.startswith("www."), domain
+        if a["id"] in MUNICIPALITIES:
+            assert a["official_domains"], a["id"]  # Every city has its own site.
+
+
+def test_new_city_brief_searches_its_own_domain_and_keeps_scope():
+    case = CASES["A1_storm_geography"]
+    tav = FakeTavily(tavily_results(case))
+    data = ff.brief("storms", "coral_gables", "es", tavily_client=tav, claude_client=FakeClaude(claude_output(case)))
+
+    assert data["scope"] == "Coral Gables" and "coralgables.com" in tav.calls[0]["include_domains"]
+    assert "Coral Gables" in tav.calls[0]["query"] and "Miami-Dade" in tav.calls[0]["query"]
