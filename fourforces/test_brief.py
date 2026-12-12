@@ -756,3 +756,95 @@ def test_html_from_replayed_demo_file(tmp_path):
 
     page = out.read_text(encoding="utf-8")
     assert "Doral" in page and page.count('class="source"') == len([s for s in data["sources"] if s["kind"] != "lookup"])
+
+
+# ---------------------------------------------------------------------------
+# Four forces board
+# ---------------------------------------------------------------------------
+
+
+class TopicAwareTavily(FakeTavily):
+    """Returns the A1 county notice for every topic, and fails for one topic's query."""
+
+    def __init__(self, fail_on: str | None = None, error: Exception | None = None):
+        super().__init__(tavily_results(CASES["A1_storm_geography"]))
+        self.fail_on, self.fail_error = fail_on, error
+
+    def search(self, query, **kwargs):
+        if self.fail_on and self.fail_on in query:
+            self.calls.append({"query": query, **kwargs})
+            raise self.fail_error
+        return super().search(query, **kwargs)
+
+
+def test_board_runs_every_topic_and_groups_by_force():
+    city = ff.load_city()
+    tav, claude = TopicAwareTavily(), FakeClaude(claude_output(CASES["A1_storm_geography"]))
+    b = ff.board("doral", "es", tavily_client=tav, claude_client=claude)
+
+    assert b["kind"] == "board" and b["scope"] == "Doral" and b["area"]["lat"] == 25.8195
+    assert set(b["briefs"]) == set(city["topics"])
+    assert len(tav.calls) == len(city["topics"])  # One search per topic.
+    page = ff.render_board_html(b)
+    for force in ("Aire", "Agua", "Fuego", "Tierra"):
+        assert f"<h2>{force}</h2>" in page
+    for topic in city["topics"]:
+        assert f'href="#{topic}"' in page and f'id="{topic}"' in page
+
+
+def test_board_survives_a_failing_topic():
+    tav = TopicAwareTavily(fail_on="boil water", error=tavily.errors.TimeoutError(10))
+    b = ff.board("doral", "en", tavily_client=tav, claude_client=FakeClaude(claude_output(CASES["A1_storm_geography"])))
+
+    assert b["briefs"]["boil_water"]["search_state"] == "unavailable"
+    assert b["briefs"]["storms"]["search_state"] == "matched"
+
+
+def test_board_turns_unexpected_bugs_into_unavailable_cards():
+    tav = TopicAwareTavily(fail_on="heat", error=RuntimeError("boom"))
+    b = ff.board("doral", "en", tavily_client=tav, claude_client=FakeClaude(claude_output(CASES["A1_storm_geography"])))
+
+    assert b["briefs"]["heat"]["search_state"] == "unavailable"
+    assert "RuntimeError" in b["briefs"]["heat"]["limitations"]
+
+
+def test_board_cache_is_safe_across_threads(tmp_path):
+    cache = ff.FileCache(tmp_path / "cache.json", clock=FakeClock())
+    tav, claude = TopicAwareTavily(), FakeClaude(claude_output(CASES["A1_storm_geography"]))
+    ff.board("doral", "en", tavily_client=tav, claude_client=claude, cache=cache)
+    second = ff.board("doral", "en", tavily_client=tav, claude_client=claude, cache=cache)
+
+    n = len(ff.load_city()["topics"])
+    assert len(tav.calls) == n  # Second board fully cached.
+    assert all(d["cached"] for d in second["briefs"].values())
+    json.loads((tmp_path / "cache.json").read_text())  # File is still valid JSON.
+
+
+def test_matched_is_never_shown_as_good_news():
+    assert ff.STATUS_STYLE["matched"][0] != "#0aac23"  # Not the status green: closures are not "all clear".
+    assert ff.STATUS_STYLE["matched"][1] != "✓"
+
+
+def test_google_maps_links_are_encoded_and_point_to_findings():
+    b = ff.board("doral", "en", tavily_client=TopicAwareTavily(),
+                 claude_client=FakeClaude(claude_output(CASES["A1_storm_geography"])))
+    b["briefs"]["road_closures"]["findings"][0]["scope"] = 'NW 36th St & 87th Ave "><script>alert(1)</script>'
+    page = ff.render_board_html(b)
+
+    assert "https://www.google.com/maps/search/?api=1&amp;query=25.8195%2C-80.3553" in page  # Area link.
+    assert "query=NW+36th+St+%26+87th+Ave" in page  # Card link goes to the finding's place.
+    assert "<script" not in page
+
+
+def test_latest_source_only_counts_cited_sources():
+    d = {"findings": [], "sources": [{"id": "S1", "kind": "media", "publisher": "x", "published_at": "2026-12-12T00:00:00+00:00"}]}
+    assert ff._latest_source(d) is None
+
+
+def test_saved_board_replays_to_html(tmp_path):
+    data = json.loads(Path(__file__).with_name("demo_board.json").read_text(encoding="utf-8"))
+    out = tmp_path / "board.html"
+    ff.write_html(data, str(out))
+
+    page = out.read_text(encoding="utf-8")
+    assert page.count('class="card"') == len(data["briefs"]) and "<script" not in page

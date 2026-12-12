@@ -61,7 +61,7 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 - [x] Guard against tavily-python's silent keyless mode when `TAVILY_API_KEY` is missing (→ `unavailable`).
 - [x] Security pass: strip terminal escapes/bidi from untrusted text, escape all rendered fields (incl. `--replay`), tag-safe evidence JSON, http(s)-only URLs, segment-exact path prefixes, drop invented links/emails/phones, secret scan of repo and history (clean). 10 security tests.
 - [x] CI/CD: GitHub Actions (`.github/workflows/ci.yml`) runs `uv sync --locked`, the offline tests and a `--replay` smoke test on Python 3.11 and 3.13 on every push and PR (no secrets needed).
-- [x] Graphical view, option A: `--html FILE` writes a static HTML report (status badge with icon + label, findings with citation links, source cards, light/dark, CSP with no scripts, all text escaped). Options B (four-forces board) and C (map) still open.
+- [x] Graphical view, option A: `--html FILE` writes a static HTML report (status badge with icon + label, findings with citation links, source cards, light/dark, CSP with no scripts, all text escaped). Option B done: `--board` runs every topic in parallel and writes a four-column board (Air/Water/Fire/Land) with Google Maps links per card (to the first finding's place, else the area) and per finding. `matched` is informational blue, never the status green. Option C (embedded map) still open.
 - [ ] More neighborhoods (Coral Gables, North Miami, Aventura, Cutler Bay, Sweetwater, Miami Lakes…), each with a verified domain (30–45 min).
 - [ ] Optional: NWS alerts from `api.weather.gov` (PRD P1, 1–1.5 h).
 

@@ -7,6 +7,7 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 | File | What's inside |
 |---|---|
 | `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES templates → CLI |
+| `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 
 Required keys: `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in the repo root's `.env`.
@@ -34,6 +35,10 @@ uv run fourforces/brief.py --topic road_closures --area doral --lang es
 # HTML report (static page, light/dark, no scripts): add --html to any run or replay
 uv run fourforces/brief.py --topic road_closures --area doral --lang es --html doral.html && open doral.html
 uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html
+
+# Four forces board: every topic for one area, in parallel (~10–30 s, up to 18 Tavily credits uncached)
+uv run fourforces/brief.py --board --area doral --lang es --html doral-board.html && open doral-board.html
+uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html   # saved board, no API calls
 
 # Offline backup: render a saved good run (Doral, Spanish, Dec 12 2026) with no API calls
 uv run fourforces/brief.py --replay fourforces/demo.json

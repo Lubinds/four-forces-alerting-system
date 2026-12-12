@@ -44,3 +44,6 @@ jobs:
 
       - name: Check the HTML report was written
         run: test -s demo.html && grep -q "FourForces Watch" demo.html
+
+      - name: Board replay smoke test (no API calls)
+        run: uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html && test -s board.html

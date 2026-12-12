@@ -22,13 +22,15 @@ import json
 import os
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Literal
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote_plus, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 import anthropic
@@ -638,6 +640,7 @@ class FileCache:
 
     def __init__(self, path: Path = CACHE_PATH, ttl_s: int = CACHE_TTL_S, clock=time.time):
         self.path, self.ttl_s, self.clock = Path(path), ttl_s, clock
+        self._lock = threading.Lock()  # The board runs topics in parallel threads.
 
     def _load(self) -> dict:
         try:
@@ -646,16 +649,20 @@ class FileCache:
             return {}
 
     def get(self, key: str):
-        entry = self._load().get(key)
+        with self._lock:
+            entry = self._load().get(key)
         if entry and self.clock() - entry["at"] < self.ttl_s:
             return entry["value"]
         return None
 
     def set(self, key: str, value) -> None:
         now = self.clock()
-        data = {k: v for k, v in self._load().items() if now - v["at"] < self.ttl_s}
-        data[key] = {"at": now, "value": value}
-        self.path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        with self._lock:
+            data = {k: v for k, v in self._load().items() if now - v["at"] < self.ttl_s}
+            data[key] = {"at": now, "value": value}
+            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self.path)  # Atomic: readers never see a half-written file.
 
 
 def _digest(value) -> str:
@@ -787,6 +794,49 @@ def brief(
 
 
 # ---------------------------------------------------------------------------
+# 7b. Four forces board: every topic for one area, in parallel
+# ---------------------------------------------------------------------------
+
+FORCES = ("air", "water", "fire", "land")
+
+
+def board(
+    area: str | None = None,
+    lang: str = "en",
+    *,
+    city: dict | None = None,
+    max_workers: int = 9,
+    **kwargs,
+) -> dict:
+    """Run brief() for every configured topic in parallel. One failing topic never breaks the board."""
+    city = city or load_city()
+    scope = resolve_scope(city, next(iter(city["topics"])), area, lang)  # Validates area and language once.
+
+    def one(topic: str) -> dict:
+        try:
+            return brief(topic, area, lang, city=city, **kwargs)
+        except Exception as exc:  # Unexpected bug in one topic: show it as unavailable, keep the rest.
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            failed = Brief(scope=scope["name"], topic=topic, language=lang, generated_at=now, searched_at=now,
+                           cached=False, search_state="unavailable", limitations=[f"{type(exc).__name__}"])
+            failed.limitations.insert(0, state_message(failed))
+            return asdict(failed)
+
+    topics = list(city["topics"])
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        results = dict(zip(topics, pool.map(one, topics)))
+    return {
+        "kind": "board",
+        "scope": scope["name"],
+        "area": {k: scope.get(k) for k in ("id", "name", "lat", "lon")},
+        "language": lang,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "forces": {topic: city["topics"][topic]["forces"] for topic in topics},
+        "briefs": results,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 8. HTML report (static file, no server, no scripts)
 # ---------------------------------------------------------------------------
 
@@ -798,6 +848,9 @@ HTML_LABELS = {
         "searched": "Searched", "cached": "from cache", "expires": "ends", "published": "published",
         "observation": "observation", "forecast": "forecast", "reported_notice": "reported notice",
         "by": "Summary by", "template": "templates (no AI summary)", "open": "Open source",
+        "map": "View on Google Maps", "findings_n": "finding(s)", "latest": "latest", "also": "also",
+        "board": "Four forces board", "details": "Details",
+        "air": "Air", "water": "Water", "fire": "Fire", "land": "Land",
     },
     "es": {
         "matched": "Avisos encontrados", "no_match": "Sin avisos que coincidan: estado desconocido",
@@ -806,12 +859,17 @@ HTML_LABELS = {
         "searched": "Búsqueda", "cached": "desde caché", "expires": "termina", "published": "publicado",
         "observation": "observación", "forecast": "pronóstico", "reported_notice": "aviso informado",
         "by": "Resumen por", "template": "plantillas (sin resumen de IA)", "open": "Abrir fuente",
+        "map": "Ver en Google Maps", "findings_n": "hallazgo(s)", "latest": "último", "also": "también",
+        "board": "Tablero de las cuatro fuerzas", "details": "Detalle",
+        "air": "Aire", "water": "Agua", "fire": "Fuego", "land": "Tierra",
     },
 }
 
-# Status palette (dataviz reference): color is never alone, it always ships with an icon and a label.
+# Color is never alone: it always ships with an icon and a label.
+# "matched" only means "there is information": it is NOT good news (e.g. active road closures), so it is an
+# informational blue, never the status green. Unknown is warning yellow; a failed search is critical red.
 STATUS_STYLE = {
-    "matched": ("#0aac23", "✓"),
+    "matched": ("#257de0", "i"),
     "no_match": ("#fbb315", "?"),
     "unavailable": ("#dc3c3d", "!"),
     "disabled": ("#8a8a8a", "–"),
@@ -825,7 +883,8 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--sur
 .ff h1{font-size:22px;margin:0 0 2px}.ff h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:28px 0 10px}
 .ff .sub{color:var(--muted);margin:0 0 14px}.ff .label{font-size:13px;color:var(--muted);border-left:3px solid var(--border);padding-left:8px;margin:0 0 16px}
 .ff .status{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:999px;padding:4px 12px 4px 6px;font-weight:600}
-.ff .dot{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;color:#191919;font-size:12px;font-weight:700}
+.ff .dot{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+.ff .dot.dark-ink{color:#191919}
 .ff .meta{color:var(--muted);font-size:13px}.ff ul{padding-left:0;list-style:none;margin:0}
 .ff .finding{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 8px;background:var(--surface-2)}
 .ff .finding p{margin:0 0 4px}.ff .chip{display:inline-block;font-size:12px;border:1px solid var(--border);border-radius:4px;padding:0 6px;margin-right:4px;color:var(--text);text-decoration:none}
@@ -834,6 +893,13 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--sur
 .ff .source{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:0 0 8px}.ff .source:target{outline:2px solid var(--link)}
 .ff .source h3{font-size:15px;margin:0 0 2px}.ff blockquote{margin:6px 0;color:var(--muted);font-size:13px;font-style:italic}
 .ff a{color:var(--link)}.ff .tag{font-size:12px;font-weight:600;border:1px solid var(--border);border-radius:4px;padding:0 6px;margin-right:6px}
+.ff .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.ff .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ff .force h2{margin:8px 0 8px}.ff .card{display:block;border:1px solid var(--border);border-radius:8px;padding:10px;margin:0 0 10px;background:var(--surface-2)}
+.ff .card h3{font-size:14px;margin:0 0 6px}.ff .card .status{font-size:12px;padding:2px 8px 2px 4px}.ff .card .dot{width:16px;height:16px;font-size:10px}
+.ff .card p{margin:6px 0 0;font-size:12px;color:var(--muted)}.ff .card a{font-size:12px}
+.ff section.topic{border-top:1px solid var(--border);margin-top:28px}.ff .maplink{font-size:12px;margin-left:6px}
+.ff main.wide{max-width:1100px}
 .ff footer{margin-top:28px;border-top:1px solid var(--border);padding-top:10px;color:var(--muted);font-size:13px}
 """
 
@@ -849,18 +915,30 @@ def _href(url) -> str | None:
     return _h(url) if urlsplit(url).scheme in ("http", "https") else None
 
 
-def render_html(data: dict) -> str:
-    """A self-contained HTML page for one brief. `data` may come from --replay: every field is escaped."""
+def maps_url(query: str) -> str:
+    """Google Maps search link (no API key, nothing embedded). The query is URL-encoded."""
+    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(clean(query)[:200])
+
+
+def area_query(name: str, lat=None, lon=None) -> str:
+    return f"{lat},{lon}" if lat is not None and lon is not None else f"{name}, Florida"
+
+
+def _map_link(query: str, label: str) -> str:
+    return f'<a class="maplink" href="{_h(maps_url(query))}" rel="noopener noreferrer nofollow" target="_blank">📍 {_h(label)}</a>'
+
+
+def brief_parts(data: dict, heading: str = "h2") -> list[str]:
+    """The body of one brief as HTML fragments (used by the single report and by the board)."""
     lang = data["language"]
     t, L = TEMPLATES[lang], HTML_LABELS[lang]
     color, icon = STATUS_STYLE.get(data["search_state"], ("#8a8a8a", "–"))
-    topic = TOPIC_LABELS[data["topic"]][lang]
     when = _local_time(data["generated_at"])
     searched = _local_time(data["searched_at"]) if data.get("searched_at") else None
 
     parts = [
         f'<p class="label">{_h(t["label"])}</p>',
-        f'<p><span class="status"><span class="dot" style="background:{color}" aria-hidden="true">{icon}</span>'
+        f'<p><span class="status"><span class="dot{_ink(color)}" style="background:{color}" aria-hidden="true">{icon}</span>'
         f'{_h(L.get(data["search_state"], data["search_state"]))}</span></p>',
         f'<p class="meta">{_h(L["generated"])}: {_h(when)}'
         + (f' · {_h(L["searched"])}: {_h(searched)}' if searched else "")
@@ -874,7 +952,11 @@ def render_html(data: dict) -> str:
             chips = "".join(f'<a class="chip" href="#{_h(i)}">{_h(i)}</a>' for i in f["evidence_ids"])
             conflict = f'<span class="conflict">⚠ {_h(t["conflict"])}</span>' if f.get("conflict") else ""
             meta = " · ".join(_h(x) for x in [L.get(f["kind"], f["kind"]), f["scope"], f.get("applies_at") or "?"])
-            parts.append(f'<li class="finding"><p>{_h(f["text"])}{conflict}</p><div class="meta">{meta} · {chips}</div></li>')
+            place = f["scope"] if data["scope"] in f["scope"] else f'{f["scope"]}, {data["scope"]}'
+            parts.append(
+                f'<li class="finding"><p>{_h(f["text"])}{conflict}</p><div class="meta">{meta} · {chips}'
+                f'{_map_link(place + ", Florida", L["map"])}</div></li>'
+            )
         parts.append("</ul>")
 
     if data["limitations"]:
@@ -910,18 +992,119 @@ def render_html(data: dict) -> str:
     by = L["template"] if data["generated_by"] == "template" else data["generated_by"]
     footer = provider_line(data)
     parts.append(f'<footer>{_h(L["by"])}: {_h(by)}' + (f"<br>{_h(footer)}" if footer else "") + "</footer>")
+    if heading != "h2":
+        parts = [p.replace("<h2>", f"<{heading}>").replace("</h2>", f"</{heading}>") for p in parts]
+    return parts
 
-    title = f"FourForces Watch · {data['scope']} · {topic}"
+
+def html_page(title: str, lang: str, sub: str, parts: list[str], *, wide: bool = False) -> str:
     return (
         f'<!doctype html><html lang="{_h(lang)}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         # No scripts, no remote loads: the page can only show text and open links.
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
         f'<meta name="referrer" content="no-referrer"><title>{_h(title)}</title><style>{HTML_CSS}</style></head>'
-        f'<body class="ff"><main><h1>FourForces Watch</h1><p class="sub">{_h(data["scope"])} · {_h(topic)}</p>'
+        f'<body class="ff"><main{" class=wide" if wide else ""}><h1>FourForces Watch</h1><p class="sub">{_h(sub)}</p>'
         + "\n".join(parts)
         + "</main></body></html>\n"
     )
+
+
+def render_html(data: dict) -> str:
+    """A self-contained HTML page for one brief. `data` may come from --replay: every field is escaped."""
+    topic = TOPIC_LABELS[data["topic"]][data["language"]]
+    return html_page(f"FourForces Watch · {data['scope']} · {topic}", data["language"], f"{data['scope']} · {topic}", brief_parts(data))
+
+
+def _ink(color: str) -> str:
+    """Dark icon ink on light status fills (yellow, gray) for contrast; white elsewhere."""
+    return " dark-ink" if color in ("#fbb315", "#8a8a8a") else ""
+
+
+def _latest_source(data: dict) -> dict | None:
+    """Most recent source that a finding actually cites (uncited results are not shown as news)."""
+    cited = {i for f in data["findings"] for i in f["evidence_ids"]}
+    dated = [s for s in data["sources"] if s["id"] in cited and s.get("published_at")]
+    return max(dated, key=lambda s: s["published_at"]) if dated else None
+
+
+def _card_place(d: dict, area_place: str) -> str:
+    """Map target for a card: where the first finding is (e.g. the closed street), else the area itself."""
+    if not d["findings"]:
+        return area_place
+    scope = d["findings"][0]["scope"]
+    return (scope if d["scope"] in scope else f"{scope}, {d['scope']}") + ", Florida"
+
+
+def render_board_html(b: dict) -> str:
+    """One page: a grid of topic cards by force, then each topic's full brief. Every field is escaped."""
+    lang = b["language"]
+    t, L = TEMPLATES[lang], HTML_LABELS[lang]
+    area = b.get("area") or {}
+    where = area_query(b["scope"], area.get("lat"), area.get("lon"))
+    when = _local_time(b["generated_at"])
+
+    columns = []
+    for force in FORCES:
+        cards = []
+        for topic, forces in b["forces"].items():
+            if not forces or forces[0] != force:
+                continue  # Each topic sits under its primary force; secondary forces are noted on the card.
+            d = b["briefs"][topic]
+            color, icon = STATUS_STYLE.get(d["search_state"], ("#8a8a8a", "–"))
+            label = L.get(d["search_state"], d["search_state"]).split(":")[0]
+            latest = _latest_source(d)
+            extra = [f'{len(d["findings"])} {L["findings_n"]}'] if d["findings"] else []
+            if latest:
+                extra.append(f'{L["latest"]}: {latest["publisher"]} · {_local_time(latest["published_at"])[:10]}')
+            also = [L[f] for f in forces[1:] if f in L]
+            if also:
+                extra.append(f'{L["also"]}: {", ".join(also)}')
+            cards.append(
+                f'<div class="card"><h3><a href="#{_h(topic)}">{_h(TOPIC_LABELS[topic][lang])}</a></h3>'
+                f'<span class="status"><span class="dot{_ink(color)}" style="background:{color}" aria-hidden="true">{icon}</span>{_h(label)}</span>'
+                + "".join(f"<p>{_h(x)}</p>" for x in extra)
+                + f'<p>{_map_link(_card_place(d, where), L["map"])}</p></div>'
+            )
+        columns.append(f'<div class="force"><h2>{_h(L[force])}</h2>{"".join(cards)}</div>')
+
+    parts = [
+        f'<p class="label">{_h(t["label"])}</p>',
+        f'<p class="meta">{_h(L["generated"])}: {_h(when)} {_map_link(where, b["scope"])}</p>',
+        f'<div class="grid">{"".join(columns)}</div>',
+    ]
+    for topic in b["forces"]:
+        d = b["briefs"][topic]
+        parts.append(f'<section class="topic" id="{_h(topic)}"><h2>{_h(TOPIC_LABELS[topic][lang])}</h2>')
+        parts += brief_parts(d, heading="h3")
+        parts.append("</section>")
+
+    sub = f'{b["scope"]} · {L["board"]}'
+    return html_page(f"FourForces Watch · {sub}", lang, sub, parts, wide=True)
+
+
+def render_board(b: dict) -> None:
+    """Terminal view of the board: one row per topic."""
+    from rich.table import Table
+
+    lang = b["language"]
+    L = HTML_LABELS[lang]
+    table = Table(title=f"FourForces Watch · {_safe(b['scope'])} · {L['board']}", caption=_safe(TEMPLATES[lang]["label"]))
+    for col in ("", L["findings"], "Estado" if lang == "es" else "Status", L["latest"]):
+        table.add_column(col)
+    for force in FORCES:
+        for topic, forces in b["forces"].items():
+            if forces and forces[0] == force:
+                d = b["briefs"][topic]
+                color, icon = STATUS_STYLE.get(d["search_state"], ("#8a8a8a", "–"))
+                latest = _latest_source(d)
+                table.add_row(
+                    f"{L[force]} · {TOPIC_LABELS[topic][lang]}",
+                    str(len(d["findings"])),
+                    f"[{color}]{icon}[/] {_safe(L.get(d['search_state'], d['search_state']).split(':')[0])}",
+                    _safe(f"{latest['publisher']} {_local_time(latest['published_at'])[:10]}") if latest else "",
+                )
+    console.print(table)
 
 
 # ---------------------------------------------------------------------------
@@ -1024,7 +1207,7 @@ def render(data: dict) -> None:
             "\n".join(lines),
             title=f"FourForces Watch · {_safe(data['scope'])} · {topic}",
             subtitle=f"search: {_safe(data['search_state'])} · by: {_safe(data['generated_by'])}",
-            border_style="green" if data["search_state"] == "matched" else "yellow",
+            border_style="blue" if data["search_state"] == "matched" else ("red" if data["search_state"] == "unavailable" else "yellow"),
         )
     )
 
@@ -1035,6 +1218,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="FourForces Watch hazard brief (Claude + Tavily).")
     parser.add_argument("--replay", metavar="FILE", help="Render a saved --json output (no API calls), e.g. fourforces/demo.json.")
     parser.add_argument("--topic", choices=list(city["topics"]))
+    parser.add_argument("--board", action="store_true", help="Four forces board: every topic for --area, in parallel.")
     parser.add_argument("--area", help="Neighborhood id from miami.json. Omit for the whole county.")
     parser.add_argument("--lang", default="en", choices=LANGUAGES)
     parser.add_argument("--json", action="store_true", help="Print the raw response as JSON.")
@@ -1047,20 +1231,18 @@ def main() -> None:
 
     if args.replay:
         data = json.loads(Path(args.replay).read_text(encoding="utf-8"))
-        if args.json:
-            print(json.dumps(data, ensure_ascii=False, indent=2))
-        else:
-            render(data)
-        write_html(data, args.html)
+        show(data, args.json, args.html)
         return
-    if not args.topic:
-        parser.error("--topic is required (or use --replay FILE)")
+    if not args.topic and not args.board:
+        parser.error("--topic is required (or use --board, or --replay FILE)")
 
     check_env(require_claude=not args.no_claude, require_tavily=not args.no_web)
 
     try:
-        data = brief(
-            args.topic,
+        run = board if args.board else brief
+        target = () if args.board else (args.topic,)
+        data = run(
+            *target,
             args.area,
             args.lang,
             with_web=not args.no_web,
@@ -1079,16 +1261,25 @@ def main() -> None:
         console.print(Panel(message, title="Something to fix", border_style="red"))
         sys.exit(1)
 
-    if args.json:
+    show(data, args.json, args.html)
+
+
+def show(data: dict, as_json: bool, html_path: str | None) -> None:
+    """Print a brief or a board (terminal or JSON) and optionally write the HTML report."""
+    is_board = data.get("kind") == "board"
+    if as_json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
+    elif is_board:
+        render_board(data)
     else:
         render(data)
-    write_html(data, args.html)
+    write_html(data, html_path)
 
 
 def write_html(data: dict, path: str | None) -> None:
     if path:
-        Path(path).write_text(render_html(data), encoding="utf-8")
+        page = render_board_html(data) if data.get("kind") == "board" else render_html(data)
+        Path(path).write_text(page, encoding="utf-8")
         Console(stderr=True).print(f"[dim]HTML report: {escape(str(Path(path).resolve()))}[/dim]", highlight=False)
 
 
