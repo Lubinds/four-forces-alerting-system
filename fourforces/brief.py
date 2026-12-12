@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -42,6 +43,16 @@ DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
 CONFIG_PATH = Path(__file__).with_name("miami.json")
 LOCAL_TZ = ZoneInfo("America/New_York")
 LANGUAGES = ("en", "es")
+# Untrusted text (web pages, model output, --replay files) must not carry terminal control codes
+# (ANSI/OSC escapes can fake links or clear the screen) or bidi overrides that reorder what is shown.
+_UNSAFE_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def clean(text) -> str:
+    """Strip control and bidi-override characters from untrusted text."""
+    return _UNSAFE_CHARS.sub("", str(text)) if text is not None else ""
+
+
 SEARCH_TIMEOUT_S = 20  # SDD proposed 10 s; live advanced searches took 5-8 s and one hit 10 s.
 
 console = Console()
@@ -157,6 +168,7 @@ TEMPLATES = {
         "expired": "{n} finding(s) removed: the notice period has ended.",
         "unsourced": "{n} finding(s) removed: they gave safety instructions that no source gives.",
         "conflict": "sources disagree",
+        "contacts": "{n} finding(s) removed: they had a link, email or phone number not found in their sources.",
         "conflict_note": "Some current sources disagree. Each report is shown with its own source.",
         "fallback": "Summary unavailable; showing the validated sources instead.",
         "stale": "{n} older result(s) ignored: too old to show the current status.",
@@ -173,6 +185,7 @@ TEMPLATES = {
         "expired": "Se quitaron {n} hallazgo(s): el periodo del aviso ya terminó.",
         "unsourced": "Se quitaron {n} hallazgo(s): daban instrucciones de seguridad que ninguna fuente da.",
         "conflict": "las fuentes no coinciden",
+        "contacts": "Se quitaron {n} hallazgo(s): tenían un enlace, correo o teléfono que no aparece en sus fuentes.",
         "conflict_note": "Algunas fuentes actuales no coinciden. Cada informe se muestra con su propia fuente.",
         "fallback": "Resumen no disponible; se muestran las fuentes validadas.",
         "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
@@ -247,13 +260,18 @@ def match_domain(url: str, domains: list[str], excluded: list[str] = ()) -> str 
     An entry may carry a path prefix ("cbsnews.com/miami") for national sites with a local section.
     Hosts in `excluded` (e.g. "jobs.miamidade.gov") never match.
     """
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        return None
     host = host_of(url)
     if any(host == x or host.endswith("." + x) for x in excluded):
         return None
-    path = urlsplit(url).path.lower()
+    path = parts.path.lower()
     for entry in domains:
         domain, _, prefix = entry.partition("/")
-        if (host == domain or host.endswith("." + domain)) and (not prefix or path.startswith(f"/{prefix.lower()}")):
+        prefix = f"/{prefix.lower().strip('/')}"
+        in_section = prefix == "/" or path == prefix or path.startswith(prefix + "/")
+        if (host == domain or host.endswith("." + domain)) and in_section:
             return entry
     return None
 
@@ -346,13 +364,13 @@ def search_evidence(city: dict, topic: str, scope: dict, client, *, now: datetim
             Source(
                 id=f"S{len(sources) + 1}",
                 publisher=host,
-                title=" ".join((item.get("title") or host).split()),
-                url=url,
+                title=" ".join(clean(item.get("title") or host).split())[:300],
+                url=clean(url),
                 kind=kind,
                 retrieved_at=retrieved_at,
                 published_at=published.isoformat(timespec="seconds") if published else None,
                 scope=publisher_scope(city, scope, official) if official else None,
-                snippet=" ".join((item.get("content") or "").split()).lstrip("# ")[:1500] or None,
+                snippet=" ".join(clean(item.get("content") or "").split()).lstrip("# ")[:1500] or None,
             )
         )
     return sources, report
@@ -445,7 +463,9 @@ def evidence_payload(sources: list[Source]) -> str:
         for s in sources
         if s.kind != "lookup"
     ]
-    return json.dumps(items, ensure_ascii=False, indent=1)
+    payload = json.dumps(items, ensure_ascii=False, indent=1)
+    # Source text must not be able to close <evidence> and speak as us: escape <, > and & (still valid JSON).
+    return payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
 
 
 # R6: safety instructions a finding may only repeat when a cited source says the same thing.
@@ -464,6 +484,32 @@ def unsourced_instruction(finding: dict, known: dict[str, Source]) -> bool:
     cited = " ".join(((known[i].snippet or "") + " " + known[i].title).lower() for i in finding["evidence_ids"])
     for group in INSTRUCTION_GROUPS:
         if any(stem in text for stem in group) and not any(stem in cited for stem in group):
+            return True
+    return False
+
+
+# R5: links, phone numbers and emails are where a fake detail does most harm (scams, wrong hotlines).
+# A finding may only contain ones that appear in the sources it cites.
+_URL = re.compile(r"(?:https?://|www\.)[^\s)\]>\"']+", re.I)
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_PHONE = re.compile(r"(?<!\d)(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
+
+
+def invented_contact(finding: dict, known: dict[str, Source]) -> bool:
+    """True when the finding has a URL, email or phone number that none of its cited sources contains."""
+    cited = " ".join(f"{known[i].title} {known[i].snippet or ''} {known[i].url or ''}" for i in finding["evidence_ids"]).lower()
+    cited_digits = re.sub(r"\D", "", cited)
+    text = finding["text"]
+    for url in _URL.findall(text):
+        core = url.lower().rstrip(".,;:").removeprefix("https://").removeprefix("http://").removeprefix("www.")
+        if core not in cited:
+            return True
+    for email in _EMAIL.findall(text):
+        if email.lower().rstrip(".") not in cited:
+            return True
+    for phone in _PHONE.findall(text):
+        digits = re.sub(r"\D", "", phone)[-10:]
+        if digits not in cited_digits:
             return True
     return False
 
@@ -513,15 +559,20 @@ def request_synthesis(result: Brief, scope: dict, model: str, client, *, now: da
         ids = list(dict.fromkeys(f["evidence_ids"]))
         if not ids or any(i not in known for i in ids):
             raise ValueError(f"Finding cites unknown or missing evidence: {ids}")
-        findings.append({**f, "evidence_ids": ids})
+        findings.append(
+            {**f, "evidence_ids": ids, "text": clean(f["text"]), "scope": clean(f["scope"]), "applies_at": clean(f["applies_at"])}
+        )
 
     # R6: drop findings that add safety instructions no cited source gives.
     kept = [f for f in findings if not unsourced_instruction(f, known)]
+    # R5: drop findings with links, emails or phone numbers their sources do not contain.
+    no_contacts = [f for f in kept if not invented_contact(f, known)]
     return {
-        "findings": kept,
+        "findings": no_contacts,
         "unsourced": len(findings) - len(kept),
+        "invented_contacts": len(kept) - len(no_contacts),
         "notice_periods": data["notice_periods"],
-        "limitations": data["limitations"],
+        "limitations": [clean(note) for note in data["limitations"]],
         "usage": {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens},
     }
 
@@ -533,6 +584,8 @@ def apply_synthesis(result: Brief, synthesis: dict, model: str, *, now: datetime
     known = {s.id: s for s in result.sources if s.kind != "lookup"}
     if synthesis["unsourced"]:
         result.limitations.append(t["unsourced"].format(n=synthesis["unsourced"]))
+    if synthesis.get("invented_contacts"):
+        result.limitations.append(t["contacts"].format(n=synthesis["invented_contacts"]))
 
     # R3: an expired notice cannot establish a current condition.
     expired: set[str] = set()
@@ -790,17 +843,23 @@ def provider_line(data: dict) -> str:
     return " | ".join(parts)
 
 
+def _safe(value) -> str:
+    """For rich output: strip control/bidi characters, then escape [markup]."""
+    return escape(clean(value))
+
+
 def render(data: dict) -> None:
+    """Print a brief. `data` may come from --replay, so every field is treated as untrusted."""
     t = TEMPLATES[data["language"]]
     lines = [f"[dim]{t['label']}[/dim]"]
     if data["findings"] or data["limitations"]:
         lines.append("")
     for f in data["findings"]:
-        cites = ", ".join(f["evidence_ids"])
+        cites = _safe(", ".join(f["evidence_ids"]))
         flag = f" [bold red]⚠ {t['conflict']}[/bold red]" if f.get("conflict") else ""
-        lines.append(f"• {escape(f['text'])}{flag} [dim]({escape(f['scope'])} · {f['applies_at'] or '?'} · {cites})[/dim]")
+        lines.append(f"• {_safe(f['text'])}{flag} [dim]({_safe(f['scope'])} · {_safe(f['applies_at'] or '?')} · {cites})[/dim]")
     for note in data["limitations"]:
-        lines.append(f"[yellow]{escape(note)}[/yellow]")
+        lines.append(f"[yellow]{_safe(note)}[/yellow]")
     evidence = [s for s in data["sources"] if s["kind"] != "lookup"]
     links = [s for s in data["sources"] if s["kind"] == "lookup"]
     if evidence:
@@ -808,24 +867,24 @@ def render(data: dict) -> None:
         for s in evidence:
             when = _local_time(s["published_at"]) if s["published_at"] else "?"
             meta = " · ".join(filter(None, [t[s["kind"]], s["publisher"], s["scope"], when]))
-            lines.append(f"[bold]{s['id']}[/bold] {escape(s['title'])} [dim]({escape(meta)})[/dim]")
+            lines.append(f"[bold]{_safe(s['id'])}[/bold] {_safe(s['title'])} [dim]({_safe(meta)})[/dim]")
             if s["snippet"]:
-                lines.append(f"   [italic]“{escape(s['snippet'][:280])}…”[/italic]")
-            lines.append(f"   [cyan]{escape(s['url'])}[/cyan]")
+                lines.append(f"   [italic]“{_safe(s['snippet'][:280])}…”[/italic]")
+            lines.append(f"   [cyan]{_safe(s['url'])}[/cyan]")
     if links:
         lines += ["", f"[bold]{t['lookup']}[/bold]"]
-        lines += [f"• {escape(s['title'])} — [cyan]{escape(s['url'] or s['publisher'])}[/cyan]" for s in links]
+        lines += [f"• {_safe(s['title'])} — [cyan]{_safe(s['url'] or s['publisher'])}[/cyan]" for s in links]
 
     footer = provider_line(data)
     if footer:
-        lines += ["", f"[dim]{escape(footer)}[/dim]"]
+        lines += ["", f"[dim]{_safe(footer)}[/dim]"]
 
     topic = TOPIC_LABELS[data["topic"]][data["language"]]
     console.print(
         Panel(
             "\n".join(lines),
-            title=f"FourForces Watch · {data['scope']} · {topic}",
-            subtitle=f"search: {data['search_state']} · by: {data['generated_by']}",
+            title=f"FourForces Watch · {_safe(data['scope'])} · {topic}",
+            subtitle=f"search: {_safe(data['search_state'])} · by: {_safe(data['generated_by'])}",
             border_style="green" if data["search_state"] == "matched" else "yellow",
         )
     )
