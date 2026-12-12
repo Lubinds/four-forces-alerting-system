@@ -899,3 +899,66 @@ def test_headline_is_first_sentence_and_cut_at_a_word():
     long = "word " * 60
     out = ff._headline(long)
     assert out.endswith("…") and len(out) <= 151 and not out[:-1].endswith(" wor")
+
+
+# --- Notice timeline -------------------------------------------------------------------------------
+
+
+def _demo() -> dict:
+    return json.loads(Path(__file__).with_name("demo.json").read_text(encoding="utf-8"))
+
+
+def test_finding_period_reads_iso_dates_from_applies_at():
+    d = datetime(2026, 12, 10).date
+    assert ff.finding_period({"applies_at": "2026-12-10 a 2026-12-16"}, {}) == (d(), datetime(2026, 12, 16).date())
+    assert ff.finding_period({"applies_at": "2026-12-14 15:00-19:00"}, {}) == (datetime(2026, 12, 14).date(),) * 2
+    assert ff.finding_period({"applies_at": "2026-13-45 bogus"}, {}) is None  # Impossible dates are ignored.
+    assert ff.finding_period({"applies_at": "this weekend"}, {}) is None
+
+
+def test_finding_period_falls_back_to_cited_source_dates_only_when_an_end_is_stated():
+    sources = {
+        "S1": {"published_at": "2026-12-10T20:00:00+00:00", "expires_at": "2026-12-16T23:59:59-05:00"},
+        "S2": {"published_at": "2026-12-10T20:00:00+00:00", "expires_at": None},
+    }
+    assert ff.finding_period({"applies_at": None, "evidence_ids": ["S1"]}, sources) == (
+        datetime(2026, 12, 10).date(), datetime(2026, 12, 16).date())
+    assert ff.finding_period({"applies_at": None, "evidence_ids": ["S2"]}, sources) is None  # End unknown: no bar.
+
+
+def test_timeline_draws_one_bar_per_dated_finding_with_today_marker():
+    data = _demo()
+    page = ff.render_html(data)
+    dated = [f for f in data["findings"] if ff._ISO_DATE.search(f.get("applies_at") or "")]
+
+    assert "Cuándo aplica" in page and page.count('class="tl-bar"') == len(dated) > 0
+    assert page.count('class="tl-today"') == len(dated) and "hoy · 12 dic" in page
+    assert "<title>" in page and "<script" not in page  # Hover text without JavaScript (CSP-safe).
+
+
+def test_timeline_is_omitted_without_dates_and_escapes_text():
+    data = _demo()
+    for f in data["findings"]:
+        f["applies_at"] = None
+    for s in data["sources"]:
+        s["expires_at"] = None
+    assert "tl-bar" not in ff.render_html(data).split("</style>")[1]
+
+    data = _demo()
+    data["findings"][0]["text"] = '</title><script>alert(1)</script>'
+    data["findings"][0]["applies_at"] = '2026-12-12 "><svg onload=alert(2)>'
+    page = ff.render_html(data)
+    assert "<script" not in page and "<svg onload" not in page
+
+
+def test_timeline_clips_very_long_periods():
+    data = _demo()
+    data["findings"] = data["findings"][:1]
+    data["findings"][0]["applies_at"] = "2026-01-01 a 2027-12-31"
+    page = ff.render_html(data)
+    assert page.count('class="tl-bar"') == 1 and 'x="0.0%"' in page
+
+
+def test_headline_keeps_initials_inside_the_sentence():
+    assert ff._headline("Southern Boulevard/President Donald J. Trump Highway closes. Next.") == (
+        "Southern Boulevard/President Donald J. Trump Highway closes.")

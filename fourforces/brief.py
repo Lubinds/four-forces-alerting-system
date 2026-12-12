@@ -852,6 +852,8 @@ HTML_LABELS = {
         "board": "Four forces board", "details": "Details",
         "air": "Air", "water": "Water", "fire": "Fire", "land": "Land",
         "empty_topics": "Topics with no matching notice",
+        "timeline": "When it applies", "today": "today",
+        "timeline_note": "Bars: days each finding applies, as stated in the cited notice. Line: the day this brief was generated. Findings without dates are not drawn.",
     },
     "es": {
         "matched": "Avisos encontrados", "no_match": "Sin avisos que coincidan: estado desconocido",
@@ -864,6 +866,8 @@ HTML_LABELS = {
         "board": "Tablero de las cuatro fuerzas", "details": "Detalle",
         "air": "Aire", "water": "Agua", "fire": "Fuego", "land": "Tierra",
         "empty_topics": "Temas sin avisos que coincidan",
+        "timeline": "Cuándo aplica", "today": "hoy",
+        "timeline_note": "Barras: días en que aplica cada hallazgo, según el aviso citado. Línea: el día en que se generó este resumen. Los hallazgos sin fechas no se dibujan.",
     },
 }
 
@@ -878,9 +882,9 @@ STATUS_STYLE = {
 }
 
 HTML_CSS = """
-.ff{color-scheme:light;--surface:#fff;--surface-2:#f5f5f5;--border:#e2e2e2;--text:#191919;--muted:#666;--link:#1f6fd1;--serious:#f18a59;
+.ff{color-scheme:light;--surface:#fff;--surface-2:#f5f5f5;--border:#e2e2e2;--text:#191919;--muted:#666;--link:#1f6fd1;--serious:#f18a59;--series:#257de0;
 font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--surface);color:var(--text);margin:0}
-@media (prefers-color-scheme:dark){.ff{color-scheme:dark;--surface:#191919;--surface-2:#232323;--border:#383838;--text:#efefef;--muted:#9c9c9c;--link:#6fa8ef}}
+@media (prefers-color-scheme:dark){.ff{color-scheme:dark;--surface:#191919;--surface-2:#232323;--border:#383838;--text:#efefef;--muted:#9c9c9c;--link:#6fa8ef;--series:#338ced}}
 .ff main{max-width:820px;margin:0 auto;padding:28px 20px 48px}
 .ff h1{font-size:22px;margin:0 0 2px}.ff h2{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:28px 0 10px}
 .ff .sub{color:var(--muted);margin:0 0 14px}.ff .label{font-size:13px;color:var(--muted);border-left:3px solid var(--border);padding-left:8px;margin:0 0 16px}
@@ -910,6 +914,11 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--sur
 .ff details.empty-topics summary{cursor:pointer;font-weight:600;color:var(--muted)}
 .ff details.empty-topics section.topic{opacity:1}
 @media (max-width:420px){.ff .grid{grid-template-columns:1fr}}
+.ff .timeline{margin:0}.ff .timeline ol{list-style:none;padding:0;margin:0}.ff .timeline li{margin:0 0 6px}
+.ff .tl-label{margin:0;font-size:13px;overflow-wrap:anywhere}.ff .tl-axis,.ff .tl-track{display:block;overflow:visible}
+.ff .tl-tick,.ff .tl-today-label{font-size:11px;text-anchor:middle;fill:var(--muted)}.ff .tl-today-label{fill:var(--text);font-weight:600}
+.ff .tl-grid{stroke:var(--border);stroke-width:1}.ff .tl-today{stroke:var(--text);stroke-width:1.5;stroke-dasharray:3 2}
+.ff .tl-bar{fill:var(--series)}@media (max-width:640px){.ff .tl-thin{display:none}}.ff .timeline figcaption{margin-top:6px}
 .ff footer{margin-top:28px;border-top:1px solid var(--border);padding-top:10px;color:var(--muted);font-size:13px}
 """
 
@@ -936,6 +945,109 @@ def area_query(name: str, lat=None, lon=None) -> str:
 
 def _map_link(query: str, label: str) -> str:
     return f'<a class="maplink" href="{_h(maps_url(query))}" rel="noopener noreferrer nofollow" target="_blank">📍 {_h(label)}</a>'
+
+
+# Notice timeline: one bar per finding over the days it applies, plus a "today" marker. Static inline SVG
+# (no scripts, allowed by the CSP); hover text comes from SVG <title>. The findings list above it is the text view.
+MONTHS = {
+    "en": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    "es": ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+}
+_ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+TIMELINE_MAX_DAYS = 45  # Longer windows are clipped so day ticks stay readable.
+
+
+def _day_label(day, lang: str) -> str:
+    month = MONTHS[lang][day.month - 1]
+    return f"{day.day} {month}" if lang == "es" else f"{month} {day.day}"
+
+
+def finding_period(finding: dict, sources: dict[str, dict]) -> tuple | None:
+    """(first_day, last_day) a finding applies to, as local dates.
+
+    Prefers the ISO dates written in `applies_at` (e.g. "2026-12-10 a 2026-12-16"); otherwise the cited
+    sources' publication date through their stated end date. No dates, or no stated end: no bar (unknown).
+    """
+    days = []
+    for y, m, d in _ISO_DATE.findall(clean(finding.get("applies_at") or "")):
+        try:
+            days.append(datetime(int(y), int(m), int(d)).date())
+        except ValueError:
+            continue
+    if days:
+        return min(days), max(days)
+    cited = [sources[i] for i in finding.get("evidence_ids", []) if i in sources]
+    starts = [s["published_at"] for s in cited if s.get("published_at")]
+    ends = [s["expires_at"] for s in cited if s.get("expires_at")]
+    if not starts or not ends:
+        return None
+    try:
+        first = min(datetime.fromisoformat(x).astimezone(LOCAL_TZ).date() for x in starts)
+        last = max(datetime.fromisoformat(x).astimezone(LOCAL_TZ).date() for x in ends)
+    except ValueError:
+        return None
+    return (first, last) if first <= last else None
+
+
+def render_timeline(data: dict) -> str:
+    """SVG timeline of the findings' periods, or "" when no finding has a date range."""
+    lang = data["language"]
+    L = HTML_LABELS[lang]
+    sources = {s["id"]: s for s in data["sources"]}
+    rows = [(f, p) for f in data["findings"] if (p := finding_period(f, sources))]
+    if not rows:
+        return ""
+    today = datetime.fromisoformat(data["generated_at"]).astimezone(LOCAL_TZ).date()
+    start = min([today] + [p[0] for _, p in rows]) - timedelta(days=1)
+    end = max([today] + [p[1] for _, p in rows]) + timedelta(days=1)
+    if (end - start).days + 1 < 7:
+        end = start + timedelta(days=6)
+    if (end - start).days + 1 > TIMELINE_MAX_DAYS:  # Keep today in view; clip the far edges.
+        start = max(start, today - timedelta(days=TIMELINE_MAX_DAYS // 3))
+        end = start + timedelta(days=TIMELINE_MAX_DAYS - 1)
+    span = (end - start).days + 1
+
+    def x(day) -> float:  # Left edge of a day column, in percent of the track.
+        return round(100 * (day - start).days / span, 3)
+
+    col = 100 / span
+    step = 1 if span <= 16 else 2 if span <= 32 else 7
+    today_x = round(x(today) + col / 2, 3)
+    ticks, grid = [], []
+    for n in range(span):
+        day = start + timedelta(days=n)
+        grid.append(f'<line class="tl-grid" x1="{x(day)}%" x2="{x(day)}%" y1="0" y2="100%"/>')
+        if n % step == 0 and day != today:
+            # On narrow screens, every other tick and the ticks beside "today" are hidden (CSS) to avoid overlaps.
+            thin = " tl-thin" if n % (2 * step) or abs((day - today).days) == 1 else ""
+            ticks.append(f'<text class="tl-tick{thin}" x="{round(x(day) + col / 2, 3)}%" y="15">{_h(_day_label(day, lang))}</text>')
+    axis = (
+        f'<svg class="tl-axis" width="100%" height="22" aria-hidden="true">{"".join(ticks)}'
+        f'<text class="tl-today-label" x="{today_x}%" y="15">{_h(L["today"])} · {_h(_day_label(today, lang))}</text></svg>'
+    )
+    items = []
+    for f, (first, last) in rows:
+        clipped_first, clipped_last = max(first, start), min(last, end)
+        if clipped_first > clipped_last:
+            continue  # Entirely outside the window.
+        period = _day_label(first, lang) if first == last else f"{_day_label(first, lang)} – {_day_label(last, lang)}"
+        stated = clean(f.get("applies_at") or "")
+        tip = f"{_headline(f['text'], 120)}\n{period}" + (f" ({stated})" if stated else "")
+        bx, bw = x(clipped_first), round(col * ((clipped_last - clipped_first).days + 1), 3)
+        items.append(
+            f'<li><p class="tl-label">{_h(_headline(f["text"], 110))} <span class="meta">{_h(period)}</span></p>'
+            f'<svg class="tl-track" width="100%" height="16" role="img" aria-label="{_h(period)}"><title>{_h(tip)}</title>'
+            + "".join(grid)
+            + f'<line class="tl-today" x1="{today_x}%" x2="{today_x}%" y1="0" y2="100%"/>'
+            f'<rect class="tl-bar" x="{bx}%" y="4" width="{bw}%" height="8" rx="4"/>'  # 4px rounded ends.
+            "</svg></li>"
+        )
+    if not items:
+        return ""
+    return (
+        f'<figure class="timeline"><h2>{_h(L["timeline"])}</h2>{axis}<ol>{"".join(items)}</ol>'
+        f'<figcaption class="meta">{_h(L["timeline_note"])}</figcaption></figure>'
+    )
 
 
 def brief_parts(data: dict, heading: str = "h2") -> list[str]:
@@ -968,6 +1080,9 @@ def brief_parts(data: dict, heading: str = "h2") -> list[str]:
                 f'{_map_link(place + ", Florida", L["map"])}</div></li>'
             )
         parts.append("</ul>")
+        timeline = render_timeline(data)
+        if timeline:
+            parts.append(timeline)
 
     if data["limitations"]:
         parts.append(f'<h2>{_h(L["limitations"])}</h2><ul class="limits">')
@@ -1064,7 +1179,8 @@ def relative_time(iso: str, now_iso: str, lang: str) -> str:
 
 def _headline(text: str, limit: int = 150) -> str:
     """First sentence of a finding, cut at a word boundary."""
-    first = re.split(r"(?<=[.!?])\s", clean(text).strip(), maxsplit=1)[0]
+    # A period after a single capital (an initial such as "Donald J.") does not end the sentence.
+    first = re.split(r"(?<!\b[A-Z]\.)(?<=[.!?])\s", clean(text).strip(), maxsplit=1)[0]
     return first if len(first) <= limit else first[:limit].rsplit(" ", 1)[0] + "…"
 
 
