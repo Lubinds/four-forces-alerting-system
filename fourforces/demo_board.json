@@ -1,0 +1,602 @@
+{
+  "kind": "board",
+  "scope": "Doral",
+  "area": {
+    "id": "doral",
+    "name": "Doral",
+    "lat": 25.8195,
+    "lon": -80.3553
+  },
+  "language": "es",
+  "generated_at": "2026-12-12T20:34:03+00:00",
+  "forces": {
+    "storms": [
+      "air",
+      "water"
+    ],
+    "heat": [
+      "fire"
+    ],
+    "wildfire": [
+      "fire"
+    ],
+    "smoke": [
+      "air",
+      "fire"
+    ],
+    "power_outages": [
+      "land"
+    ],
+    "road_closures": [
+      "land"
+    ],
+    "coastal_flooding": [
+      "water"
+    ],
+    "boil_water": [
+      "water"
+    ],
+    "beach_water_quality": [
+      "water"
+    ]
+  },
+  "briefs": {
+    "storms": {
+      "scope": "Doral",
+      "topic": "storms",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "local10.com",
+          "title": "Traffic headaches begin in Doral as security ramps up ...",
+          "url": "https://www.local10.com/news/local/2026/12/12/traffic-headaches-begin-in-doral-as-security-ramps-up-ahead-of-g20-summit",
+          "kind": "media",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T11:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Drivers in Doral are already experiencing significant traffic delays as. Miami-Dade County will close northbound from 3 to 7 p.m. and southbound from 9 p.m. to"
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de tormentas para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "Se descartaron 1 resultado(s) antiguos: no sirven para conocer el estado actual.",
+        "La única evidencia (S1) trata de retrasos de tráfico y cierres de vías en Doral por medidas de seguridad, no de tormentas; por eso no se redactó ningún hallazgo sobre el tema solicitado.",
+        "No hay evidencia sobre tormentas, avisos meteorológicos, pronósticos ni alertas para Doral o el condado de Miami-Dade."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "heat": {
+      "scope": "Doral",
+      "topic": "heat",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "matched",
+      "findings": [
+        {
+          "text": "El pronóstico de zona del NWS para el condado costero de Miami-Dade indica mayormente soleado, con máximas en los 80 °F bajos (lower 80s), vientos del este de 15 a 25 mph con ráfagas de hasta 30 mph y 40 por ciento de probabilidad de lluvia. No se menciona ningún aviso de calor.",
+          "kind": "forecast",
+          "scope": "Zona costera del condado de Miami-Dade (no específico de Doral)",
+          "applies_at": "2026-12-12 tarde",
+          "evidence_ids": [
+            "S1"
+          ],
+          "conflict": false
+        }
+      ],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "marine.weather.gov",
+          "title": "Zone Area Forecast for Coastal Miami Dade County",
+          "url": "https://marine.weather.gov/MapClick.php?zoneid=FLZ173",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T19:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Mostly sunny. A chance of showers with a slight chance of thunderstorms in the afternoon. Breezy with highs in the lower 80s. East winds 15 to 25 mph with gusts up to 30 mph. Chance of rain 40 percent."
+        },
+        {
+          "id": "S2",
+          "publisher": "forecast.weather.gov",
+          "title": "Zone Area Forecast for Far South Miami-Dade County",
+          "url": "https://forecast.weather.gov/MapClick.php?zoneid=FLZ174",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T18:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Current conditions at Homestead Air Reserve Base (KHST) Lat: 25.49° N Lon: 80.37° W Elev: 16 ft."
+        },
+        {
+          "id": "S3",
+          "publisher": "forecast.weather.gov",
+          "title": "7-Day Forecast 25.7N 80.3W",
+          "url": "https://forecast.weather.gov/MapClick.php?lat=25.70&lon=-80.29",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T19:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Current conditions at Miami, Miami International Airport (KMIA) Lat: 25.79°N Lon: 80.32°W Elev: 10ft."
+        },
+        {
+          "id": "S4",
+          "publisher": "forecast.weather.gov",
+          "title": "7-Day Forecast 25.72N 80.24W",
+          "url": "https://forecast.weather.gov/MapClick.php?lat=25.71&lon=-80.25",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T17:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Current conditions at Miami, Miami International Airport (KMIA) Lat: 25.79°N Lon: 80.32°W Elev: 10ft."
+        },
+        {
+          "id": "S5",
+          "publisher": "local10.com",
+          "title": "G20 summit preparations bring heightened security to ...",
+          "url": "https://www.local10.com/news/local/2026/12/12/g20-summit-preparations-bring-heightened-security-to-miami-closures-to-doral",
+          "kind": "media",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T12:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Security measures are intensifying across Miami and Doral ahead of the G20 summit, with hundreds of police officers deployed, barricades lining streets"
+        }
+      ],
+      "limitations": [
+        "Solo una fuente (S1) contiene datos de temperatura, y es del pronóstico para la zona costera del condado, no específico de Doral.",
+        "Las fuentes S2, S3 y S4 solo indican la ubicación de las estaciones de observación, sin temperaturas ni valores de índice de calor.",
+        "No hay avisos oficiales de calor ni advertencias de índice de calor en la evidencia proporcionada.",
+        "La fuente S5 trata de seguridad para la cumbre del G20 y no es sobre calor, por lo que se omitió."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "wildfire": {
+      "scope": "Doral",
+      "topic": "wildfire",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [],
+      "limitations": [
+        "No se encontró ningún aviso de incendios forestales para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "Se descartaron 3 resultado(s) antiguos: no sirven para conocer el estado actual."
+      ],
+      "generated_by": "template",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        }
+      }
+    },
+    "smoke": {
+      "scope": "Doral",
+      "topic": "smoke",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "wlrn.org",
+          "title": "Miami-Dade creates new security office for elected officials | WLRN",
+          "url": "https://www.wlrn.org/government-politics/2026-12-11/miami-dade-creates-new-security-office-for-elected-officials",
+          "kind": "media",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-11T21:41:40+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "In the wake of an escalating fight between the Miami-Dade County Sheriff and other elected officials in the county, a brand new security office has been approved — at the estimated cost of just over $2 million a year. The brand new Office of Dignitary Protection will soon be assigned to provide security to county elected officials. The creation of the new office comes after Miami-Dade Sheriff, Republican Rosie Cordero-Stutz, eliminated around-the-clock security protection for the county mayor and commissioners. Commissioners decided to create the new office under the Miami-Dade Fire Rescue Department in a 5 to 4 vote at a special meeting of the county commission earlier this week. [...] The county is already facing an extremely rough budget season in the coming year — with a $600 million shortfall due to the passage of Amendment 3 in November. It remains to be seen how the county will pay for the security service. READ MORE: Miami withdraws anti-DEI ordinance as City Attorney is put in hot seat This is a News In Brief report. Visit WLRN News for in-depth reporting from South Florida and Florida news."
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de humo para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "La única evidencia (S1, WLRN) trata sobre una nueva oficina de seguridad para funcionarios electos del condado y no tiene relación con humo, por lo que no se incluyó ningún hallazgo.",
+        "No hay información sobre humo, incendios forestales ni calidad del aire en Doral ni en el condado de Miami-Dade."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "power_outages": {
+      "scope": "Doral",
+      "topic": "power_outages",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "local10.com",
+          "title": "World leaders begin arriving at Miami International Airport as G20 summit security intensifies - WPLG Local 10",
+          "url": "https://www.local10.com/news/local/2026/12/12/world-leaders-to-arrive-at-miami-international-airport-as-g20-summit-security-intensifies/",
+          "kind": "media",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-12T14:51:50+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Local News * Samiar Nefzi, Reporter Amanda Batchelor, Digital Executive Producer Published:December 12, 2026 at 9:51 AM Updated:December 12, 2026 at 10:07 AM Tags:G20 Opens in new window, Miami-Dade County Opens in new window, Doral Opens in new window * Sign up for our Newsletters Sign Up ###### latest news * [...] MIAMI-DADE COUNTY, Fla. — Preparations are intensifying at Miami International Airport and along South Florida’s waterways as world leaders and international dignitaries begin arriving ahead of the G20 summit in Doral. Leer en español Black Sprinter vans began arriving Saturday morning at MIA in preparation for transporting nearly 40 dignitaries and heads of state to their hotels ahead of the international gathering. On Friday, Sky 10 spotted a large aircraft from Azerbaijan parked on the airport’s tarmac. The country’s president was invited to participate in the summit as a guest. Dozens of other world leaders are expected to arrive at MIA throughout the weekend. [...] “If a bad actor drone is potentially identified, we do have technology capabilities that are able to mitigate and, in essence, bring down that drone safely,” said Jessica Casey, an assistant special agent in charge with the U.S. Secret Service. The extensive security measures come as international dignitaries representing countries that collectively account for nearly 90% of the world’s economy prepare to gather in South Florida. The G20 summit is scheduled to begin Monday in Doral. CLICK HEREfor f"
+        },
+        {
+          "id": "L1",
+          "publisher": "www.fpl.com",
+          "title": "FPL Power Tracker (live outage map)",
+          "url": "https://www.fpl.com/powertracker",
+          "kind": "lookup",
+          "retrieved_at": null,
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": null
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de cortes de luz para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "Se descartaron 3 resultado(s) antiguos: no sirven para conocer el estado actual.",
+        "La única evidencia (S1) trata sobre la llegada de dignatarios y la seguridad de la cumbre del G20 en Doral, no sobre cortes de energía; por eso no se redactan hallazgos.",
+        "No hay información sobre cortes de electricidad, número de clientes afectados ni tiempos de restauración para Doral ni para el condado de Miami-Dade."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "road_closures": {
+      "scope": "Doral",
+      "topic": "road_closures",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:25:36+00:00",
+      "cached": true,
+      "search_state": "matched",
+      "findings": [
+        {
+          "text": "El Departamento de Transporte y Obras Públicas (DTPW) del condado indica que habrá cierres temporales de calles, desvíos y mayores tiempos de viaje del 10 al 16 de diciembre. Los mayores impactos se esperan en Doral, Coconut Grove y alrededor del Aeropuerto Internacional de Miami, y los más fuertes el lunes 14 y el martes 15 de diciembre (fuente oficial).",
+          "kind": "reported_notice",
+          "scope": "Condado de Miami-Dade, con mayor impacto en Doral",
+          "applies_at": "2026-12-10 a 2026-12-16",
+          "evidence_ids": [
+            "S1",
+            "S3"
+          ],
+          "conflict": false
+        },
+        {
+          "text": "Según el DTPW y la Oficina del Sheriff de Miami-Dade, el Florida's Turnpike tendrá cierres temporales entre SR 836 y Southern Boulevard (Exit 97): dirección norte aproximadamente de 3 a 7 p.m. el lunes 14 de diciembre y dirección sur aproximadamente de 9 p.m. del lunes a 1 a.m. del martes 15 de diciembre.",
+          "kind": "reported_notice",
+          "scope": "Florida's Turnpike entre SR 836 y Southern Boulevard (Exit 97)",
+          "applies_at": "2026-12-14 15:00-19:00 (norte); 2026-12-14 21:00 a 2026-12-15 01:00 (sur)",
+          "evidence_ids": [
+            "S1",
+            "S2"
+          ],
+          "conflict": false
+        },
+        {
+          "text": "La Oficina del Sheriff de Miami-Dade enumera demoras de tráfico esperadas en la Ciudad de Doral del 11 al 16 de diciembre de 2026. El lunes 14 de diciembre, de 3:00 PM a 7:00 PM, figura NW 25th Street a 74th Street, entre NW 87th Avenue y NW 97th Avenue.",
+          "kind": "reported_notice",
+          "scope": "Ciudad de Doral: NW 25th Street a 74th Street entre NW 87th Avenue y NW 97th Avenue",
+          "applies_at": "2026-12-14 15:00-19:00",
+          "evidence_ids": [
+            "S2"
+          ],
+          "conflict": false
+        },
+        {
+          "text": "La misma página del Sheriff indica \"All Day\" para NW 41st Street (entre NW 94th Avenue y el Florida Turnpike). También enumera NW 36th Street (entre NW 94th Avenue y el NW 8400 Block), NW 87th Avenue (entre NW 58th Street y NW 35th Lane) y NW 41st Street (entre NW 87th Avenue y el 8400 Block del Florida Turnpike).",
+          "kind": "reported_notice",
+          "scope": "Ciudad de Doral: NW 41st Street, NW 36th Street y NW 87th Avenue (tramos indicados)",
+          "applies_at": "2026-12-14",
+          "evidence_ids": [
+            "S2"
+          ],
+          "conflict": false
+        },
+        {
+          "text": "El DTPW informa que algunas rutas de Metrobus en Doral tendrán desvíos desde el 10 hasta el 16 de diciembre, y que algunas paradas podrían cerrarse o moverse temporalmente.",
+          "kind": "reported_notice",
+          "scope": "Rutas de Metrobus en Doral",
+          "applies_at": "2026-12-10 a 2026-12-16",
+          "evidence_ids": [
+            "S1"
+          ],
+          "conflict": false
+        }
+      ],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "miamidade.gov",
+          "title": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates",
+          "url": "https://www.miamidade.gov/global/release.page?Mduid_release=rel1796913401322248",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:25:36+00:00",
+          "published_at": "2026-12-10T20:00:00+00:00",
+          "observed_at": null,
+          "expires_at": "2026-12-16T23:59:59-05:00",
+          "scope": "Miami-Dade County",
+          "snippet": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates Miami-Dade County’s Department of Transportation and Public Works (DTPW) advises residents and visitors to expect temporary road closures, detours and longer travel times from Dec. 10 through 16. The G20 Leaders’ Summit takes place Dec. 14 and 15 at Trump National Doral Miami. Expect the heaviest impacts in Doral, Coconut Grove and around Miami International Airport, with delays across the county. The biggest travel impacts are expected on Monday, Dec. 14, and Tuesday, Dec. 15. Road closures and restrictions [...] Doral, Coconut Grove and Downtown Miami. Drivers should expect temporary road closures, lane restrictions and detours. For the latest closure locations, times and alternate routes, visit and follow DTPW at @GoMiamiDade on Facebook, X, LinkedIn, and Instagram. Florida’s Turnpike. Temporary closures between the Dolphin Expressway (SR 836) and Southern Boulevard/President Donald J. Trump Highway (Exit 97) are expected to affect traffic across Miami-Dade, Broward and Palm Beach counties. The northbound closure is expected from approximately 3 to 7 p.m. on Monday, Dec. 14. The southbound closure is expected from approximately 9 p.m. Monday to 1 a.m. Tuesday, Dec. 15. [...] Transit impacts Some Metrobus routes in Doral will be impacted as early as December 10, with detours continuing through December 16. During that time, some bus stops may temporarily close or move to a"
+        },
+        {
+          "id": "S2",
+          "publisher": "mdso.com",
+          "title": "G20 Road Closures - Miami-Dade Sheriff's Office",
+          "url": "https://www.mdso.com/g20_road_closures",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:25:36+00:00",
+          "published_at": "2026-12-10T20:00:00+00:00",
+          "observed_at": null,
+          "expires_at": "2026-12-16T23:59:59-05:00",
+          "scope": "Miami-Dade County",
+          "snippet": "Traffic Advisory ## G20 Road Closures & Traffic Updates City of Doral Expected Traffic Delays (December 11-16, 2026) NW 25th Street to 74th Street- Between NW 87th Avenue and NW 97th Avenue Monday, December 14, 2026 - - 3:00 PM-7:00 PM NW 41st Street (Between NW 94th Avenue and the Florida Turnpike) - All Day: - NW 36th Street-Between NW 94th Avenue and NW 8400 Block - NW 87th Avenue-Between NW 58th Street and NW 35th Lane - NW 41 st Street-Between NW 87th Avenue and the 8400 Block Florida Turnpike - - 3:00 PM-7:00 PM Northbound Lanes Closed (SR 836 to Southern Boulevard in Palm Beach County) - 9:00 PM-1:00 AM Southbound Lanes Closed (Southern Boulevard in Palm Beach County to SR 836) [...] # Click here for additional road closures & the latest traffic updates \\Updated throughout G20, save this link, check before you travel and share it with your loved ones Do you like this page?"
+        },
+        {
+          "id": "S3",
+          "publisher": "miamidade.gov",
+          "title": "G20 Leaders' Summit: Prepare for Countywide Traffic ...",
+          "url": "https://miamidade.gov/g20",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:25:36+00:00",
+          "published_at": "2026-12-07T20:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": "Miami-Dade County",
+          "snippet": "Summit-related security measures will result in road closures, detours, congestion and longer travel times beginning as early as Thursday, Dec. 10. Fully"
+        },
+        {
+          "id": "L1",
+          "publisher": "fl511.com",
+          "title": "FL511 live traffic and closures",
+          "url": "https://fl511.com",
+          "kind": "lookup",
+          "retrieved_at": null,
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": null
+        }
+      ],
+      "limitations": [
+        "Los textos de las fuentes están truncados o con formato confuso. No queda claro qué horario corresponde a cada calle de Doral en la lista del Sheriff, salvo lo indicado.",
+        "No se dan horarios detallados para los cierres del 15 y 16 de diciembre, ni para los días 11 a 13, en las calles de Doral.",
+        "La fuente del condado no detalla cierres a nivel de calle en Doral; remite a DTPW y a la página del Sheriff para actualizaciones, y indica que los cierres pueden cambiar.",
+        "S3 está truncado y no indica cuándo terminan las medidas."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "coastal_flooding": {
+      "scope": "Doral",
+      "topic": "coastal_flooding",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "forecast.weather.gov",
+          "title": "National Weather Service",
+          "url": "https://forecast.weather.gov/MapClick.php?zoneid=FLZ173",
+          "kind": "lookup",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": "Hazardous Weather Conditions * Rip Current Statement in effect from December 12, 07:00 AM EST until December 13, 07:00 PM EST Image 4 Current conditions at ## Miami, Kendall-Tamiami Executive Airport (KTMB) Lat: 25.64° N Lon: 80.43° W Elev: 10 ft. Image 5 Mostly Cloudy 77°F 25°C Humidity58% Wind SpeedE 18 G 25 mph Barometer30.15 in (1020.9 mb) Dewpoint61°F (16°C) Visibility10.00 mi Heat Index79°F (26°C) Last update12 Dec 2:53 pm EST More Information: Local Forecast OfficeMore Local Wx3 Day HistoryHourly Weather Forecast Detailed forecast for ## Coastal Miami Dade County Tonight Partly cloudy and not as cool. Near steady temperature in the mid 70s. East winds 15 to 20 mph with gusts up to 25 mph. Sunday [...] Tuesday Mostly cloudy. A chance of showers in the morning, then showers with a chance of thunderstorms in the afternoon. Highs in the lower 80s. Temperature falling into the upper 70s in the afternoon. Chance of rain 90 percent. Tuesday Night Showers with a chance of thunderstorms in the evening, then a chance of showers after midnight. Breezy, cooler with lows in the lower 60s. Chance of rain 90 percent. Wednesday Partly sunny and breezy, cooler with highs around 70. Wednesday Night Mostly cloudy. Near steady temperature in the mid 60s. Thursday Partly sunny. A chance of showers in the afternoon. Highs in the mid 70s. Chance of rain 40 percent. Thursday Night Mostly cloudy. Lows in the lower 60s. Friday [...] Mostly cloudy in the morning, then becoming partly sunny. High"
+        },
+        {
+          "id": "L1",
+          "publisher": "www.miamibeachfl.gov",
+          "title": "Miami Beach king tides and flood awareness",
+          "url": "https://www.miamibeachfl.gov/flood-awareness/kingtides",
+          "kind": "lookup",
+          "retrieved_at": null,
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": null
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de inundación costera para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "Se descartaron 1 resultado(s) antiguos: no sirven para conocer el estado actual."
+      ],
+      "generated_by": "template",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        }
+      }
+    },
+    "boil_water": {
+      "scope": "Doral",
+      "topic": "boil_water",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "miamidade.gov",
+          "title": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates",
+          "url": "https://www.miamidade.gov/global/release.page?Mduid_release=rel1796913401322248",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-10T20:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": "Miami-Dade County",
+          "snippet": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates Miami-Dade County’s Department of Transportation and Public Works (DTPW) advises residents and visitors to expect temporary road closures, detours and longer travel times from Dec. 10 through 16. The G20 Leaders’ Summit takes place Dec. 14 and 15 at Trump National Doral Miami. Expect the heaviest impacts in Doral, Coconut Grove and around Miami International Airport, with delays across the county. The biggest travel impacts are expected on Monday, Dec. 14, and Tuesday, Dec. 15. Road closures and restrictions [...] Doral Trolley service will be suspended Dec. 10–15. Special Transportation Services (STS) will continue operating. Riders should book early and allow extra time due to increased congestion countywide. If possible, schedule appointments before Dec. 10 or after Dec. 16. Plan ahead Limit nonessential trips to affected areas and work remotely during the summit if possible. If you’re flying, allow extra time to reach Miami International Airport. Construction work, staging, deliveries and concrete pours in County-maintained roadway rights-of-way will be suspended Dec. 14 and 15. [...] Transit impacts Some Metrobus routes in Doral will be impacted as early as December 10, with detours continuing through December 16. During that time, some bus stops may temporarily close or move to a nearby location. Bus detours may change as roads close and reopen. Before you travel, chec"
+        },
+        {
+          "id": "S2",
+          "publisher": "miamidade.gov",
+          "title": "G20 Leaders' Summit: Prepare for Countywide Traffic ...",
+          "url": "https://miamidade.gov/g20",
+          "kind": "official",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": "2026-12-07T20:00:00+00:00",
+          "observed_at": null,
+          "expires_at": null,
+          "scope": "Miami-Dade County",
+          "snippet": "Miami-Dade County will welcome world leaders for the 2026 G20 Leaders' Summit on Monday, Dec. 14, and Tuesday, Dec. 15, at Trump National Doral Miami."
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de hervir el agua para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido.",
+        "Se descartaron 1 resultado(s) antiguos: no sirven para conocer el estado actual.",
+        "Ninguna de las evidencias proporcionadas trata sobre avisos de hervir el agua (boil water); ambas se refieren a cierres de carreteras y tráfico por la Cumbre de Líderes del G20 en Doral.",
+        "No hay información sobre avisos de agua potable para Doral ni para el condado de Miami-Dade en las fuentes dadas, por lo que no se puede confirmar si existe o no un aviso vigente."
+      ],
+      "generated_by": "claude-sonnet-5-5",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        },
+        "claude": {
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cached": true
+        }
+      }
+    },
+    "beach_water_quality": {
+      "scope": "Doral",
+      "topic": "beach_water_quality",
+      "language": "es",
+      "generated_at": "2026-12-12T20:34:03+00:00",
+      "searched_at": "2026-12-12T20:33:45+00:00",
+      "cached": true,
+      "search_state": "no_match",
+      "findings": [],
+      "sources": [
+        {
+          "id": "S1",
+          "publisher": "miamidade.gov",
+          "title": "Surface Water Quality",
+          "url": "https://www.miamidade.gov/global/environment/ecosystems/surface-water-quality.page",
+          "kind": "lookup",
+          "retrieved_at": "2026-12-12T20:33:45+00:00",
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": "Miami-Dade County",
+          "snippet": "Surface Water Quality Our quality of life is dependent on clean water that will support and sustain our community needs as well as our environment and economy. Miami-Dade County’s Department of Environmental Resources Management (DERM) monitors surface water quality throughout the County monthly. Water quality samples are collected at 87 locations along Biscayne Bay, as well as major drainage canals and tributaries leading to the Bay. The importance of surface water quality and its present overall condition was recognized by the State of Florida, when it designated the surface waters of Biscayne Bay an Outstanding Florida Water. This designation provides for the highest levels of protection to assist in maintaining the quality of its waters. [...] Biscayne Bay recreational activities are an important part of the Miami-Dade County’s economy, contributing $3.8 billion in economic output, $2.1 billion in incomes and 57,000 jobs. However, the water quality and supported habitats in some portions of the Bay, canals and rivers exhibit signs of human impact. Portions of a number of canals in urbanized areas do not meet one or more water quality criteria and are designated by the State of Florida as \"impaired.\" The most common problem is excess amounts of certain types of bacteria that are indicators of sewage contamination. Additionally, some portions of Biscayne Bay are affected by excess nutrients, which may lead to algal blooms that reduce water clarity, damage seagrass and reduc"
+        },
+        {
+          "id": "L1",
+          "publisher": "www.miamidade.gov",
+          "title": "Miami-Dade County sargassum updates",
+          "url": "https://www.miamidade.gov/global/recreation/sargassum.page",
+          "kind": "lookup",
+          "retrieved_at": null,
+          "published_at": null,
+          "observed_at": null,
+          "expires_at": null,
+          "scope": null,
+          "snippet": null
+        }
+      ],
+      "limitations": [
+        "No se encontró ningún aviso de calidad del agua en playas para Doral a las 2026-12-12 15:33 EST. El estado actual es desconocido."
+      ],
+      "generated_by": "template",
+      "usage": {
+        "tavily": {
+          "credits": 0,
+          "cached": true
+        }
+      }
+    }
+  }
+}

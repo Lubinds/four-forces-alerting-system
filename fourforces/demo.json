@@ -1,0 +1,144 @@
+{
+  "scope": "Doral",
+  "topic": "road_closures",
+  "language": "es",
+  "generated_at": "2026-12-12T20:02:01+00:00",
+  "searched_at": "2026-12-12T20:02:01+00:00",
+  "cached": false,
+  "search_state": "matched",
+  "findings": [
+    {
+      "text": "El Departamento de Transporte y Obras Públicas (DTPW) del Condado de Miami-Dade, fuente oficial, indica que habrá cierres temporales de carreteras, desvíos y mayores tiempos de viaje del 10 al 16 de diciembre. Se esperan los mayores impactos en Doral, Coconut Grove y alrededor del Aeropuerto Internacional de Miami.",
+      "kind": "reported_notice",
+      "scope": "Condado de Miami-Dade, con mayor impacto en Doral",
+      "applies_at": "2026-12-10 a 2026-12-16",
+      "evidence_ids": [
+        "S1"
+      ],
+      "conflict": false
+    },
+    {
+      "text": "Según el DTPW (fuente oficial), los mayores impactos de viaje se esperan el lunes 14 y el martes 15 de diciembre, días de la Cumbre de Líderes del G20 en Trump National Doral Miami.",
+      "kind": "forecast",
+      "scope": "Condado de Miami-Dade, con énfasis en Doral",
+      "applies_at": "2026-12-14 y 2026-12-15",
+      "evidence_ids": [
+        "S1"
+      ],
+      "conflict": false
+    },
+    {
+      "text": "Florida's Turnpike, entre la Dolphin Expressway (SR 836) y Southern Boulevard/President Donald J. Trump Highway (Exit 97): cierre hacia el norte aproximadamente de 3 a 7 p.m. el lunes 14 de diciembre, y hacia el sur aproximadamente de 9 p.m. del lunes a 1 a.m. del martes 15 de diciembre (DTPW). El Miami-Dade Sheriff's Office (fuente oficial) publica los mismos horarios de 3:00 PM-7:00 PM y 9:00 PM-1:00 AM.",
+      "kind": "reported_notice",
+      "scope": "Florida's Turnpike, entre SR 836 y Southern Boulevard (Exit 97); afecta a los condados de Miami-Dade, Broward y Palm Beach",
+      "applies_at": "2026-12-14 15:00-19:00 (norte); 2026-12-14 21:00 a 2026-12-15 01:00 (sur)",
+      "evidence_ids": [
+        "S1",
+        "S2"
+      ],
+      "conflict": false
+    },
+    {
+      "text": "El Miami-Dade Sheriff's Office (fuente oficial) lista demoras esperadas en la Ciudad de Doral del 11 al 16 de diciembre de 2026. Menciona NW 41st Street entre NW 94th Avenue y el Florida Turnpike (todo el día), NW 36th Street entre NW 94th Avenue y el bloque 8400 de NW, y NW 87th Avenue entre NW 58th Street y NW 35th Lane.",
+      "kind": "reported_notice",
+      "scope": "Ciudad de Doral: NW 41st Street, NW 36th Street, NW 87th Avenue",
+      "applies_at": "2026-12-11 a 2026-12-16; lunes 2026-12-14 (todo el día para NW 41st Street)",
+      "evidence_ids": [
+        "S2"
+      ],
+      "conflict": false
+    },
+    {
+      "text": "El Condado de Miami-Dade (fuente oficial, publicado el 7 de diciembre) indica que NW 36 St / 41 St estará completamente cerrada entre NW 79 Ave y [texto cortado], del 10 al 16 de diciembre.",
+      "kind": "reported_notice",
+      "scope": "NW 36 St / NW 41 St, desde NW 79 Ave (tramo completo no disponible)",
+      "applies_at": "2026-12-10 a 2026-12-16",
+      "evidence_ids": [
+        "S3"
+      ],
+      "conflict": false
+    },
+    {
+      "text": "Según el DTPW (fuente oficial), algunas rutas de Metrobus en Doral se verán afectadas desde el 10 de diciembre, con desvíos hasta el 16 de diciembre; algunas paradas podrían cerrarse o moverse temporalmente.",
+      "kind": "reported_notice",
+      "scope": "Rutas de Metrobus en Doral",
+      "applies_at": "2026-12-10 a 2026-12-16",
+      "evidence_ids": [
+        "S1"
+      ],
+      "conflict": false
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "publisher": "miamidade.gov",
+      "title": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates",
+      "url": "https://www.miamidade.gov/global/release.page?Mduid_release=rel1796913401322248",
+      "kind": "official",
+      "retrieved_at": "2026-12-12T20:02:01+00:00",
+      "published_at": "2026-12-10T20:00:00+00:00",
+      "observed_at": null,
+      "expires_at": "2026-12-16T23:59:59-05:00",
+      "scope": "Miami-Dade County",
+      "snippet": "G20 detours and road closures continue to evolve, Miami-Dade County urges residents to monitor updates Miami-Dade County’s Department of Transportation and Public Works (DTPW) advises residents and visitors to expect temporary road closures, detours and longer travel times from Dec. 10 through 16. The G20 Leaders’ Summit takes place Dec. 14 and 15 at Trump National Doral Miami. Expect the heaviest impacts in Doral, Coconut Grove and around Miami International Airport, with delays across the county. The biggest travel impacts are expected on Monday, Dec. 14, and Tuesday, Dec. 15. Road closures and restrictions [...] Doral, Coconut Grove and Downtown Miami. Drivers should expect temporary road closures, lane restrictions and detours. For the latest closure locations, times and alternate routes, visit and follow DTPW at @GoMiamiDade on Facebook, X, LinkedIn, and Instagram. Florida’s Turnpike. Temporary closures between the Dolphin Expressway (SR 836) and Southern Boulevard/President Donald J. Trump Highway (Exit 97) are expected to affect traffic across Miami-Dade, Broward and Palm Beach counties. The northbound closure is expected from approximately 3 to 7 p.m. on Monday, Dec. 14. The southbound closure is expected from approximately 9 p.m. Monday to 1 a.m. Tuesday, Dec. 15. [...] Transit impacts Some Metrobus routes in Doral will be impacted as early as December 10, with detours continuing through December 16. During that time, some bus stops may temporarily close or move to a"
+    },
+    {
+      "id": "S2",
+      "publisher": "mdso.com",
+      "title": "G20 Road Closures - Miami-Dade Sheriff's Office",
+      "url": "https://www.mdso.com/g20_road_closures",
+      "kind": "official",
+      "retrieved_at": "2026-12-12T20:02:01+00:00",
+      "published_at": "2026-12-10T20:00:00+00:00",
+      "observed_at": null,
+      "expires_at": "2026-12-16T23:59:59-05:00",
+      "scope": "Miami-Dade County",
+      "snippet": "Traffic Advisory ## G20 Road Closures & Traffic Updates City of Doral Expected Traffic Delays (December 11-16, 2026) NW 25th Street to 74th Street- Between NW 87th Avenue and NW 97th Avenue Monday, December 14, 2026 - - 3:00 PM-7:00 PM NW 41st Street (Between NW 94th Avenue and the Florida Turnpike) - All Day: - NW 36th Street-Between NW 94th Avenue and NW 8400 Block - NW 87th Avenue-Between NW 58th Street and NW 35th Lane - NW 41 st Street-Between NW 87th Avenue and the 8400 Block Florida Turnpike - - 3:00 PM-7:00 PM Northbound Lanes Closed (SR 836 to Southern Boulevard in Palm Beach County) - 9:00 PM-1:00 AM Southbound Lanes Closed (Southern Boulevard in Palm Beach County to SR 836) [...] # Click here for additional road closures & the latest traffic updates \\Updated throughout G20, save this link, check before you travel and share it with your loved ones Do you like this page?"
+    },
+    {
+      "id": "S3",
+      "publisher": "miamidade.gov",
+      "title": "G20 Leaders' Summit: Prepare for Countywide Traffic ...",
+      "url": "https://miamidade.gov/g20",
+      "kind": "official",
+      "retrieved_at": "2026-12-12T20:02:01+00:00",
+      "published_at": "2026-12-07T20:00:00+00:00",
+      "observed_at": null,
+      "expires_at": "2026-12-16T23:59:59-05:00",
+      "scope": "Miami-Dade County",
+      "snippet": "Road closures may start as early as December 10, and extend until December 16. Effective Dec. 10–Dec. 16 NW 36 St / 41 St: Fully closed between NW 79 Ave and"
+    },
+    {
+      "id": "L1",
+      "publisher": "fl511.com",
+      "title": "FL511 live traffic and closures",
+      "url": "https://fl511.com",
+      "kind": "lookup",
+      "retrieved_at": null,
+      "published_at": null,
+      "observed_at": null,
+      "expires_at": null,
+      "scope": null,
+      "snippet": null
+    }
+  ],
+  "limitations": [
+    "El texto de S3 está incompleto, por lo que no se conoce el tramo exacto del cierre de NW 36 St / 41 St.",
+    "El texto de S2 es confuso en cuanto a qué horarios corresponden a cada calle de Doral; solo los horarios del Turnpike se pueden confirmar con S1.",
+    "Las fuentes no dan horas de reapertura por calle ni la lista de rutas de Metrobus afectadas.",
+    "Los cierres y desvíos siguen cambiando; las fuentes remiten a los canales del DTPW (@GoMiamiDade) y al sitio del Sheriff para actualizaciones."
+  ],
+  "generated_by": "claude-sonnet-5-5",
+  "usage": {
+    "tavily": {
+      "credits": 2,
+      "latency_s": 5.6
+    },
+    "claude": {
+      "input_tokens": 2699,
+      "output_tokens": 2507,
+      "latency_s": 15.15
+    }
+  }
+}
