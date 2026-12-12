@@ -1,5 +1,7 @@
 # Tavily Agent Starter
 
+[![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
+
 A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
 
 Every example runs the same agent two ways: without web access, then with Tavily search and extract tools wired in. The whole point is to give you a clean base you can clone, run in two minutes, and fork into whatever you're building.

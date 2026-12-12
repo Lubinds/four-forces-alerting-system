@@ -1,0 +1,42 @@
+# CI: run the FourForces offline test suite on every push and pull request.
+# Tests mock Tavily and Claude (fourforces/fixtures.json), so no API keys or secrets are needed.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"] # Lowest supported (pyproject) and a current release.
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install dependencies (from uv.lock)
+        run: uv sync --locked
+
+      - name: Offline acceptance tests (A1–A8, security, cache)
+        run: uv run pytest -q fourforces
+
+      - name: Demo replay smoke test (no API calls)
+        run: uv run fourforces/brief.py --replay fourforces/demo.json
