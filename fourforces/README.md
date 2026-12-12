@@ -28,6 +28,9 @@ uv run fourforces/brief.py --topic power_outages --area hialeah --no-claude
 # Raw JSON response (the SDD contract)
 uv run fourforces/brief.py --topic road_closures --area doral --json
 
+# Repeat within 10 minutes: served from fourforces/.cache.json (0 credits). Add --no-cache to force a fresh search
+uv run fourforces/brief.py --topic road_closures --area doral --lang es
+
 # Offline backup: render a saved good run (Doral, Spanish, Dec 12 2026) with no API calls
 uv run fourforces/brief.py --replay fourforces/demo.json
 ```

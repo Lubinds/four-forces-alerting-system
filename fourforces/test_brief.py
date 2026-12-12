@@ -320,15 +320,89 @@ def test_a7_disabled_search_makes_no_calls():
     assert tav.calls == [] and claude.calls == []
 
 
-@pytest.mark.xfail(strict=True, reason="10-minute cache is milestone 4, not implemented yet")
-def test_a7_repeat_request_within_cache_window_reuses_search():
+class FakeClock:
+    def __init__(self, t: float = 1_000_000.0):
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def cached_run(cache, lang="en", tav=None, claude=None):
+    case = CASES["A1_storm_geography"]
+    tav = tav or FakeTavily(tavily_results(case))
+    claude = claude or FakeClaude(claude_output(case))
+    data = ff.brief("storms", "doral", lang, tavily_client=tav, claude_client=claude, cache=cache)
+    return data, tav, claude
+
+
+def test_a7_repeat_request_within_cache_window_reuses_search_and_summary(tmp_path):
+    cache = ff.FileCache(tmp_path / "cache.json", clock=FakeClock())
     tav = FakeTavily(tavily_results(CASES["A1_storm_geography"]))
     claude = FakeClaude(claude_output(CASES["A1_storm_geography"]))
-    ff.brief("storms", "doral", "en", tavily_client=tav, claude_client=claude)
-    second = ff.brief("storms", "doral", "en", tavily_client=tav, claude_client=claude)
+    first, _, _ = cached_run(cache, tav=tav, claude=claude)
+    second, _, _ = cached_run(cache, tav=tav, claude=claude)
 
-    assert len(tav.calls) == 1
-    assert second["cached"] is True
+    assert len(tav.calls) == 1 and len(claude.calls) == 1
+    assert first["cached"] is False and second["cached"] is True
+    assert second["searched_at"] == first["searched_at"]  # Original search time is preserved.
+    assert second["findings"] == first["findings"]
+    assert second["usage"]["tavily"]["credits"] == 0
+
+
+def test_a7_cache_expires_after_ten_minutes(tmp_path):
+    clock = FakeClock()
+    cache = ff.FileCache(tmp_path / "cache.json", clock=clock)
+    tav = FakeTavily(tavily_results(CASES["A1_storm_geography"]))
+    cached_run(cache, tav=tav)
+    clock.t += ff.CACHE_TTL_S + 1
+    data, _, _ = cached_run(cache, tav=tav)
+
+    assert len(tav.calls) == 2
+    assert data["cached"] is False
+
+
+def test_a7_failed_search_is_not_cached(tmp_path):
+    cache = ff.FileCache(tmp_path / "cache.json", clock=FakeClock())
+    failed, _, _ = cached_run(cache, tav=FakeTavily(error=tavily.errors.TimeoutError(10)))
+    tav = FakeTavily(tavily_results(CASES["A1_storm_geography"]))
+    data, _, _ = cached_run(cache, tav=tav)
+
+    assert failed["search_state"] == "unavailable"
+    assert len(tav.calls) == 1 and data["search_state"] == "matched"
+
+
+def test_a7_other_language_reuses_search_but_asks_claude_again(tmp_path):
+    cache = ff.FileCache(tmp_path / "cache.json", clock=FakeClock())
+    tav = FakeTavily(tavily_results(CASES["A1_storm_geography"]))
+    claude = FakeClaude(claude_output(CASES["A1_storm_geography"]))
+    cached_run(cache, "en", tav=tav, claude=claude)
+    cached_run(cache, "es", tav=tav, claude=claude)
+
+    assert len(tav.calls) == 1 and len(claude.calls) == 2
+
+
+def test_a7_cache_hit_rechecks_notice_expiry(tmp_path):
+    """A notice that was current when cached must be dropped once its period has ended."""
+    cache_file = tmp_path / "cache.json"
+    cache = ff.FileCache(cache_file, clock=FakeClock())
+    case = CASES["A1_storm_geography"]
+    output = claude_output(case)
+    output["notice_periods"] = [{"evidence_id": "S1", "effective_until": "2099-01-01"}]
+    first, _, claude = cached_run(cache, claude=FakeClaude(output))
+    assert len(first["findings"]) == 1
+
+    # Simulate time passing past the notice end by editing the cached summary.
+    stored = json.loads(cache_file.read_text())
+    for entry in stored.values():
+        if "notice_periods" in entry["value"]:
+            entry["value"]["notice_periods"][0]["effective_until"] = "2000-01-01"
+    cache_file.write_text(json.dumps(stored))
+
+    second, _, claude2 = cached_run(cache)
+    assert second["cached"] is True and claude2.calls == []
+    assert second["findings"] == []
+    assert any("notice period has ended" in note for note in second["limitations"])
 
 
 # ---------------------------------------------------------------------------

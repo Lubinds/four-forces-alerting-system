@@ -16,9 +16,11 @@ Run:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -448,9 +450,10 @@ def parse_until(value: str) -> datetime | None:
     return parsed
 
 
-def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime) -> None:
-    """Ask Claude for structured findings, validate them, and apply them to `result` in place.
+def request_synthesis(result: Brief, scope: dict, model: str, client, *, now: datetime) -> dict:
+    """Ask Claude for structured findings and validate citations (R5) and instructions (R6).
 
+    Returns plain data (safe to cache). Does not touch `result`.
     Raises ValueError when the output fails validation; the caller keeps the source cards.
     """
     request = (
@@ -476,20 +479,33 @@ def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime)
     known = {s.id: s for s in result.sources if s.kind != "lookup"}
     findings = []
     for f in data["findings"]:
-        ids = [i for i in dict.fromkeys(f["evidence_ids"])]
+        ids = list(dict.fromkeys(f["evidence_ids"]))
         if not ids or any(i not in known for i in ids):
             raise ValueError(f"Finding cites unknown or missing evidence: {ids}")
-        findings.append(f)
+        findings.append({**f, "evidence_ids": ids})
 
     # R6: drop findings that add safety instructions no cited source gives.
-    unsourced = [f for f in findings if unsourced_instruction(f, known)]
-    findings = [f for f in findings if f not in unsourced]
-    if unsourced:
-        result.limitations.append(TEMPLATES[result.language]["unsourced"].format(n=len(unsourced)))
+    kept = [f for f in findings if not unsourced_instruction(f, known)]
+    return {
+        "findings": kept,
+        "unsourced": len(findings) - len(kept),
+        "notice_periods": data["notice_periods"],
+        "limitations": data["limitations"],
+        "usage": {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens},
+    }
+
+
+def apply_synthesis(result: Brief, synthesis: dict, model: str, *, now: datetime) -> None:
+    """Apply validated Claude output to `result`. Runs on every request, cached or not,
+    so notice expiry (R3) is always checked against the current time."""
+    t = TEMPLATES[result.language]
+    known = {s.id: s for s in result.sources if s.kind != "lookup"}
+    if synthesis["unsourced"]:
+        result.limitations.append(t["unsourced"].format(n=synthesis["unsourced"]))
 
     # R3: an expired notice cannot establish a current condition.
     expired: set[str] = set()
-    for period in data["notice_periods"]:
+    for period in synthesis["notice_periods"]:
         source = known.get(period["evidence_id"])
         until = parse_until(period["effective_until"])
         if source and until:
@@ -497,6 +513,7 @@ def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime)
             if until < now:
                 expired.add(source.id)
 
+    findings = synthesis["findings"]
     kept = [f for f in findings if not set(f["evidence_ids"]) <= expired]
     result.findings = [
         Finding(
@@ -510,14 +527,67 @@ def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime)
         for f in kept
     ]
     if len(kept) < len(findings):
-        result.limitations.append(TEMPLATES[result.language]["expired"].format(n=len(findings) - len(kept)))
-    result.limitations += data["limitations"]
+        result.limitations.append(t["expired"].format(n=len(findings) - len(kept)))
+    result.limitations += synthesis["limitations"]
     result.generated_by = model
-    result.usage["claude"] = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens}
+    result.usage["claude"] = synthesis["usage"]
+
+
+def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime) -> None:
+    """Request + apply in one step (no cache)."""
+    apply_synthesis(result, request_synthesis(result, scope, model, client, now=now), model, now=now)
 
 
 # ---------------------------------------------------------------------------
-# 6. Building the brief
+# 6. Cache (SDD section 5): 10 minutes, local JSON file
+# ---------------------------------------------------------------------------
+
+CACHE_TTL_S = 600
+CACHE_PATH = Path(__file__).with_name(".cache.json")
+
+
+class FileCache:
+    """Tiny TTL cache in one JSON file. Expired entries are dropped on write."""
+
+    def __init__(self, path: Path = CACHE_PATH, ttl_s: int = CACHE_TTL_S, clock=time.time):
+        self.path, self.ttl_s, self.clock = Path(path), ttl_s, clock
+
+    def _load(self) -> dict:
+        try:
+            return json.loads(self.path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+    def get(self, key: str):
+        entry = self._load().get(key)
+        if entry and self.clock() - entry["at"] < self.ttl_s:
+            return entry["value"]
+        return None
+
+    def set(self, key: str, value) -> None:
+        now = self.clock()
+        data = {k: v for k, v in self._load().items() if now - v["at"] < self.ttl_s}
+        data[key] = {"at": now, "value": value}
+        self.path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def _digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def search_cache_key(city: dict, topic: str, scope: dict) -> str:
+    # The policy part changes whenever the topic config or approved domains change.
+    policy = _digest({"topic": city["topics"][topic], "domains": allowed_domains(city, topic, scope)})
+    return f"search:{city['_meta']['city_id']}:{scope['id'] or 'county'}:{topic}:{policy}"
+
+
+def synthesis_cache_key(result: Brief, scope: dict, model: str) -> str:
+    snapshot = _digest({"evidence": evidence_payload(result.sources), "scope": scope["id"], "topic": result.topic})
+    return f"brief:{snapshot}:{result.language}:{model}"
+
+
+# ---------------------------------------------------------------------------
+# 7. Building the brief
 # ---------------------------------------------------------------------------
 
 
@@ -532,10 +602,12 @@ def brief(
     city: dict | None = None,
     tavily_client=None,
     claude_client=None,
+    cache: FileCache | None = None,
 ) -> dict:
     """Build one brief and return it as a dict (the SDD response contract).
 
-    Pass `tavily_client` to inject a mock in tests; otherwise a TavilyClient is created.
+    Pass `tavily_client` / `claude_client` to inject mocks in tests. Pass `cache` (e.g. FileCache())
+    to reuse identical searches and summaries for 10 minutes; the CLI does this by default.
     """
     city = city or load_city()
     scope = resolve_scope(city, topic, area, lang)
@@ -553,17 +625,30 @@ def brief(
     reason = None
 
     if with_web:
-        result.searched_at = result.generated_at
-        try:
-            if tavily_client is None:
-                from tavily import TavilyClient
-
-                tavily_client = TavilyClient()
-            sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
-        except SEARCH_ERRORS as exc:
-            result.search_state = "unavailable"
-            reason = explain(exc) or f"{type(exc).__name__}: {exc}"
+        key = search_cache_key(city, topic, scope)
+        hit = cache.get(key) if cache else None
+        if hit:
+            # Cached search: keep the original search time (SDD section 3).
+            result.cached = True
+            result.searched_at = hit["searched_at"]
+            sources = [Source(**s) for s in hit["sources"]]
+            report = {**hit["report"], "usage": {"credits": 0, "cached": True}}
         else:
+            result.searched_at = result.generated_at
+            try:
+                if tavily_client is None:
+                    from tavily import TavilyClient
+
+                    tavily_client = TavilyClient()
+                sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
+            except SEARCH_ERRORS as exc:
+                result.search_state = "unavailable"
+                reason = explain(exc) or f"{type(exc).__name__}: {exc}"
+                sources, report = None, None
+            else:
+                if cache:  # Failed searches are never cached.
+                    cache.set(key, {"searched_at": result.searched_at, "sources": [asdict(s) for s in sources], "report": report})
+        if sources is not None:
             result.sources = sources
             result.usage["tavily"] = report["usage"]
             has_evidence = any(s.kind != "lookup" for s in sources)
@@ -576,9 +661,17 @@ def brief(
 
     if with_claude and result.search_state == "matched":
         try:
-            if claude_client is None:
-                claude_client = Anthropic()
-            synthesize(result, scope, model, claude_client, now=now)
+            key = synthesis_cache_key(result, scope, model)
+            synthesis = cache.get(key) if cache else None
+            if synthesis is None:
+                if claude_client is None:
+                    claude_client = Anthropic()
+                synthesis = request_synthesis(result, scope, model, claude_client, now=now)
+                if cache:
+                    cache.set(key, synthesis)
+            else:
+                synthesis = {**synthesis, "usage": {"input_tokens": 0, "output_tokens": 0, "cached": True}}
+            apply_synthesis(result, synthesis, model, now=now)  # Expiry re-checked on every hit.
         except (anthropic.APIError, ValueError, KeyError, TypeError) as exc:
             # R5 fallback: keep the validated source cards and say why there is no summary.
             result.findings = []
@@ -594,7 +687,7 @@ def brief(
 
 
 # ---------------------------------------------------------------------------
-# 7. CLI (same shape as quickstart/claude.py)
+# 8. CLI (same shape as quickstart/claude.py)
 # ---------------------------------------------------------------------------
 
 
@@ -663,7 +756,8 @@ def render(data: dict) -> None:
             "\n".join(lines),
             title=f"FourForces Watch · {data['scope']} · {topic}",
             subtitle=f"search: {data['search_state']} · by: {data['generated_by']}"
-            + (f" · Tavily credits: {credits}" if credits is not None else ""),
+            + (f" · Tavily credits: {credits}" if credits is not None and not data.get("cached") else "")
+            + (f" · cached {_local_time(data['searched_at'])[11:16]}" if data.get("cached") else ""),
             border_style="green" if data["search_state"] == "matched" else "yellow",
         )
     )
@@ -680,6 +774,7 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="Print the raw response as JSON.")
     parser.add_argument("--no-web", action="store_true", help="Skip the Tavily search.")
     parser.add_argument("--no-claude", action="store_true", help="Skip Claude; show source cards only.")
+    parser.add_argument("--no-cache", action="store_true", help="Ignore the 10-minute cache (fourforces/.cache.json).")
     parser.add_argument("--model", default=os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL, help="Anthropic model ID.")
     args = parser.parse_args()
 
@@ -700,6 +795,7 @@ def main() -> None:
             with_claude=not args.no_claude,
             model=args.model,
             city=city,
+            cache=None if args.no_cache else FileCache(),
         )
     except ValueError as exc:
         console.print(Panel(str(exc), title="Invalid request", border_style="red"))

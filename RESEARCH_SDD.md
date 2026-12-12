@@ -88,7 +88,7 @@ The repo [README](README.md) lists `fourforces/` in its “Where to start” tab
 
 - **Configuration.** Use the existing `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in `.env`, and add an optional `ANTHROPIC_MODEL` to `.env.example`. `--model` overrides it, as in the quickstart. With Tavily alone, show validated source cards. With Claude alone, label web search disabled and state that no evidence is available. Never print key values.
 - **Dependencies.** Add test tooling with `uv add --dev pytest`. Add `fastapi` and `uvicorn` only if the HTTP stretch goal is built.
-- **Pilot limits.** One Tavily request and one Claude request per uncached brief. Cap each provider call at 10 seconds. Cache searches for 10 minutes by scope and topic in a local file. Cache rendered briefs by evidence snapshot and language. Honor source expiry even on a cache hit.
+- **Pilot limits.** One Tavily request and one Claude request per uncached brief. Cap the Tavily call at 10 seconds (Claude: 60 seconds, see `CLAUDE_TIMEOUT_S`). Cache searches for 10 minutes by scope, topic and a policy hash of the topic config and approved domains, in `fourforces/.cache.json` (git-ignored; `--no-cache` skips it). Cache the validated Claude output by evidence snapshot, language and model. Failed searches are never cached. Notice expiry is re-checked against the current time on every cache hit.
 - **Visibility and cost.** Print provider outcome, latency, cache hit and usage per run (`include_usage=True` on Tavily, `usage` on Claude responses). Map key and credit errors to one plain line, as `explain()` does in the quickstart.
 
 ## 6. Acceptance tests

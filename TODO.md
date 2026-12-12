@@ -41,7 +41,11 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 
 ## 6. Open questions
 
-- [ ] Ask Enrique whether older FourForces code (`app.py`, `core/schema.py`, `cities/miami.yaml`, `research/contracts.py`) exists elsewhere; if so, port it into `fourforces/brief.py` instead of rewriting.
+- [x] Ask Enrique whether older FourForces code exists elsewhere. Answer: no older code; `fourforces/brief.py` is the implementation.
 - [x] Confirm `miami.gov` and `fl511.com` return results through Tavily. Result (2026-12-12): `fl511.com` only returns live list pages (`/List/Alerts`) → removed from search domains, kept as lookup link. `miami.gov` is indexed but returned no road-closure notices in news mode → kept, low yield; consider `general` mode or extra City of Miami sources.
-- [ ] Confirm the full list of NWS forecast zones for Miami-Dade (only `FLZ173` verified).
-- [ ] Decide whether the FastAPI endpoint stays a stretch goal (would need `uv add fastapi uvicorn`).
+- [x] ~~Confirm the full list of NWS forecast zones for Miami-Dade.~~ Dropped: zones are not used by the code (only `FLZ173` verified).
+- [x] Decide whether the FastAPI endpoint stays a stretch goal. Decision: it stays optional.
+
+## 7. Next
+
+- [x] 10-minute cache (PRD milestone 4): reuse the Tavily search and the Claude summary for identical requests; keep the original search time and re-check notice expiry on every hit.
