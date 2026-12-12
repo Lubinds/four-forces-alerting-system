@@ -5,7 +5,7 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 ## 1. Simplify the code layout
 
 - [x] Replace the five-module plan (`contracts.py`, `search.py`, `synthesize.py`, `brief.py`, `tests/`) with one script: `fourforces/brief.py`.
-- [ ] Inside `brief.py`, keep clear sections: models → config loading → Tavily search → Claude synthesis → template fallback → CLI.
+- [x] Inside `brief.py`, keep clear sections: models → config loading → Tavily search → Claude synthesis → template fallback → CLI.
 - [x] Mirror `quickstart/claude.py`: reuse its `check_env()` and `explain()` patterns, `DEFAULT_MODEL = "claude-sonnet-5-5"`, `--model` flag, `rich` output.
 - [x] Expose an importable helper, like `ask()` in the quickstart: `brief(topic, area=None, lang="en") -> dict`.
 - [x] Keep `fourforces/miami.json` as the only config file.
@@ -42,6 +42,6 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 ## 6. Open questions
 
 - [ ] Ask Enrique whether older FourForces code (`app.py`, `core/schema.py`, `cities/miami.yaml`, `research/contracts.py`) exists elsewhere; if so, port it into `fourforces/brief.py` instead of rewriting.
-- [ ] Confirm `miami.gov` and `fl511.com` return results through Tavily.
+- [x] Confirm `miami.gov` and `fl511.com` return results through Tavily. Result (2026-12-12): `fl511.com` only returns live list pages (`/List/Alerts`) → removed from search domains, kept as lookup link. `miami.gov` is indexed but returned no road-closure notices in news mode → kept, low yield; consider `general` mode or extra City of Miami sources.
 - [ ] Confirm the full list of NWS forecast zones for Miami-Dade (only `FLZ173` verified).
 - [ ] Decide whether the FastAPI endpoint stays a stretch goal (would need `uv add fastapi uvicorn`).

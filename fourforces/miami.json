@@ -8,7 +8,8 @@
       "media_domains are local newsrooms. They can support a reported observation (e.g. street flooding) but never establish an official status.",
       "Subdomains are listed explicitly when the useful pages live there; host validation should accept exact host or a subdomain of a listed domain.",
       "freshness_hours: a dated result older than this cannot support a current condition (R3).",
-      "road_closures uses 168h because planned closures (e.g. G20, Dec 12-16 2026) are announced days ahead; expiry still has to come from the notice text (milestone 3)."
+      "road_closures uses 168h because planned closures (e.g. G20, Dec 12-16 2026) are announced days ahead; expiry still has to come from the notice text (milestone 3).",
+      "Checked 2026-12-12: fl511.com is indexed only as live list pages (/List/Alerts), so it is a lookup link, not a search domain. miami.gov is indexed but news-mode searches returned no road-closure notices (only meeting notices); kept for the City of Miami area, low yield."
     ]
   },
   "county": {
@@ -197,7 +198,6 @@
       "official_domains": [
         "fdot.gov",
         "fdotmiamidade.com",
-        "fl511.com",
         "flhsmv.gov"
       ],
       "lookup_links": [
