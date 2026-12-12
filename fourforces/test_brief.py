@@ -503,3 +503,41 @@ def test_r1_invalid_input_is_rejected_before_any_provider_call(topic, area, lang
     with pytest.raises(ValueError):
         ff.brief(topic, area, lang, tavily_client=tav, claude_client=claude)
     assert tav.calls == [] and claude.calls == []
+
+
+# ---------------------------------------------------------------------------
+# Live-check regressions (2026-12-12): irrelevant hosts and empty summaries
+# ---------------------------------------------------------------------------
+
+
+def test_national_site_only_counts_in_its_local_section():
+    results = [
+        {"url": "https://www.cbsnews.com/newyork/news/bronx-apartment-fire/", "title": "Bronx fire",
+         "content": "Fire in the Bronx.", "published_date": format_datetime(datetime.now(timezone.utc), usegmt=True)},
+        {"url": "https://www.cbsnews.com/miami/news/brush-fire-krome/", "title": "Brush fire near Krome",
+         "content": "Brush fire west of Krome Avenue.", "published_date": format_datetime(datetime.now(timezone.utc), usegmt=True)},
+    ]
+    tav = FakeTavily(results)
+    data = ff.brief("wildfire", None, "en", with_claude=False, tavily_client=tav)
+
+    assert [s["url"] for s in data["sources"] if s["kind"] != "lookup"] == ["https://www.cbsnews.com/miami/news/brush-fire-krome/"]
+    assert "cbsnews.com" in tav.calls[0]["include_domains"]  # Tavily gets the host; the path is checked after.
+
+
+def test_excluded_host_is_never_evidence():
+    results = [{"url": "https://jobs.miamidade.gov/search", "title": "Search Jobs", "content": "Jobs.",
+                "published_date": format_datetime(datetime.now(timezone.utc), usegmt=True)}]
+    tav = FakeTavily(results)
+    data = ff.brief("smoke", None, "en", with_claude=False, tavily_client=tav)
+
+    assert data["search_state"] == "no_match"
+    assert tav.calls[0]["exclude_domains"] == ["jobs.miamidade.gov"]
+
+
+def test_irrelevant_results_become_no_match_after_claude():
+    output = {"findings": [], "notice_periods": [], "limitations": ["The only evidence is about a fire in the Bronx."]}
+    data, _, _ = run_case("A4_wildfire_and_smoke", claude_client=FakeClaude(output))
+
+    assert data["search_state"] == "no_match"
+    assert data["limitations"][0].startswith("No matching smoke notice found for Miami-Dade County")
+    assert data["generated_by"] == ff.DEFAULT_MODEL

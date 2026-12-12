@@ -9,7 +9,9 @@
       "Subdomains are listed explicitly when the useful pages live there; host validation should accept exact host or a subdomain of a listed domain.",
       "freshness_hours: a dated result older than this cannot support a current condition (R3).",
       "road_closures uses 168h because planned closures (e.g. G20, Dec 12-16 2026) are announced days ahead; expiry still has to come from the notice text (milestone 3).",
-      "Checked 2026-12-12: fl511.com is indexed only as live list pages (/List/Alerts), so it is a lookup link, not a search domain. miami.gov is indexed but news-mode searches returned no road-closure notices (only meeting notices); kept for the City of Miami area, low yield."
+      "Checked 2026-12-12: fl511.com is indexed only as live list pages (/List/Alerts), so it is a lookup link, not a search domain. miami.gov is indexed but news-mode searches returned no road-closure notices (only meeting notices); kept for the City of Miami area, low yield.",
+      "Media entries may carry a path prefix (cbsnews.com/miami) for national sites with a local section. excluded_hosts are never evidence (2026-12-12 live check returned a Bronx fire from cbsnews.com and a job listing from jobs.miamidade.gov).",
+      "2026-12-12: miamiherald.com and elnuevoherald.com return no Tavily results (news or general mode), so they are not listed. Spanish-language coverage comes from telemundo51.com and univision.com/local/miami-wltv; public radio from wlrn.org."
     ]
   },
   "county": {
@@ -103,8 +105,10 @@
     "nbcmiami.com",
     "local10.com",
     "wsvn.com",
-    "cbsnews.com",
-    "miamiherald.com"
+    "cbsnews.com/miami",
+    "wlrn.org",
+    "telemundo51.com",
+    "univision.com/local/miami-wltv"
   ],
   "topics": {
     "storms": {
@@ -211,5 +215,8 @@
       "time_range": "week",
       "freshness_hours": 168
     }
-  }
+  },
+  "excluded_hosts": [
+    "jobs.miamidade.gov"
+  ]
 }
