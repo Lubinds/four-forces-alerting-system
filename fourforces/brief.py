@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import html
 import json
+import logging
 import os
 import re
 import sys
@@ -699,12 +700,15 @@ def brief(
     tavily_client=None,
     claude_client=None,
     cache: FileCache | None = None,
+    on_step=None,
 ) -> dict:
     """Build one brief and return it as a dict (the SDD response contract).
 
     Pass `tavily_client` / `claude_client` to inject mocks in tests. Pass `cache` (e.g. FileCache())
     to reuse identical searches and summaries for 10 minutes; the CLI does this by default.
+    `on_step("search" | "synthesis")` is called before each live call (the CLI shows it as progress).
     """
+    step = on_step or (lambda name: None)
     city = city or load_city()
     scope = resolve_scope(city, topic, area, lang)
     now = datetime.now(timezone.utc)
@@ -731,6 +735,7 @@ def brief(
             report = {**hit["report"], "usage": {"credits": 0, "cached": True}}
         else:
             result.searched_at = result.generated_at
+            step("search")
             started = time.perf_counter()
             try:
                 if tavily_client is None:
@@ -768,6 +773,7 @@ def brief(
             if synthesis is None:
                 if claude_client is None:
                     claude_client = Anthropic()
+                step("synthesis")
                 started = time.perf_counter()
                 synthesis = request_synthesis(result, scope, model, claude_client, now=now)
                 synthesis["usage"]["latency_s"] = round(time.perf_counter() - started, 2)
@@ -1082,7 +1088,7 @@ def brief_parts(data: dict, heading: str = "h2") -> list[str]:
         parts.append("</ul>")
         timeline = render_timeline(data)
         if timeline:
-            parts.append(timeline)
+            parts.append(timeline.replace('<figure class="timeline">', '<figure class="timeline" id="timeline">', 1) if heading == "h2" else timeline)
 
     if data["limitations"]:
         parts.append(f'<h2>{_h(L["limitations"])}</h2><ul class="limits">')
@@ -1411,19 +1417,26 @@ def main() -> None:
 
     check_env(require_claude=not args.no_claude, require_tavily=not args.no_web)
 
+    # The key from .env is the intended credential: hide the SDK's one-time "takes precedence" notice.
+    logging.getLogger("anthropic.lib.credentials._auth").setLevel(logging.ERROR)
+    # Progress on stderr, so --json output stays clean.
+    progress = Console(stderr=True).status(STEP_MESSAGES["board" if args.board else "start"], spinner="dots")
     try:
         run = board if args.board else brief
         target = () if args.board else (args.topic,)
-        data = run(
-            *target,
-            args.area,
-            args.lang,
-            with_web=not args.no_web,
-            with_claude=not args.no_claude,
-            model=args.model,
-            city=city,
-            cache=None if args.no_cache else FileCache(),
-        )
+        extra = {} if args.board else {"on_step": lambda name: progress.update(STEP_MESSAGES[name])}
+        with progress:
+            data = run(
+                *target,
+                args.area,
+                args.lang,
+                with_web=not args.no_web,
+                with_claude=not args.no_claude,
+                model=args.model,
+                city=city,
+                cache=None if args.no_cache else FileCache(),
+                **extra,
+            )
     except ValueError as exc:
         console.print(Panel(str(exc), title="Invalid request", border_style="red"))
         sys.exit(2)
@@ -1435,6 +1448,14 @@ def main() -> None:
         sys.exit(1)
 
     show(data, args.json, args.html)
+
+
+STEP_MESSAGES = {
+    "start": "Preparing…",
+    "board": "Tavily + Claude: every topic in parallel…",
+    "search": "Tavily: searching approved official sources…",
+    "synthesis": "Claude: writing a short summary with dates and cited sources…",
+}
 
 
 def show(data: dict, as_json: bool, html_path: str | None) -> None:

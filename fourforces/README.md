@@ -11,6 +11,7 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `test_brief.py`, `fixtures.json` | Offline acceptance tests A1–A8, security, cache, HTML, board, timeline |
 | `test_examples.py` | Short tests used as examples in this guide |
+| `video/` | 60-second demo video: timed script, slides and narration ([`video/README.md`](video/README.md)) |
 
 ## How it works
 
