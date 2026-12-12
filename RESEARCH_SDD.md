@@ -24,6 +24,9 @@ The “four forces” group the topics. Air, Water, Fire and Land are labels for
 | Smoke | Air, Fire | Air-quality readings and smoke advisories. Attribute poor air quality to a particular fire only when a source makes that connection. |
 | Power outages | Land | Utility or emergency-management reports for the requested area. Customer counts and restoration estimates require an attributable update and timestamp. |
 | Road closures | Land | Transportation or local-government notices with road, segment, direction and effective period when available. A news report of flooding supports a flooding report. Closure status requires a closure notice. |
+| Coastal flooding | Water | NWS coastal flood advisories and king-tide flooding without a storm. Preserve the advisory window and affected shoreline. |
+| Boil water | Water | Precautionary boil water notices from the county, utilities (North Miami, North Miami Beach) or the Department of Health, including the area served and when the notice was rescinded. |
+| Beach water quality | Water | DOH-Miami-Dade swim advisories (enterococcus) and sargassum updates. A later notice that lifts an advisory sets the current status. |
 
 ## 3. Interface and contract
 

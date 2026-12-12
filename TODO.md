@@ -57,6 +57,8 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 - [x] Regenerate `fourforces/demo.json` with the current code.
 - [x] Live-test all six topics. Fixes from the test: irrelevant results now end as `no_match`; `cbsnews.com` limited to `/miami`; `jobs.miamidade.gov` excluded; Claude told to skip off-topic evidence; Tavily timeout 10 → 20 s.
 - [x] Media check: `miamiherald.com` and `elnuevoherald.com` return nothing in Tavily → removed. Added `telemundo51.com`, `univision.com/local/miami-wltv`, `wlrn.org`.
+- [x] Water topics: `coastal_flooding`, `boil_water`, `beach_water_quality` (sources verified, lifted-notice rule, tests, live run → `no_match` today, as expected).
+- [x] Guard against tavily-python's silent keyless mode when `TAVILY_API_KEY` is missing (→ `unavailable`).
 - [ ] More neighborhoods (Coral Gables, North Miami, Aventura, Cutler Bay, Sweetwater, Miami Lakes…), each with a verified domain (30–45 min).
 - [ ] Optional: NWS alerts from `api.weather.gov` (PRD P1, 1–1.5 h).
 

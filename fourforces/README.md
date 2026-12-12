@@ -35,7 +35,7 @@ uv run fourforces/brief.py --topic road_closures --area doral --lang es
 uv run fourforces/brief.py --replay fourforces/demo.json
 ```
 
-Topics: `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`.
+Topics: `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`, `coastal_flooding`, `boil_water`, `beach_water_quality`.
 Areas: `doral`, `miami`, `miami_beach`, `hialeah`, `miami_gardens`, `homestead`, `kendall` (omit `--area` for the whole county).
 
 Each brief ends in one of four search states: `matched`, `no_match` ("current status is unknown"), `unavailable` (search failed, which is different from "nothing found"), or `disabled` (`--no-web`).

@@ -541,3 +541,80 @@ def test_irrelevant_results_become_no_match_after_claude():
     assert data["search_state"] == "no_match"
     assert data["limitations"][0].startswith("No matching smoke notice found for Miami-Dade County")
     assert data["generated_by"] == ff.DEFAULT_MODEL
+
+
+def test_missing_tavily_key_is_unavailable_not_keyless(monkeypatch):
+    """Without a key, tavily-python silently uses a rate-limited keyless mode; we refuse instead."""
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    data = ff.brief("storms", "doral", "en", with_claude=False)
+
+    assert data["search_state"] == "unavailable"
+    assert any("TAVILY_API_KEY" in note for note in data["limitations"])
+
+
+# ---------------------------------------------------------------------------
+# Water topics and config integrity
+# ---------------------------------------------------------------------------
+
+
+def test_every_topic_is_complete_in_config_and_templates():
+    city = ff.load_city()
+    forces = {"air", "water", "fire", "land"}
+    for topic, cfg in city["topics"].items():
+        assert set(cfg["forces"]) <= forces and cfg["forces"], topic
+        assert cfg["official_domains"] and cfg["query_terms"] and cfg["freshness_hours"] > 0, topic
+        assert set(ff.TOPIC_LABELS[topic]) == set(ff.LANGUAGES), topic
+    # Every force has at least one topic.
+    assert forces == {f for cfg in city["topics"].values() for f in cfg["forces"]}
+
+
+@pytest.mark.parametrize("topic", ["coastal_flooding", "boil_water", "beach_water_quality"])
+def test_water_topics_run_end_to_end(topic):
+    data = ff.brief(topic, "miami_beach", "es", with_claude=False, tavily_client=FakeTavily([]))
+
+    assert data["search_state"] == "no_match"
+    assert data["limitations"][0].startswith(f"No se encontró ningún aviso de {ff.TOPIC_LABELS[topic]['es']} para Miami Beach")
+
+
+def test_boil_water_rejects_cbs_stories_from_other_cities():
+    now = format_datetime(datetime.now(timezone.utc), usegmt=True)
+    results = [
+        {"url": "https://www.cbsnews.com/losangeles/video/ladwp-boil-water-notice/", "title": "LADWP boil water notice",
+         "content": "Boil water notice in Los Angeles.", "published_date": now},
+        {"url": "https://www.cbsnews.com/miami/video/miami-beach-condo-boil-water-advisory/", "title": "Miami Beach condo boil water advisory",
+         "content": "A Miami Beach condo complex is under a boil water advisory.", "published_date": now},
+    ]
+    data = ff.brief("boil_water", "miami_beach", "en", with_claude=False, tavily_client=FakeTavily(results))
+
+    assert [s["publisher"] for s in data["sources"] if s["kind"] != "lookup"] == ["cbsnews.com"]
+    assert "/miami/" in data["sources"][0]["url"]
+
+
+def test_lifted_beach_advisory_sets_current_status():
+    """DOH issues an advisory, then lifts it: only the lift is a current finding."""
+    results = [
+        {"url": "https://miamidade.floridahealth.gov/2026/12/08/doh-miami-dade-issues-water-quality-health-advisory/",
+         "title": "DOH-Miami-Dade issues water quality health advisory for Crandon Park",
+         "content": "Enterococcus levels exceeded the threshold at Crandon Park North. Swimming is not recommended.",
+         "published_date": format_datetime(datetime.now(timezone.utc) - timedelta(days=3), usegmt=True)},
+        {"url": "https://miamidade.floridahealth.gov/2026/12/11/doh-miami-dade-lifts-water-quality-health-advisory/",
+         "title": "DOH-Miami-Dade lifts water quality health advisory for Crandon Park",
+         "content": "Resampling met the standard. The advisory for Crandon Park North is lifted.",
+         "published_date": format_datetime(datetime.now(timezone.utc) - timedelta(days=1), usegmt=True)},
+    ]
+    yesterday = (datetime.now(ff.LOCAL_TZ).date() - timedelta(days=1)).isoformat()
+    output = {
+        "findings": [
+            {"text": "DOH-Miami-Dade issued a swim advisory for Crandon Park North.", "kind": "reported_notice",
+             "scope": "Crandon Park North", "applies_at": "", "evidence_ids": ["S1"], "conflict": False},
+            {"text": "DOH-Miami-Dade lifted the advisory for Crandon Park North after resampling.", "kind": "reported_notice",
+             "scope": "Crandon Park North", "applies_at": yesterday, "evidence_ids": ["S2"], "conflict": False},
+        ],
+        "notice_periods": [{"evidence_id": "S1", "effective_until": yesterday}],
+        "limitations": [],
+    }
+    data = ff.brief("beach_water_quality", None, "en", tavily_client=FakeTavily(results), claude_client=FakeClaude(output))
+
+    assert [f["evidence_ids"] for f in data["findings"]] == [["S2"]]
+    assert "lifted" in data["findings"][0]["text"]
+    assert all(s["kind"] == "official" for s in data["sources"] if s["kind"] != "lookup")

@@ -141,6 +141,9 @@ TOPIC_LABELS = {
     "smoke": {"en": "smoke", "es": "humo"},
     "power_outages": {"en": "power outage", "es": "cortes de luz"},
     "road_closures": {"en": "road closure", "es": "cierres de vías"},
+    "coastal_flooding": {"en": "coastal flooding", "es": "inundación costera"},
+    "boil_water": {"en": "boil water", "es": "hervir el agua"},
+    "beach_water_quality": {"en": "beach water quality", "es": "calidad del agua en playas"},
 }
 
 TEMPLATES = {
@@ -219,6 +222,8 @@ SEARCH_ERRORS = (
     tavily.errors.ForbiddenError,
     tavily.errors.BadRequestError,
     tavily.errors.TimeoutError,
+    tavily.errors.TavilyKeylessLimitError,
+    tavily.errors.KeylessUnsupportedEndpointError,
     requests.RequestException,
 )
 
@@ -414,6 +419,9 @@ Rules:
 - A news report can support that something was seen. Only an official source can establish an official
   status such as a road closure, a warning or an outage count. Say which one you rely on.
 - If two current sources disagree, write one finding per source and set conflict to true on both.
+- If a later notice lifts, rescinds or ends an earlier one (e.g. "advisory lifted", "boil water notice
+  rescinded"), the later notice sets the current status. Report it, and give the earlier notice's
+  effective_until as the date it was lifted. This is not a conflict.
 - Do not add safety instructions (e.g. "evacuate") unless a source gives them; then attribute them.
 - applies_at: the date/time or period the source says the condition applies, in local time, or "" if unknown.
 - notice_periods: for each evidence ID whose text states when the condition ends, give effective_until as an
@@ -667,6 +675,9 @@ def brief(
                 if tavily_client is None:
                     from tavily import TavilyClient
 
+                    if not os.getenv("TAVILY_API_KEY"):
+                        # Without a key the SDK silently switches to a rate-limited keyless mode.
+                        raise tavily.errors.MissingAPIKeyError()
                     tavily_client = TavilyClient()
                 sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
                 report["usage"] = {**report["usage"], "latency_s": round(time.perf_counter() - started, 2)}

@@ -39,7 +39,7 @@ FourForces Watch should bring them into one brief and make clear which question 
 
 | Priority | Requirement | Acceptance condition |
 |---|---|---|
-| P0 | Support storms, heat, wildfire, smoke, electric outages, and road closures. | A resident can request each topic for a configured neighborhood or the whole county. |
+| P0 | Support storms, heat, wildfire, smoke, electric outages, road closures, coastal flooding, boil water notices and beach water quality (all four forces: Air, Water, Fire, Land). | A resident can request each topic for a configured neighborhood or the whole county. |
 | P0 | Make every finding traceable. | Each finding identifies its publisher, geographic scope, applicable time, and source link. A county outage count retains its county label in a neighborhood brief. |
 | P0 | Preserve facts across languages. | English and Spanish briefs preserve numbers, units, road directions, times and uncertainty. |
 | P0 | Communicate gaps and disagreement. | The resident can distinguish an expired notice, a completed search with no match, and an unavailable search. Conflicting current reports appear with their respective sources. |
