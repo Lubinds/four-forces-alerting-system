@@ -36,6 +36,7 @@ No Claude credits yet? One working key per team is enough: pair with a teammate 
 |---|---|---|
 | [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
 | [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
+| [`fourforces/`](fourforces/) | **FourForces Watch**: source-linked Miami-Dade hazard briefs (storms, heat, wildfire, smoke, outages, road closures) in EN/ES/HT. One Tavily search over approved agencies + one structured Claude summary with validated citations | Our Build Day project (Track 3 · Ready for Anything). Try `uv run fourforces/brief.py --topic road_closures --area doral --lang es` |
 | [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
 
 More to try once `.env` is ready:

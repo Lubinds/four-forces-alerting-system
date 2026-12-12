@@ -12,8 +12,8 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 
 ## 2. Add the folder README
 
-- [ ] Create `fourforces/README.md` with the same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, "Extending it".
-- [ ] Commands to document:
+- [x] Create `fourforces/README.md` with the same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, "Extending it".
+- [x] Commands to document:
   - `uv run fourforces/brief.py --topic road_closures --area doral --lang es`
   - `uv run fourforces/brief.py --topic heat --lang ht --json`
   - `uv run fourforces/brief.py --topic storms --no-claude` (source cards only)
@@ -36,8 +36,8 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 - [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 5: replace the five-file table with the single-script layout above.
 - [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 6: test command becomes `uv run pytest -q fourforces`.
 - [x] [RESEARCH_PRD.md](RESEARCH_PRD.md) "Starting point": mention `fourforces/` as a third folder alongside `quickstart/` and `langchain-deepagents/`.
-- [ ] [README.md](README.md) "Where to start" table: add a `fourforces/` row and a run example.
-- [ ] `.env.example`: add optional `ANTHROPIC_MODEL=` (no values committed).
+- [x] [README.md](README.md) "Where to start" table: add a `fourforces/` row and a run example.
+- [x] `.env.example`: add optional `ANTHROPIC_MODEL=` (no values committed).
 
 ## 6. Open questions
 

@@ -51,9 +51,9 @@ FourForces Watch should bring them into one brief and make clear which question 
 
 | Milestone | Deliverable | Status |
 |---|---|---|
-| 1. Contracts | Models section of `fourforces/brief.py`, Miami-Dade config, template renderer and offline tests | In progress (`fourforces/miami.json` done) |
-| 2. Official-notice search | Tavily retrieval with publisher, jurisdiction, freshness, and expiry checks | Planned |
-| 3. Multilingual synthesis | Claude summaries with validated citations and fallback source cards | Planned |
-| 4. Demo | `fourforces/README.md`, repo README entry, CLI (and optional web page) for the Doral walkthrough, caching and usage report | Planned |
+| 1. Contracts | Models section of `fourforces/brief.py`, Miami-Dade config, template renderer and offline tests | Done except offline tests (`fixtures.json`, `test_brief.py`) |
+| 2. Official-notice search | Tavily retrieval with publisher, jurisdiction, freshness, and expiry checks | Done |
+| 3. Multilingual synthesis | Claude summaries with validated citations and fallback source cards | Done |
+| 4. Demo | `fourforces/README.md`, repo README entry, CLI (and optional web page) for the Doral walkthrough, caching and usage report | CLI demo and READMEs done; caching pending |
 
 **Demo release gate:** All eight SDD acceptance scenarios pass offline (`uv run pytest -q fourforces`), including provider failure and conflicting evidence. In a live walkthrough of the Doral road-closure case, a resident can identify which road segment a notice covers, when it applies, who published it, and what remains unknown.

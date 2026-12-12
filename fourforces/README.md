@@ -1,0 +1,50 @@
+# FourForces Watch (Miami-Dade)
+
+A source-linked hazard brief for a Miami-Dade neighborhood, in English, Spanish or Haitian Creole. Built on [`quickstart/claude.py`](../quickstart/claude.py), following [`RESEARCH_PRD.md`](../RESEARCH_PRD.md) and [`RESEARCH_SDD.md`](../RESEARCH_SDD.md).
+
+**How it works:** the script runs one Tavily search restricted to approved public agencies and local newsrooms (`miami.json`). It drops results with unapproved hosts, duplicates, and results too old to show current conditions. Claude, with no tools, turns the remaining evidence into structured findings. Every finding must cite a source ID, or the brief falls back to plain source cards. It is a summary of public sources, never an official alert.
+
+| File | What's inside |
+|---|---|
+| `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES/HT templates → CLI |
+| `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
+
+Required keys: `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in the repo root's `.env`.
+
+## Run
+
+From the repo root (after `uv sync`):
+
+```bash
+# Demo: G20 road closures in Doral (Dec 12–16, 2026), in Spanish
+uv run fourforces/brief.py --topic road_closures --area doral --lang es
+
+# Whole county, Haitian Creole
+uv run fourforces/brief.py --topic storms --lang ht
+
+# Tavily only (validated source cards, no Claude)
+uv run fourforces/brief.py --topic power_outages --area hialeah --no-claude
+
+# Raw JSON response (the SDD contract)
+uv run fourforces/brief.py --topic road_closures --area doral --json
+```
+
+Topics: `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`.
+Areas: `doral`, `miami`, `miami_beach`, `hialeah`, `miami_gardens`, `homestead`, `kendall` (omit `--area` for the whole county).
+
+Each brief ends in one of four search states: `matched`, `no_match` ("current status is unknown"), `unavailable` (search failed, which is different from "nothing found"), or `disabled` (`--no-web`).
+
+## From Python
+
+```python
+import sys; sys.path.insert(0, "fourforces")
+from brief import brief
+
+data = brief("road_closures", area="doral", lang="es")  # dict, SDD response contract
+```
+
+## Extending it
+
+- **Another city:** copy `miami.json`, change the neighborhoods and domains, and pass it as `brief(..., city=json.load(...))`.
+- **A new topic:** add an entry under `topics` in `miami.json` and a label in `TOPIC_LABELS`.
+- **Tests:** pass `tavily_client=` and `claude_client=` mocks to `brief()` (acceptance cases A1–A8 in the SDD).
