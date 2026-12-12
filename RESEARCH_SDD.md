@@ -99,3 +99,109 @@ The [request and response models](../research/contracts.py) and authenticated `P
 Findings use the evidence source's geographic scope and applicable time. A source can carry `published_at` for an agency notice or `observed_at` for a measurement. For local feed records, `retrieved_at` is the adapter's last successful delivery to the app, which can include cached data. Missing timestamps are null. The response uses `generated_by: "template"`, `search_state: "disabled"` and `searched_at: null` throughout this milestone.
 
 [Endpoint tests](../tests/test_research.py) exercise the feed scenarios and export isolation. [Contract tests](../tests/test_research_contracts.py) exercise citation, timestamp and simulation checks. [Synthetic provider responses](../tests/fixtures/research/provider_cases.json) supply inputs and expected outcomes for the later search and synthesis milestones. Live Tavily retrieval, Claude synthesis, provider budgets, caching and the Research view are subsequent deliverables.
+
+
+Original file structure
+
+```
+├── __pycache__
+│   └── app.cpython-314.pyc
+├── adapters
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── air
+│   ├── base.py
+│   ├── fire
+│   ├── land
+│   ├── nws.py
+│   └── water
+├── AGENTS.md
+├── app.py
+├── cities
+│   ├── _template.yaml
+│   └── miami.yaml
+├── core
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── arcgis.py
+│   ├── auth.py
+│   ├── city.py
+│   ├── http.py
+│   ├── schema.py
+│   └── sentry.py
+├── DELIVERY.md
+├── demo
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── demo_mode.py
+│   ├── images
+│   └── sources.yaml
+├── deploy
+│   └── huggingface-space-README.md
+├── DEPLOY.md
+├── detect
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── grok.py
+│   └── messages.py
+├── Dockerfile
+├── docs
+│   ├── DEMO.md
+│   ├── RESEARCH_PRD.md
+│   └── RESEARCH_SDD.md
+├── forces
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── air.py
+│   ├── base.py
+│   ├── engine.py
+│   ├── fire.py
+│   ├── land.py
+│   └── water.py
+├── LICENSE
+├── MEMORY.md
+├── PLAN.md
+├── pytest.ini
+├── README.md
+├── render.yaml
+├── requirements.in
+├── requirements.txt
+├── research
+│   ├── __init__.py
+│   ├── __pycache__
+│   ├── brief.py
+│   ├── contracts.py
+│   └── evidence.py
+├── ROADMAP.md
+├── scripts
+│   ├── __init__.py
+│   ├── check_feeds.py
+│   ├── classify_image.py
+│   └── record_demo.py
+├── skills
+│   └── fourforces-watch
+├── tests
+│   ├── __pycache__
+│   ├── conftest.py
+│   ├── fixtures
+│   ├── test_air.py
+│   ├── test_arcgis.py
+│   ├── test_auth.py
+│   ├── test_core.py
+│   ├── test_dashboard.py
+│   ├── test_fire.py
+│   ├── test_grok.py
+│   ├── test_land.py
+│   ├── test_refresh.py
+│   ├── test_research_contracts.py
+│   ├── test_research.py
+│   ├── test_sentry.py
+│   ├── test_upstream.py
+│   └── test_water.py
+├── TO-DO.md
+└── web
+    ├── app.js
+    ├── index.html
+    ├── login.html
+    └── style.css
+```
