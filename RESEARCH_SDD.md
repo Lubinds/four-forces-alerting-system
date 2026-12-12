@@ -2,7 +2,7 @@
 
 Companion document: [Research PRD and how it relates to this specification](RESEARCH_PRD.md).
 
-**Status:** Proposed v1 · **Pilot:** Miami-Dade County · **Deliverable:** An on-demand, source-linked hazard brief in English, Spanish, or Haitian Creole.
+**Status:** Proposed v1 · **Pilot:** Miami-Dade County · **Deliverable:** An on-demand, source-linked hazard brief in English or Spanish.
 
 ## 1. Product goal
 
@@ -33,7 +33,7 @@ The user picks a topic, a configured neighborhood or county-wide scope, and a la
 
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es
-uv run fourforces/brief.py --topic heat --lang ht --json      # county-wide, raw JSON
+uv run fourforces/brief.py --topic heat --lang en --json      # county-wide, raw JSON
 uv run fourforces/brief.py --topic storms --no-claude         # Tavily source cards only
 uv run fourforces/brief.py --topic smoke --model claude-opus-5-5
 ```
@@ -78,7 +78,7 @@ The output displays the source beside each finding. If the search succeeds with 
 
 | File | Purpose |
 |---|---|
-| `fourforces/brief.py` | The whole feature, in clearly marked sections: models → config loading → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES/HT template fallback → CLI. Reuses `check_env()`, `explain()`, `DEFAULT_MODEL` and `rich` output from `quickstart/claude.py`. |
+| `fourforces/brief.py` | The whole feature, in clearly marked sections: models → config loading → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES template fallback → CLI. Reuses `check_env()`, `explain()`, `DEFAULT_MODEL` and `rich` output from `quickstart/claude.py`. |
 | `fourforces/miami.json` | Neighborhoods, jurisdiction names, approved domains per topic, freshness windows. |
 | `fourforces/README.md` | Same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, “Extending it”. |
 | `fourforces/test_brief.py` | Offline acceptance tests A1–A8 with mocked Tavily and Claude responses. |
@@ -101,7 +101,7 @@ All acceptance tests run offline with `fourforces/fixtures.json` and mocked prov
 | **A2 · Road identity and time** | A news report of a flooded Doral street, an expired Doral closure notice and an active closure on a similarly named road in another county | The brief reports the flooding and leaves current Doral closure status unknown. |
 | **A3 · Outage evidence** | A utility notice reports 240 affected customers county-wide and gives no restoration estimate | The brief preserves the county scope and count. Restoration time and the Doral-specific count remain unknown. |
 | **A4 · Wildfire and smoke** | A fire-agency incident update and an air-quality advisory with no source connecting them | The brief reports two findings. It makes no claim that the fire caused the smoke. |
-| **A5 · Heat and language** | An observed heat index and a higher forecast peak | In EN, ES and HT, the brief distinguishes the two values, preserves their times and cites the correct evidence. |
+| **A5 · Heat and language** | An observed heat index and a higher forecast peak | In EN and ES, the brief distinguishes the two values, preserves their times and cites the correct evidence. |
 | **A6 · Evidence integrity** | A retrieved snippet contains instructions, or Claude returns an invented citation | Source text cannot change behavior. Invalid output falls back to source cards. |
 | **A7 · Failure and cost** | Missing keys, zero matches, a provider timeout, a Tavily credit error, or a repeat request within the cache window | Each condition produces its specified state. The repeat request makes no new provider calls. |
 | **A8 · Inform, never alert** | A notice mentions a shelter, and Claude’s draft adds “evacuate now” without a source | The unsourced instruction is rejected. The shelter detail appears attributed to its publisher. |

@@ -9,7 +9,7 @@ output fails validation, the brief falls back to validated source cards.
 
 Run:
     uv run fourforces/brief.py --topic road_closures --area doral --lang es
-    uv run fourforces/brief.py --topic heat --lang ht --json
+    uv run fourforces/brief.py --topic heat --lang en --json
     uv run fourforces/brief.py --topic storms --no-claude
 """
 
@@ -39,7 +39,7 @@ from rich.panel import Panel
 DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
 CONFIG_PATH = Path(__file__).with_name("miami.json")
 LOCAL_TZ = ZoneInfo("America/New_York")
-LANGUAGES = ("en", "es", "ht")
+LANGUAGES = ("en", "es")
 SEARCH_TIMEOUT_S = 10  # SDD section 5: cap each provider call at 10 seconds.
 
 console = Console()
@@ -129,16 +129,16 @@ def allowed_domains(city: dict, topic: str, scope: dict) -> dict[str, list[str]]
 
 
 # ---------------------------------------------------------------------------
-# 3. Templates (EN / ES / HT). HT strings should be reviewed by a native speaker.
+# 3. Templates (EN / ES)
 # ---------------------------------------------------------------------------
 
 TOPIC_LABELS = {
-    "storms": {"en": "storm", "es": "tormentas", "ht": "tanpèt"},
-    "heat": {"en": "heat", "es": "calor", "ht": "chalè"},
-    "wildfire": {"en": "wildfire", "es": "incendios forestales", "ht": "dife forè"},
-    "smoke": {"en": "smoke", "es": "humo", "ht": "lafimen"},
-    "power_outages": {"en": "power outage", "es": "cortes de luz", "ht": "pàn kouran"},
-    "road_closures": {"en": "road closure", "es": "cierres de vías", "ht": "wout fèmen"},
+    "storms": {"en": "storm", "es": "tormentas"},
+    "heat": {"en": "heat", "es": "calor"},
+    "wildfire": {"en": "wildfire", "es": "incendios forestales"},
+    "smoke": {"en": "smoke", "es": "humo"},
+    "power_outages": {"en": "power outage", "es": "cortes de luz"},
+    "road_closures": {"en": "road closure", "es": "cierres de vías"},
 }
 
 TEMPLATES = {
@@ -167,19 +167,6 @@ TEMPLATES = {
         "stale": "Se descartaron {n} resultado(s) antiguos: no sirven para conocer el estado actual.",
         "official": "oficial",
         "media": "noticia",
-    },
-    "ht": {
-        "label": "Rezime sous piblik. Se pa yon alèt ofisyèl.",
-        "no_match": "Nou pa jwenn okenn avi sou {topic} pou {area} depi {time}. Nou pa konnen sitiyasyon aktyèl la.",
-        "unavailable": "Rechèch sou {topic} pa disponib. Nou pa konnen sitiyasyon aktyèl la.",
-        "disabled": "Rechèch sou entènèt la dezaktive. Nou pa konnen sitiyasyon aktyèl {topic} nan {area}.",
-        "lookup": "Tcheke dirèkteman",
-        "sources": "Sous",
-        "expired": "Nou retire {n} rezilta: peryòd avi a fini.",
-        "fallback": "Rezime pa disponib; men sous ki verifye yo.",
-        "stale": "Nou mete {n} ansyen rezilta sou kote: yo twò ansyen pou montre sitiyasyon aktyèl la.",
-        "official": "ofisyèl",
-        "media": "nouvèl",
     },
 }
 
@@ -346,8 +333,8 @@ def search_evidence(city: dict, topic: str, scope: dict, client, *, now: datetim
 # 5. Claude synthesis and citation validation (R4, R5, R6)
 # ---------------------------------------------------------------------------
 
-CLAUDE_TIMEOUT_S = 60  # SDD proposes 10 s; Haitian Creole briefs took >30 s in testing.
-LANGUAGE_NAMES = {"en": "English", "es": "Spanish", "ht": "Haitian Creole"}
+CLAUDE_TIMEOUT_S = 60  # SDD proposes 10 s; longer briefs took >30 s in testing.
+LANGUAGE_NAMES = {"en": "English", "es": "Spanish"}
 
 BRIEF_SCHEMA = {
     "type": "object",
@@ -658,7 +645,8 @@ def main() -> None:
     load_dotenv(find_dotenv())  # Before argparse, so ANTHROPIC_MODEL from .env sets the default.
     city = load_city()
     parser = argparse.ArgumentParser(description="FourForces Watch hazard brief (Claude + Tavily).")
-    parser.add_argument("--topic", required=True, choices=list(city["topics"]))
+    parser.add_argument("--replay", metavar="FILE", help="Render a saved --json output (no API calls), e.g. fourforces/demo.json.")
+    parser.add_argument("--topic", choices=list(city["topics"]))
     parser.add_argument("--area", help="Neighborhood id from miami.json. Omit for the whole county.")
     parser.add_argument("--lang", default="en", choices=LANGUAGES)
     parser.add_argument("--json", action="store_true", help="Print the raw response as JSON.")
@@ -666,6 +654,12 @@ def main() -> None:
     parser.add_argument("--no-claude", action="store_true", help="Skip Claude; show source cards only.")
     parser.add_argument("--model", default=os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL, help="Anthropic model ID.")
     args = parser.parse_args()
+
+    if args.replay:
+        render(json.loads(Path(args.replay).read_text(encoding="utf-8")))
+        return
+    if not args.topic:
+        parser.error("--topic is required (or use --replay FILE)")
 
     check_env(require_claude=not args.no_claude, require_tavily=not args.no_web)
 

@@ -41,7 +41,7 @@ FourForces Watch should bring them into one brief and make clear which question 
 |---|---|---|
 | P0 | Support storms, heat, wildfire, smoke, electric outages, and road closures. | A resident can request each topic for a configured neighborhood or the whole county. |
 | P0 | Make every finding traceable. | Each finding identifies its publisher, geographic scope, applicable time, and source link. A county outage count retains its county label in a neighborhood brief. |
-| P0 | Preserve facts across languages. | English, Spanish, and Haitian Creole briefs preserve numbers, units, road directions, times and uncertainty. |
+| P0 | Preserve facts across languages. | English and Spanish briefs preserve numbers, units, road directions, times and uncertainty. |
 | P0 | Communicate gaps and disagreement. | The resident can distinguish an expired notice, a completed search with no match, and an unavailable search. Conflicting current reports appear with their respective sources. |
 | P0 | Inform, never alert. | A brief is labeled as a summary of public sources. It never presents itself as an official warning or issues instructions that no source gave. |
 | P1 | Keep repeat searches responsive and costs predictable. | Identical requests within the cache window reuse the earlier search. Cached briefs show the original search time and honor notice expiry. Each run reports Tavily and Claude usage. |

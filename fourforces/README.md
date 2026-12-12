@@ -1,12 +1,12 @@
 # FourForces Watch (Miami-Dade)
 
-A source-linked hazard brief for a Miami-Dade neighborhood, in English, Spanish or Haitian Creole. Built on [`quickstart/claude.py`](../quickstart/claude.py), following [`RESEARCH_PRD.md`](../RESEARCH_PRD.md) and [`RESEARCH_SDD.md`](../RESEARCH_SDD.md).
+A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanish. Built on [`quickstart/claude.py`](../quickstart/claude.py), following [`RESEARCH_PRD.md`](../RESEARCH_PRD.md) and [`RESEARCH_SDD.md`](../RESEARCH_SDD.md).
 
 **How it works:** the script runs one Tavily search restricted to approved public agencies and local newsrooms (`miami.json`). It drops results with unapproved hosts, duplicates, and results too old to show current conditions. Claude, with no tools, turns the remaining evidence into structured findings. Every finding must cite a source ID, or the brief falls back to plain source cards. It is a summary of public sources, never an official alert.
 
 | File | What's inside |
 |---|---|
-| `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES/HT templates → CLI |
+| `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES templates → CLI |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 
 Required keys: `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in the repo root's `.env`.
@@ -19,14 +19,17 @@ From the repo root (after `uv sync`):
 # Demo: G20 road closures in Doral (Dec 12–16, 2026), in Spanish
 uv run fourforces/brief.py --topic road_closures --area doral --lang es
 
-# Whole county, Haitian Creole
-uv run fourforces/brief.py --topic storms --lang ht
+# Whole county, English
+uv run fourforces/brief.py --topic storms --lang en
 
 # Tavily only (validated source cards, no Claude)
 uv run fourforces/brief.py --topic power_outages --area hialeah --no-claude
 
 # Raw JSON response (the SDD contract)
 uv run fourforces/brief.py --topic road_closures --area doral --json
+
+# Offline backup: render a saved good run (Doral, Spanish, Dec 12 2026) with no API calls
+uv run fourforces/brief.py --replay fourforces/demo.json
 ```
 
 Topics: `storms`, `heat`, `wildfire`, `smoke`, `power_outages`, `road_closures`.

@@ -15,7 +15,7 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
 - [x] Create `fourforces/README.md` with the same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, "Extending it".
 - [x] Commands to document:
   - `uv run fourforces/brief.py --topic road_closures --area doral --lang es`
-  - `uv run fourforces/brief.py --topic heat --lang ht --json`
+  - `uv run fourforces/brief.py --topic heat --lang en --json`
   - `uv run fourforces/brief.py --topic storms --no-claude` (source cards only)
 
 ## 3. Align Tavily usage with the skill
