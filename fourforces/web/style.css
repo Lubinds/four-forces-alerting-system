@@ -36,6 +36,20 @@ body.ff { min-height: 100vh; }
 .pulse { border-color: var(--series) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--series) 25%, transparent); }
 .press { transform: scale(.94); }
 
+/* ------------------------------------------------ map */
+.map-panel { margin: 0 0 18px; }
+.map { height: 340px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.map-hint { margin: 6px 0 0; }
+.leaflet-container { font: inherit; }
+.leaflet-tooltip { font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+  .leaflet-control-attribution, .leaflet-bar a { background: #232323 !important; color: #c9c9c9 !important; }
+  .leaflet-control-attribution a { color: #6fa8ef !important; }
+  .leaflet-tooltip { background: #232323; color: #efefef; border-color: #383838; }
+}
+@media (max-width: 760px) { .map { height: 260px; } }
+
 /* ------------------------------------------------ progress */
 .progress { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 0 0 20px; background: var(--surface-2); animation: fadeUp .35s ease-out; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

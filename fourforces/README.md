@@ -93,12 +93,12 @@ The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits unca
 uv run fourforces/app.py            # http://127.0.0.1:8000
 ```
 
-One page: pick an area, a topic and a language, then get a brief or the board. While it works, the page shows the approved hosts Tavily is searching, then Claude writing, with live timers. Results use the same HTML as the reports, including the timeline. Links:
+One page: pick an area (from the menu or by clicking its dot on the map), a topic and a language, then get a brief or the board. The map (Leaflet with OpenStreetMap tiles, no API key) shows the 35 areas; after a search, the area's dot takes the result color (blue = notices found, yellow = unknown, red = search failed) and its label says the status in words. While it works, the page shows the approved hosts Tavily is searching, then Claude writing, with live timers. Results use the same HTML as the reports, including the timeline. Links:
 
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
 - `http://127.0.0.1:8000/?demo=1` plays the 60-second video demo in the same window (see [`video/README.md`](video/README.md)).
 
-The server binds to `127.0.0.1` (local demo, not a deployment), serves only the three web files, and sends a strict CSP.
+The server binds to `127.0.0.1` (local demo, not a deployment), serves only the web files it lists, and sends a strict CSP: scripts only from the server itself (Leaflet is vendored in `web/vendor/leaflet/`, checked against its official hashes), and map tiles from `tile.openstreetmap.org` as images. The static HTML reports keep links to Google Maps instead of an embedded map, so they still load nothing external.
 
 ### 5. Offline demo (no keys, no API calls)
 

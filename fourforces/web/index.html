@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>FourForces Watch</title>
+<link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="/brief.css">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -24,6 +25,11 @@
     <label><span data-i18n="topic"></span><select id="topic"></select></label>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
     <button type="button" id="board" class="secondary" data-i18n="board"></button>
+  </section>
+
+  <section class="map-panel" aria-label="Map">
+    <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
+    <p id="map-hint" class="meta map-hint" data-i18n="map_hint"></p>
   </section>
 
   <section id="progress" class="progress" hidden aria-live="polite">
@@ -99,6 +105,7 @@
   </div>
 </div>
 
+<script src="/vendor/leaflet.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

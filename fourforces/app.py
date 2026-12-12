@@ -31,10 +31,13 @@ STATIC = {  # Only these files are served.
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
+    "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),
 }
+MAP_TILES = "https://tile.openstreetmap.org"  # Map tiles are images only; all code is served from here.
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    f"connect-src 'self'; img-src 'self' data: {MAP_TILES}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -47,7 +50,7 @@ def config() -> dict:
     """Everything the page needs to build its menus. Key presence only, never key values."""
     return {
         "county": CITY["county"]["name"],
-        "areas": [{"id": n["id"], "name": n["name"]} for n in CITY["neighborhoods"]],
+        "areas": [{"id": n["id"], "name": n["name"], "lat": n["lat"], "lon": n["lon"]} for n in CITY["neighborhoods"]],
         "topics": [{"id": t, "labels": ff.TOPIC_LABELS[t], "forces": cfg["forces"]} for t, cfg in CITY["topics"].items()],
         "forces": list(ff.FORCES),
         "symbols": ff.FORCE_SYMBOLS,

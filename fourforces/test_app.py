@@ -111,3 +111,33 @@ def test_malformed_requests_get_400_and_the_server_keeps_working(server):
         # A 400 (with or without a status line: Python 3.11 answers bad versions HTTP/0.9-style), or a closed socket.
         assert b"400" in reply or reply == b""
     assert get(server + "/")[0] == 200
+
+
+LEAFLET_SRI = {  # Official integrity hashes for Leaflet 1.9.4 (leafletjs.com/download.html).
+    "leaflet.js": "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=",
+    "leaflet.css": "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=",
+}
+
+
+def test_vendored_leaflet_matches_the_official_hashes():
+    import base64
+    import hashlib
+
+    for name, sri in LEAFLET_SRI.items():
+        data = (app.WEB / "vendor" / "leaflet" / name).read_bytes()
+        assert "sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode() == sri, name
+
+
+def test_map_files_are_served_and_csp_allows_only_osm_tile_images(server):
+    for path in ("/vendor/leaflet.js", "/vendor/leaflet.css"):
+        assert get(server + path)[0] == 200
+    assert get(server + "/vendor/leaflet/LICENSE")[0] == 404  # Only the two whitelisted files.
+    csp = get(server + "/")[1]["Content-Security-Policy"]
+    assert "img-src 'self' data: https://tile.openstreetmap.org;" in csp
+    assert "script-src 'self';" in csp and "openstreetmap" not in csp.split("img-src")[0]
+
+
+def test_config_gives_every_area_coordinates_for_the_map(server):
+    areas = json.loads(get(server + "/api/config")[2])["areas"]
+    assert len(areas) == len(ff.load_city()["neighborhoods"])
+    assert all(25.1 < a["lat"] < 26.0 and -80.9 < a["lon"] < -80.1 for a in areas)

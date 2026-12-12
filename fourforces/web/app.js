@@ -14,12 +14,14 @@ const UI = {
     step_search: "busca solo en fuentes oficiales aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
+    map_hint: "Pulsa un punto para elegir la zona (o usa el menú Zona). Tras una consulta, el punto muestra el resultado.",
   },
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
     step_search: "searches approved official sources only", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
+    map_hint: "Click a dot to pick the area (or use the Area menu). After a search, the dot shows the result.",
   },
 };
 
@@ -40,6 +42,7 @@ function applyLanguage() {
   });
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
+  refreshMap();
 }
 
 function option(value, label) {
@@ -64,6 +67,75 @@ function fillMenus() {
   }));
   area.value = keepArea;
   topic.value = keepTopic;
+}
+
+// ---------------------------------------------------------------- map (Leaflet + OpenStreetMap tiles)
+
+// Same status colors as the reports; the tooltip always says the status in words too.
+const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#dc3c3d", disabled: "#8a8a8a" };
+const MAP = { view: null, markers: {}, status: {} };
+
+function initMap() {
+  if (!window.L) return; // Without Leaflet the menus still do everything.
+  const view = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.5 });
+  view.fitBounds(state.config.areas.map((x) => [x.lat, x.lon]), { padding: [24, 24] }); // Leaflet needs a view before flyTo.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    referrerPolicy: "strict-origin-when-cross-origin", // OSM's tile policy asks for a referrer.
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a>',
+  }).addTo(view);
+  for (const area of state.config.areas) {
+    const marker = L.circleMarker([area.lat, area.lon]).addTo(view);
+    marker.on("click", () => {
+      $("#area").value = area.id;
+      $("#area").dispatchEvent(new Event("change"));
+    });
+    MAP.markers[area.id] = marker;
+  }
+  MAP.view = view;
+  refreshMap({ move: true });
+}
+
+function tooltip(area) {
+  const el = document.createElement("span"); // textContent: names never become HTML.
+  const status = MAP.status[area.id];
+  el.textContent = status
+    ? `${area.name} · ${state.config.labels[state.lang][status].split(":")[0]}`
+    : area.name;
+  return el;
+}
+
+function refreshMap({ move = false } = {}) {
+  if (!MAP.view) return;
+  const selected = $("#area").value;
+  for (const area of state.config.areas) {
+    const marker = MAP.markers[area.id], status = MAP.status[area.id], isSel = area.id === selected;
+    marker.setStyle({
+      radius: isSel ? 11 : status ? 8 : 6,
+      color: "#ffffff", // A white ring reads on light and dark tiles.
+      weight: isSel ? 3.5 : 1.5,
+      fillColor: STATUS_COLOR[status] || (isSel ? "#191919" : "#8a8a8a"),
+      fillOpacity: status || isSel ? 0.95 : 0.7,
+    });
+    if (isSel) marker.bringToFront();
+    marker.unbindTooltip().bindTooltip(tooltip(area), { permanent: isSel, direction: "top", offset: [0, -8] });
+  }
+  if (!move) return;
+  const area = state.config.areas.find((a) => a.id === selected);
+  if (area) MAP.view.flyTo([area.lat, area.lon], 12, { duration: 0.8 });
+  else MAP.view.flyToBounds(state.config.areas.map((a) => [a.lat, a.lon]), { padding: [24, 24], duration: 0.8 });
+}
+
+function markResult(area, searchState) {
+  if (!area) return; // Whole county: no single dot.
+  MAP.status[area] = searchState;
+  refreshMap();
+}
+
+function boardState(data) {
+  const states = Object.values(data.briefs).map((b) => b.search_state);
+  if (states.includes("matched")) return "matched";
+  return states.every((x) => x === "unavailable") ? "unavailable" : "no_match";
 }
 
 // ---------------------------------------------------------------- progress
@@ -172,6 +244,7 @@ async function runBrief({ fresh = false } = {}) {
     });
     finishSteps(res.data);
     render(res.html);
+    markResult(query.area, res.data.search_state);
     return res;
   } catch (err) {
     fail(err);
@@ -194,9 +267,11 @@ async function runBoard() {
   resetProgress("board");
   $("#result").replaceChildren();
   try {
+    const area = $("#area").value;
     const res = await boardRequest();
     $("#progress").hidden = true; // The bar has done its job; the board starts right below the controls.
     render(res.html);
+    markResult(area, boardState(res.data));
     return res;
   } catch (err) {
     fail(err);
@@ -317,10 +392,12 @@ async function start() {
     state.lang = b.dataset.lang;
     applyLanguage();
   }));
+  initMap();
+  $("#area").addEventListener("change", () => refreshMap({ move: true }));
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
-  if (params.has("area")) $("#area").value = params.get("area");
+  if (params.has("area")) { $("#area").value = params.get("area"); refreshMap({ move: true }); }
   if (params.has("topic")) $("#topic").value = params.get("topic");
   if (params.get("demo") === "1") demo();
   else if (params.get("run") === "brief") runBrief();
