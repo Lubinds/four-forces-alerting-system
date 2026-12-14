@@ -6,7 +6,9 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 
 | File | What's inside |
 |---|---|
-| `brief.py` | The whole feature: models → config → Tavily search and evidence checks → Claude synthesis and citation validation → cache → EN/ES templates → HTML (report, board, timeline) → CLI |
+| `brief.py` | Search, evidence checks, Claude summaries, citations, English and Spanish reports, boards and the CLI |
+| `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
+| `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
@@ -52,10 +54,10 @@ From the repo root:
 
 ```bash
 uv sync
-cp .env.example .env   # add ANTHROPIC_API_KEY and TAVILY_API_KEY (never commit .env)
+cp -n .env.example .env   # preserve an existing .env
 ```
 
-No keys? `--replay` and the tests work fully offline.
+Set `TAVILY_API_KEY` in the repo's `.env` for live searches. Add `ANTHROPIC_API_KEY` for Claude summaries. Restart the server after changing keys. With only Tavily configured, the web app shows source cards. For the same behavior on the CLI, pass `--no-claude`. Keep `.env` out of Git. The `--replay` option and tests work offline without keys.
 
 ## Usage
 
@@ -93,8 +95,11 @@ The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits unca
 uv run fourforces/app.py            # http://127.0.0.1:8000
 ```
 
-One page: pick an area (from the menu or by clicking its dot on the map), a topic and a language, then get a brief or the board. The map (Leaflet with OpenStreetMap tiles, no API key) shows the 35 areas; after a search, the area's dot takes the result color (blue = notices found, yellow = unknown, red = search failed) and its label says the status in words. While it works, the page shows the approved hosts Tavily is searching, then Claude writing, with live timers. Results use the same HTML as the reports, including the timeline. Links:
+Pick an area using the menu or a map marker. In the upper-right **All elements** menu, choose **Air**, **Water**, **Fire** or **Land**. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
 
+**Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. The map keeps all 35 areas selectable and uses Leaflet with OpenStreetMap tiles. A marker's label describes its latest search result for the selected element.
+
+- [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water) opens the filtered page without starting a search.
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
 - `http://127.0.0.1:8000/?demo=1` plays the 60-second video demo in the same window (see [`video/README.md`](video/README.md)).
 
@@ -153,10 +158,11 @@ CI (`.github/workflows/ci.yml`) runs the tests and the replay smoke tests on Pyt
 
 ### Writing a test
 
-Pass fakes as `tavily_client=` and `claude_client=`, so nothing hits the network. `FakeTavily(results)` returns Tavily-shaped results, and `FakeClaude(output)` returns a structured summary. Both come from `test_brief.py`. The examples below are in [`test_examples.py`](test_examples.py):
+Pass fakes as `tavily_client=` and `claude_client=` to keep tests offline. `FakeTavily(results)` returns Tavily-shaped results, and `FakeClaude(output)` returns a structured summary. Both come from [`fakes/`](fakes/). See [`test_examples.py`](test_examples.py) for complete examples.
 
 ```python
-from test_brief import FakeClaude, FakeTavily, ff
+import brief as ff
+from fakes import FakeClaude, FakeTavily
 
 CLOSURE = notice("https://www.miamidade.gov/release/g20", "G20 road closures in Doral, Dec 10-16")
 FINDING = {

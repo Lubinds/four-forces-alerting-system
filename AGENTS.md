@@ -29,5 +29,6 @@ Start with the `tavily-search` skill.
 - **Nebius Token Factory setup (optional, `--provider nebius`):** always pass `base_url="https://api.tokenfactory.nebius.com/v1/"` explicitly to `OpenAI(...)` and `ChatNebius(...)` (`langchain-nebius` otherwise defaults to the legacy studio URL).
 - **Tested Nebius tool-calling models:** `meta-models/muse-spark-open` (default), `reflection/beam` (fallback).
 - **Environment & tooling:** Python is managed with `uv`. Run `uv sync` once, then `uv run <command>`. Secrets live in `.env` (see `.env.example`) — never commit or print their values.
+- Keep each Python class in its own file and import it where needed. In FourForces, use `import keys` for credentials. Keep the values in `.env` and expose only presence flags to the browser.
 - **Style:** keep examples short and hackable. One notebook or script should show one clear idea.
 - **Build Day projects:** the ideas in `IDEAS.md` under "More ideas" and the demo questions in the scripts are illustrations only. Do not propose them as the builder's project. Ask which track and problem area they picked, then help them build that.

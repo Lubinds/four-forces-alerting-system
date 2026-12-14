@@ -47,6 +47,12 @@ body.ff { min-height: 100vh; }
   html { scroll-padding-top: 144px; }
   .brand { font-size: 16px; line-height: 1.2; }
   .brand .symbols { display: none; }
+  .element-filter.active select { width: 144px; }
+  .controls button { flex: 1 0 auto; }
+}
+@media (max-width: 355px) {
+  .element-filter select { padding-left: 10px; }
+  .element-filter svg { display: none; }
 }
 
 /* ------------------------------------------------ controls */

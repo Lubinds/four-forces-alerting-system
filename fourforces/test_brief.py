@@ -11,80 +11,18 @@ filtering, scope labels, citation validation, expiry, fallback, search states an
 from __future__ import annotations
 
 import json
-import sys
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 import anthropic
 import httpx2
 import pytest
 import tavily.errors
 
-sys.path.insert(0, str(Path(__file__).parent))
-import brief as ff  # noqa: E402
-
-CASES = json.loads(Path(__file__).with_name("fixtures.json").read_text(encoding="utf-8"))["cases"]
-
-
-# ---------------------------------------------------------------------------
-# Mocks
-# ---------------------------------------------------------------------------
-
-
-class FakeTavily:
-    def __init__(self, results=None, error: Exception | None = None):
-        self.results = results or []
-        self.error = error
-        self.calls: list[dict] = []
-
-    def search(self, query, **kwargs):
-        self.calls.append({"query": query, **kwargs})
-        if self.error:
-            raise self.error
-        return {"results": self.results, "usage": {"credits": 2}}
-
-
-class FakeClaude:
-    def __init__(self, output=None, *, text: str | None = None, error: Exception | None = None, stop_reason="end_turn"):
-        self.text = text if text is not None else json.dumps(output)
-        self.error = error
-        self.stop_reason = stop_reason
-        self.calls: list[dict] = []
-        self.messages = self  # client.messages.create(...)
-
-    def create(self, **kwargs):
-        self.calls.append(kwargs)
-        if self.error:
-            raise self.error
-        return SimpleNamespace(
-            content=[SimpleNamespace(type="text", text=self.text)],
-            stop_reason=self.stop_reason,
-            usage=SimpleNamespace(input_tokens=100, output_tokens=50),
-        )
-
-
-def tavily_results(case: dict) -> list[dict]:
-    now = datetime.now(timezone.utc)
-    results = []
-    for item in case["tavily"]:
-        item = dict(item)
-        hours = item.pop("published_hours_ago", None)
-        if hours is not None:
-            item["published_date"] = format_datetime(now - timedelta(hours=hours), usegmt=True)
-        item.setdefault("score", 0.9)
-        results.append(item)
-    return results
-
-
-def claude_output(case: dict) -> dict:
-    output = json.loads(json.dumps(case["claude"]))
-    today = datetime.now(ff.LOCAL_TZ).date()
-    for period in output["notice_periods"]:
-        days = period.pop("effective_until_days")
-        period["effective_until"] = (today + timedelta(days=days)).isoformat()
-    return output
+import brief as ff
+from fakes import FakeClaude, FakeClock, FakeTavily, TopicAwareTavily
+from fakes.fixtures import CASES, claude_output, tavily_results
 
 
 def run_case(name: str, **overrides):
@@ -366,14 +304,6 @@ def test_a7_disabled_search_makes_no_calls():
     assert data["search_state"] == "disabled"
     assert data["searched_at"] is None
     assert tav.calls == [] and claude.calls == []
-
-
-class FakeClock:
-    def __init__(self, t: float = 1_000_000.0):
-        self.t = t
-
-    def __call__(self) -> float:
-        return self.t
 
 
 def cached_run(cache, lang="en", tav=None, claude=None):
@@ -761,20 +691,6 @@ def test_html_from_replayed_demo_file(tmp_path):
 # ---------------------------------------------------------------------------
 # Four forces board
 # ---------------------------------------------------------------------------
-
-
-class TopicAwareTavily(FakeTavily):
-    """Returns the A1 county notice for every topic, and fails for one topic's query."""
-
-    def __init__(self, fail_on: str | None = None, error: Exception | None = None):
-        super().__init__(tavily_results(CASES["A1_storm_geography"]))
-        self.fail_on, self.fail_error = fail_on, error
-
-    def search(self, query, **kwargs):
-        if self.fail_on and self.fail_on in query:
-            self.calls.append({"query": query, **kwargs})
-            raise self.fail_error
-        return super().search(query, **kwargs)
 
 
 def test_board_runs_every_topic_and_groups_by_force():

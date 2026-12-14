@@ -12,7 +12,9 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 import app
-from test_brief import CASES, FakeClaude, FakeTavily, claude_output, ff, tavily_results
+import brief as ff
+from fakes import FakeClaude, FakeTavily
+from fakes.fixtures import CASES, claude_output, tavily_results
 
 
 @pytest.fixture
@@ -139,10 +141,10 @@ def test_tavily_only_serves_sources_for_briefs_and_boards(server, monkeypatch):
     result = stream[-1][1]
     assert result["data"]["generated_by"] == "template" and not result["data"]["findings"]
     assert "Sources found" in result["html"] and 'class="source"' in result["html"]
-    kind, board = events(get(server + "/api/board?area=doral&force=air")[2])[-1]
-    assert kind == "result" and "Fuentes encontradas" not in board["html"]
+    kind, board = events(get(server + "/api/board?area=doral&force=air&lang=es")[2])[-1]
+    assert kind == "result" and "Fuentes encontradas" in board["html"]
     assert all(d["generated_by"] == "template" for d in board["data"]["briefs"].values())
-    assert "Sources found" in board["html"] and "empty-topics" not in board["html"]
+    assert "empty-topics" not in board["html"]
 
 
 def test_malformed_requests_get_400_and_the_server_keeps_working(server):

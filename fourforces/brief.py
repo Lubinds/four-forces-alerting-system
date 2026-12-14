@@ -23,15 +23,13 @@ import logging
 import os
 import re
 import sys
-import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Literal
 from urllib.parse import parse_qsl, quote_plus, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
@@ -39,10 +37,18 @@ import anthropic
 from anthropic import Anthropic
 import requests
 import tavily.errors
-from dotenv import find_dotenv, load_dotenv
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
+
+if __package__:
+    from . import keys
+    from .file_cache import CACHE_PATH, CACHE_TTL_S, FileCache
+    from .models import Brief, Finding, FindingKind, SearchState, Source, SourceKind
+else:  # uv run fourforces/brief.py
+    import keys
+    from file_cache import CACHE_PATH, CACHE_TTL_S, FileCache
+    from models import Brief, Finding, FindingKind, SearchState, Source, SourceKind
 
 DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
 CONFIG_PATH = Path(__file__).with_name("miami.json")
@@ -61,56 +67,6 @@ def clean(text) -> str:
 SEARCH_TIMEOUT_S = 20  # SDD proposed 10 s; live advanced searches took 5-8 s and one hit 10 s.
 
 console = Console()
-
-# ---------------------------------------------------------------------------
-# 1. Models (RESEARCH_SDD.md section 3)
-# ---------------------------------------------------------------------------
-
-SearchState = Literal["matched", "no_match", "unavailable", "disabled"]
-FindingKind = Literal["observation", "forecast", "reported_notice"]
-SourceKind = Literal["official", "media", "lookup"]
-
-
-@dataclass
-class Source:
-    id: str  # Assigned by this script (S1, S2, ...), never by the model.
-    publisher: str  # Host, e.g. "cityofdoral.com".
-    title: str
-    url: str | None
-    kind: SourceKind
-    retrieved_at: str | None = None
-    published_at: str | None = None  # Agency notice date.
-    observed_at: str | None = None  # Measurement time.
-    expires_at: str | None = None  # Only when the notice states one.
-    scope: str | None = None  # Jurisdiction implied by the publisher, when known.
-    snippet: str | None = None  # Quoted source text: shown on cards, later sent to Claude.
-
-
-@dataclass
-class Finding:
-    text: str
-    kind: FindingKind
-    scope: str  # Geographic scope of the evidence, e.g. "Miami-Dade County".
-    applies_at: str | None
-    evidence_ids: list[str]
-    conflict: bool = False
-
-
-@dataclass
-class Brief:
-    scope: str
-    topic: str
-    language: str
-    generated_at: str
-    searched_at: str | None
-    cached: bool
-    search_state: SearchState
-    findings: list[Finding] = field(default_factory=list)
-    sources: list[Source] = field(default_factory=list)
-    limitations: list[str] = field(default_factory=list)
-    generated_by: str = "template"  # Claude model ID, or "template".
-    usage: dict = field(default_factory=dict)  # Provider credits/tokens for this run.
-
 
 # ---------------------------------------------------------------------------
 # 2. Config loading and scope validation (R1)
@@ -710,40 +666,6 @@ def synthesize(result: Brief, scope: dict, model: str, client, *, now: datetime)
 # 6. Cache (SDD section 5): 10 minutes, local JSON file
 # ---------------------------------------------------------------------------
 
-CACHE_TTL_S = 600
-CACHE_PATH = Path(__file__).with_name(".cache.json")
-
-
-class FileCache:
-    """Tiny TTL cache in one JSON file. Expired entries are dropped on write."""
-
-    def __init__(self, path: Path = CACHE_PATH, ttl_s: int = CACHE_TTL_S, clock=time.time):
-        self.path, self.ttl_s, self.clock = Path(path), ttl_s, clock
-        self._lock = threading.Lock()  # The board runs topics in parallel threads.
-
-    def _load(self) -> dict:
-        try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError):
-            return {}
-
-    def get(self, key: str):
-        with self._lock:
-            entry = self._load().get(key)
-        if entry and self.clock() - entry["at"] < self.ttl_s:
-            return entry["value"]
-        return None
-
-    def set(self, key: str, value) -> None:
-        now = self.clock()
-        with self._lock:
-            data = {k: v for k, v in self._load().items() if now - v["at"] < self.ttl_s}
-            data[key] = {"at": now, "value": value}
-            tmp = self.path.with_name(self.path.name + ".tmp")
-            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(self.path)  # Atomic: readers never see a half-written file.
-
-
 def _digest(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
 
@@ -821,10 +743,11 @@ def brief(
                 if tavily_client is None:
                     from tavily import TavilyClient
 
-                    if not os.getenv("TAVILY_API_KEY"):
+                    api_key = keys.tavily()
+                    if not api_key:
                         # Without a key the SDK silently switches to a rate-limited keyless mode.
                         raise tavily.errors.MissingAPIKeyError()
-                    tavily_client = TavilyClient()
+                    tavily_client = TavilyClient(api_key=api_key)
                 sources, report = search_evidence(city, topic, scope, tavily_client, now=now)
                 report["usage"] = {**report["usage"], "latency_s": round(time.perf_counter() - started, 2)}
             except SEARCH_ERRORS as exc:
@@ -876,7 +799,7 @@ def brief(
             synthesis = cache.get(key) if cache else None
             if synthesis is None:
                 if claude_client is None:
-                    claude_client = Anthropic()
+                    claude_client = Anthropic(api_key=keys.anthropic())
                 step("synthesis")
                 started = time.perf_counter()
                 synthesis = request_synthesis(result, scope, model, claude_client, now=now)
@@ -1171,8 +1094,14 @@ def render_timeline(data: dict) -> str:
 
 
 def sources_only(data: dict) -> bool:
-    """A search match without synthesis provides sources, not a confirmed finding."""
+    """A search match without synthesis provides source cards."""
     return data["search_state"] == "matched" and data["generated_by"] == "template" and not data["findings"]
+
+
+def status_label(data: dict) -> str:
+    labels = HTML_LABELS[data["language"]]
+    state = "sources_found" if sources_only(data) else data["search_state"]
+    return labels.get(state, state)
 
 
 def brief_parts(data: dict, heading: str = "h2") -> list[str]:
@@ -1186,7 +1115,7 @@ def brief_parts(data: dict, heading: str = "h2") -> list[str]:
     parts = [
         f'<p class="label">{_h(t["label"])}</p>',
         f'<p><span class="status"><span class="dot{_ink(color)}" style="background:{color}" aria-hidden="true">{icon}</span>'
-        f'{_h(L["sources_found"] if sources_only(data) else L.get(data["search_state"], data["search_state"]))}</span></p>',
+        f'{_h(status_label(data))}</span></p>',
         f'<p class="meta">{_h(L["generated"])}: {_h(when)}'
         + (f' · {_h(L["searched"])}: {_h(searched)}' if searched else "")
         + (f' ({_h(L["cached"])})' if data.get("cached") else "")
@@ -1323,16 +1252,19 @@ def board_parts(b: dict, *, selected_force: str | None = None) -> list[str]:
     where = area_query(b["scope"], area.get("lat"), area.get("lon"))
     when = _local_time(b["generated_at"])
 
-    # Step 2: cards say what is happening, weigh more when they have findings, and show freshness.
+    # Each topic appears once. Shared topics can also be viewed under a secondary element.
+    topics = [x for x, forces in b["forces"].items() if not selected_force or selected_force in forces]
+    groups = (selected_force,) if selected_force else FORCES
     columns = []
-    for force in ((selected_force,) if selected_force else FORCES):
+    for force in groups:
         cards = []
-        for topic, forces in b["forces"].items():
-            if not forces or (force not in forces if selected_force else forces[0] != force):
-                continue  # Shared topics appear once on the full board and under either element when filtered.
+        for topic in topics:
+            forces = b["forces"][topic]
+            if not selected_force and forces[:1] != [force]:
+                continue
             d = b["briefs"][topic]
             color, icon = STATUS_STYLE.get(d["search_state"], ("#8a8a8a", "–"))
-            label = L["sources_found"] if sources_only(d) else L.get(d["search_state"], d["search_state"]).split(":")[0]
+            label = status_label(d).split(":")[0]
             has = bool(d["findings"])
             body = []
             if has:
@@ -1366,7 +1298,6 @@ def board_parts(b: dict, *, selected_force: str | None = None) -> list[str]:
     ]
 
     # Keep source-only matches visible even when no summary was requested.
-    topics = [x for x, forces in b["forces"].items() if not selected_force or selected_force in forces]
     expanded = [x for x in topics if b["briefs"][x]["findings"] or sources_only(b["briefs"][x])]
     expanded.sort(key=lambda x: -len(b["briefs"][x]["findings"]))
     without = [x for x in topics if x not in expanded]
@@ -1417,8 +1348,11 @@ def render_board(b: dict) -> None:
 
 
 def check_env(require_claude: bool, require_tavily: bool) -> None:
-    needed = (["ANTHROPIC_API_KEY"] if require_claude else []) + (["TAVILY_API_KEY"] if require_tavily else [])
-    missing = [key for key in needed if not os.getenv(key)]
+    missing = []
+    if require_claude and not keys.anthropic():
+        missing.append("ANTHROPIC_API_KEY")
+    if require_tavily and not keys.tavily():
+        missing.append("TAVILY_API_KEY")
     if missing:
         console.print(
             Panel(
@@ -1523,7 +1457,7 @@ def render(data: dict) -> None:
 
 
 def main() -> None:
-    load_dotenv(find_dotenv())  # Before argparse, so ANTHROPIC_MODEL from .env sets the default.
+    keys.load()  # Before argparse, so ANTHROPIC_MODEL from .env sets the default.
     city = load_city()
     parser = argparse.ArgumentParser(description="FourForces Watch hazard brief (Claude + Tavily).")
     parser.add_argument("--replay", metavar="FILE", help="Render a saved --json output (no API calls), e.g. fourforces/demo.json.")

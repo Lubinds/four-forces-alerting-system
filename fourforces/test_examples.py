@@ -10,7 +10,8 @@ from email.utils import format_datetime
 
 import tavily.errors
 
-from test_brief import FakeClaude, FakeTavily, ff
+import brief as ff
+from fakes import FakeClaude, FakeTavily
 
 
 def notice(url: str, title: str) -> dict:

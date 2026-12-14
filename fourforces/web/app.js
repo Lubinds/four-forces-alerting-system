@@ -59,7 +59,7 @@ function fillMenus() {
   const keepForce = force.options.length ? force.value : params.get("force");
   area.replaceChildren(option("", `${UI[state.lang].county} (${state.config.county})`),
     ...[...state.config.areas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => option(a.id, a.name)));
-  area.value = keepArea;
+  if ([...area.options].some((o) => o.value === keepArea)) area.value = keepArea;
   force.replaceChildren(option("", UI[state.lang].all), ...state.config.forces.map((f) => option(f, forceName(f))));
   if (state.config.forces.includes(keepForce)) force.value = keepForce;
   fillTopics();
@@ -129,9 +129,8 @@ function initMap() {
 
 function tooltip(area, status) {
   const el = document.createElement("span"); // textContent: names never become HTML.
-  const label = status === "matched" && !state.config.keys.anthropic ? "sources_found" : status;
   el.textContent = status
-    ? `${area.name} · ${state.config.labels[state.lang][label].split(":")[0]}`
+    ? `${area.name} · ${state.config.labels[state.lang][status].split(":")[0]}`
     : area.name;
   return el;
 }
@@ -145,7 +144,7 @@ function refreshMap({ move = false } = {}) {
       radius: isSel ? 11 : status ? 8 : 6,
       color: "#ffffff", // A white ring reads on light and dark tiles.
       weight: isSel ? 3.5 : 1.5,
-      fillColor: STATUS_COLOR[status] || (isSel ? "#191919" : "#8a8a8a"),
+      fillColor: STATUS_COLOR[status === "sources_found" ? "matched" : status] || (isSel ? "#191919" : "#8a8a8a"),
       fillOpacity: status || isSel ? 0.95 : 0.7,
     });
     if (isSel) marker.bringToFront();
@@ -165,15 +164,16 @@ function markResult(area, data) {
   for (const force of ["", ...state.config.forces]) {
     const states = state.config.topics
       .filter((x) => briefs[x.id] && (!force || x.forces.includes(force)))
-      .map((x) => briefs[x.id].search_state);
+      .map((x) => briefs[x.id]);
     if (states.length) statuses[force] = boardState(states);
   }
   refreshMap();
 }
 
-function boardState(states) {
-  if (states.includes("matched")) return "matched";
-  return states.every((x) => x === "unavailable") ? "unavailable" : "no_match";
+function boardState(briefs) {
+  if (briefs.some((b) => b.findings.length)) return "matched";
+  if (briefs.some((b) => b.search_state === "matched")) return "sources_found";
+  return briefs.every((b) => b.search_state === "unavailable") ? "unavailable" : "no_match";
 }
 
 // ---------------------------------------------------------------- progress
@@ -202,6 +202,7 @@ function startStep(name) {
   items.forEach((li) => {
     if (li.dataset.step === name) {
       li.className = "active";
+      clearInterval(timers[name]);
       const started = performance.now(), time = li.querySelector(".time");
       timers[name] = setInterval(() => text(time, `${((performance.now() - started) / 1000).toFixed(1)} s`), 100);
     } else if (li.className === "active") {

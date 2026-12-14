@@ -1,0 +1,23 @@
+"""Server-side provider configuration. Load .env only at application startup."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+def load() -> None:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+
+def tavily() -> str | None:
+    return os.getenv("TAVILY_API_KEY") or None
+
+
+def anthropic() -> str | None:
+    return os.getenv("ANTHROPIC_API_KEY") or None
+
+
+def status() -> dict[str, bool]:
+    """The only credential information sent to the browser."""
+    return {"tavily": bool(tavily()), "anthropic": bool(anthropic())}
