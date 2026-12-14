@@ -1,73 +1,163 @@
-# TO-DO — Align FourForces Watch with the Tavily starter structure
+# FourForces Watch delivery plan
 
-Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagents/`, following [AGENTS.md](AGENTS.md) ("keep examples short and hackable; one script shows one clear idea").
+**Next up · M2.1** — Retain National Weather Service boundary geometry for Miami-Dade. [All four M1 steps are complete](#phase-1-time-tracking). The independent Leaflet layers have passed A9 with synthetic polygons. The live feed is pending.
 
-## 1. Simplify the code layout
+[Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
-- [x] Replace the five-module plan (`contracts.py`, `search.py`, `synthesize.py`, `brief.py`, `tests/`) with one script: `fourforces/brief.py`.
-- [x] Inside `brief.py`, keep clear sections: models → config loading → Tavily search → Claude synthesis → template fallback → CLI.
-- [x] Mirror `quickstart/claude.py`: reuse its `check_env()` and `explain()` patterns, `DEFAULT_MODEL = "claude-sonnet-5-5"`, `--model` flag, `rich` output.
-- [x] Expose an importable helper, like `ask()` in the quickstart: `brief(topic, area=None, lang="en") -> dict`.
-- [x] Keep `fourforces/miami.json` as the only config file.
+## Flood map roadmap
 
-## 2. Add the folder README
+The current app supports 35 Miami-Dade areas, a county-wide view, 10 topics and English and Spanish. The upper-right filter changes the topics, board and marker statuses. Water has bilingual switches for floods and flash floods, and for coastal flooding and storm surge. Flood notices appear in briefs. Map boundaries are pending.
 
-- [x] Create `fourforces/README.md` with the same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, "Extending it".
-- [x] Commands to document:
-  - `uv run fourforces/brief.py --topic road_closures --area doral --lang es`
-  - `uv run fourforces/brief.py --topic heat --lang en --json`
-  - `uv run fourforces/brief.py --topic storms --no-claude` (source cards only)
+| Phase | Deliverable | Effort | Cumulative | Acceptance |
+|---|---|---:|---:|---|
+| [1 · Quick wins](#phase-1) | Water layer controls and active warning boundaries | 5–8 h | 5–8 h | A9–A10 |
+| [2 · Flood-risk map](#phase-2) | FEMA flood zones and a color-coded legend | 6–11 h | **11–19 h** | A11–A12 |
+| [3 · County coverage](#phase-3) | Miami-Dade and Broward in the same app | 8–14 h | 19–33 h | A13 |
+| [4 · Street reports](#phase-4) | Dated flood reports at verified street locations | 12–24 h | **31–57 h** | A14 |
 
-## 3. Align Tavily usage with the skill
+Estimates cover one developer building and testing a local MVP. They assume usable data is accessible. Waiting for access, licensing or missing coverage could extend the schedule. Street reports carry the most uncertainty. Check source availability early.
 
-- [x] Change `search_depth` from `"basic"` to `"advanced"` in the code and in [RESEARCH_SDD.md](RESEARCH_SDD.md) R2 (matches `quickstart/claude.py` and `.agents/skills/tavily-search/SKILL.md`; costs 2 credits).
-- [x] Re-read `.agents/skills/tavily-sdk/SKILL.md` and `references/search.md` before writing the search code.
-- [x] Use `include_usage=True` to print credits per run.
-- [x] Map Tavily errors (`InvalidAPIKeyError`, `UsageLimitExceededError`, timeouts) to `search_state = "unavailable"` with a plain message.
+## Quick-win ranking
 
-## 4. Keep tests small
+**Coefficient = impact on a 1–5 scale ÷ midpoint of estimated hours.** Higher scores indicate more benefit per hour. These are planning judgments. Implementation follows dependencies, so the legend comes after the polygons it explains.
 
-- [x] One file, `fourforces/test_brief.py`, covering A1–A8 with mocked Tavily and Claude responses.
-- [x] One fixtures file, `fourforces/fixtures.json`, including the G20 Doral closures (Dec 12–16, 2026) as a real-world case.
-- [x] Add pytest with `uv add --dev pytest`; run with `uv run pytest -q fourforces`.
+| Rank | Work item | Phase | Complexity | ETA | Impact | Coefficient |
+|---:|---|---:|---|---:|---:|---:|
+| 1 | M4 · Color-coded zones and legend | 2 | Low | 1–2 h | 3 | 2.00 |
+| 2 | M1 · Interactive Water layers | 1 | Low | 2–3 h | 4 | 1.60 |
+| 3 | M2 · Active flood warning boundaries | 1 | Medium | 3–5 h | 5 | 1.25 |
+| 4 | M3 · FEMA flood-risk polygons | 2 | Medium-high | 5–9 h | 5 | 0.71 |
+| 5 | M5 · Broward County coverage | 3 | Medium-high | 8–14 h | 5 | 0.45 |
+| 6 | M6 · Street-level flood reports | 4 | High | 12–24 h | 5 | 0.28 |
 
-## 5. Update the docs
+### Dependencies
 
-- [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 5: replace the five-file table with the single-script layout above.
-- [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 6: test command becomes `uv run pytest -q fourforces`.
-- [x] [RESEARCH_PRD.md](RESEARCH_PRD.md) "Starting point": mention `fourforces/` as a third folder alongside `quickstart/` and `langchain-deepagents/`.
-- [x] [README.md](README.md) "Where to start" table: add a `fourforces/` row and a run example.
-- [x] `.env.example`: add optional `ANTHROPIC_MODEL=` (no values committed).
+```mermaid
+flowchart TD
+    W["M1 · Water layer controls"] --> N["M2 · Active warning boundaries"]
+    W --> F["M3 · FEMA polygons"]
+    F --> L["M4 · Colors and legend"]
+    N --> D["First Miami-Dade flood map"]
+    L --> D
+    D --> B["M5 · Add Broward and test both counties"]
+    B --> S["M6 · Map dated street reports"]
+    V["Verify street data and location quality"] --> S
+```
 
-## 6. Open questions
+## Phase 1
 
-- [x] Ask Enrique whether older FourForces code exists elsewhere. Answer: no older code; `fourforces/brief.py` is the implementation.
-- [x] Confirm `miami.gov` and `fl511.com` return results through Tavily. Result (2026-12-12): `fl511.com` only returns live list pages (`/List/Alerts`) → removed from search domains, kept as lookup link. `miami.gov` is indexed but returned no road-closure notices in news mode → kept, low yield; consider `general` mode or extra City of Miami sources.
-- [x] ~~Confirm the full list of NWS forecast zones for Miami-Dade.~~ Dropped: zones are not used by the code (only `FLZ173` verified).
-- [x] Decide whether the FastAPI endpoint stays a stretch goal. Decision: it stays optional.
+**Original target · 6 h 30 min of work by one developer, with a 5–8 h range.** The estimates include testing and documentation. Each target is the midpoint of its range. The finish column shows the original cumulative targets. See the [time log](#phase-1-time-tracking) for actuals and the revised forecast.
 
-## 7. Next
+**M1 · Interactive Water layers** · 2–3 h · A9
 
-- [x] 10-minute cache (PRD milestone 4): reuse the Tavily search and the Claude summary for identical requests; keep the original search time and re-check notice expiry on every hit.
+| Step | Completion check | Range (min) | Target (min) | Finish | Actual (min) |
+|---|---|---:|---:|---:|---:|
+| M1.1 | **Done** · Define layer visibility, load status and last update separately from area search results. Prepare sample map data for testing. | 20–30 | 25 | 25 min | 1.75 |
+| M1.2 | **Done** · Add keyboard-accessible switches under **Water** on the existing page. Show English and Spanish labels, update time, loading, empty, stale and unavailable states. | 30–50 | 40 | 1 h 05 min | 4.17 |
+| M1.3 | **Done** · Connect the switches to independent Leaflet layers. Hide overlays when leaving Water. Preserve area, zoom and brief when toggling. | 40–60 | 50 | 1 h 55 min | 2.87 |
+| M1.4 | **Done** · Test [A9](RESEARCH_SDD.md#map-acceptance-tests) with sample layers. Change language, fail one layer and verify the others still work. Confirm zero Tavily or Claude calls. | 30–40 | 35 | 2 h 30 min | 5.68 |
 
-## 7b. Miami-Dade close-out (2026-12-12)
+- [x] **M1 complete** — The Water controls pass A9 with sample data. Measured **14 min 28 s** against a target of **2 h 30 min**.
 
-- [x] Show conflicting reports (⚠ marker + note) — PRD P0.
-- [x] Show provider outcome, latency, cache and usage per run — SDD section 5.
-- [x] Regenerate `fourforces/demo.json` with the current code.
-- [x] Live-test all six topics. Fixes from the test: irrelevant results now end as `no_match`; `cbsnews.com` limited to `/miami`; `jobs.miamidade.gov` excluded; Claude told to skip off-topic evidence; Tavily timeout 10 → 20 s.
-- [x] Media check: `miamiherald.com` and `elnuevoherald.com` return nothing in Tavily → removed. Added `telemundo51.com`, `univision.com/local/miami-wltv`, `wlrn.org`.
-- [x] Water topics: `coastal_flooding`, `boil_water`, `beach_water_quality` (sources verified, lifted-notice rule, tests, live run → `no_match` today, as expected).
-- [x] Guard against tavily-python's silent keyless mode when `TAVILY_API_KEY` is missing (→ `unavailable`).
-- [x] Security pass: strip terminal escapes/bidi from untrusted text, escape all rendered fields (incl. `--replay`), tag-safe evidence JSON, http(s)-only URLs, segment-exact path prefixes, drop invented links/emails/phones, secret scan of repo and history (clean). 10 security tests.
-- [x] CI/CD: GitHub Actions (`.github/workflows/ci.yml`) runs `uv sync --locked`, the offline tests and a `--replay` smoke test on Python 3.11 and 3.13 on every push and PR (no secrets needed).
-- [x] Graphical view, option A: `--html FILE` writes a static HTML report (status badge with icon + label, findings with citation links, source cards, light/dark, CSP with no scripts, all text escaped). Option B done: `--board` runs every topic in parallel and writes a four-column board (Air/Water/Fire/Land) with Google Maps links per card (to the first finding's place, else the area) and per finding. `matched` is informational blue, never the status green. Option C done in the web app: Leaflet + OpenStreetMap map with the 35 areas, click to pick, result color per area (static reports keep map links).
-- [x] Board visuals (3 steps): (1) topics with findings first, empty topics collapsed in `<details>`, page label once; (2) cards show finding count, first-sentence headline, "latest: publisher · 2 days ago", blue emphasis vs. muted empty cards, map link only where there are findings; (3) force symbols 💨💧🔥⛰️ next to each name. Mobile: 1 column under 420 px.
-- [x] Notice timeline ("When it applies" / "Cuándo aplica"): static inline SVG in every HTML brief and board section, one bar per finding over the days in its `applies_at` (else cited source published → stated end), dashed "today" line at generation time, hover via SVG `<title>` (no scripts), undated findings not drawn, window 7–45 days, ticks thinned under 640 px. Series blue validated in light (#257de0) and dark (#338ced).
-- [x] Web app (`fourforces/app.py` + `fourforces/web/`, mirroring the original project's `app.py` + `web/`): one page with area/topic/language, live progress over Server-Sent Events (Tavily hosts, then Claude), brief and board rendered with the report HTML, shareable `?run=` links, and a `?demo=1` mode that plays the 60-second video in one window.
-- [x] All 34 Miami-Dade municipalities in `miami.json` (28 added 2026-12-12), each with a verified official domain (home page title, or Tavily results from the city's own pages when the site blocks bots) and OpenStreetMap coordinates. Old domains kept where cities moved.
-- [x] NWS alerts from `api.weather.gov` (PRD P1): `nws_events` per topic in `miami.json`; point query per area, Florida alerts naming Miami-Dade for the county; official sources with their own end time (expire on their own, also on cached replays); skips tests, cancellations, expired and non-NWS URLs; failure is a note, not a state change; 10-minute cache per area; `NWS:` in the provider line; tests offline via `conftest.py`. Live 2026-12-12: works; only a Rip Current Statement was active (no topic maps it yet).
-- [x] Topic `rip_currents` (Water): NWS Rip Current Statement / High Surf / Beach Hazards alerts, Tavily over weather.gov + local media, lookup links to the NWS Miami surf zone forecast and Miami Beach Ocean Rescue. Live 2026-12-12 (Miami Beach, ES): `matched`, cited the active Rip Current Statement until Sun 13 Dec 7 PM.
+**M2 · Active flood warning boundaries** · 3–5 h · A10
+
+The largest uncertainty is M2.3. The [current NWS fetcher](fourforces/brief.py) discards geometry. Check the shapes returned in M2.1 before revising the estimate for boundary validation.
+
+| Step | Completion check | Range (min) | Target (min) | Finish | Actual (min) |
+|---|---|---:|---:|---:|---:|
+| M2.1 | Retain National Weather Service (NWS) geometry and properties for Miami-Dade. Keep point queries and the five-alert limit specific to briefs. | 30–50 | 40 | 3 h 10 min | — |
+| M2.2 | Select flood and storm surge events from `storms` and `coastal_flooding`. Deduplicate by official ID, preserve event names and remove expired or cancelled notices. | 20–40 | 30 | 3 h 40 min | — |
+| M2.3 | Validate polygon coordinates, holes and multipart boundaries. Keep valid notices with missing or malformed geometry in the text list. | 30–60 | 45 | 4 h 25 min | — |
+| M2.4 | Serve county warnings through the local app. Recheck expiry on cached reads. Distinguish an empty result from stale data and failed refreshes. | 30–50 | 40 | 5 h 05 min | — |
+| M2.5 | Connect Water to the warning feed. Show the event, affected area, end time and official link in the map popup and text list. | 30–50 | 40 | 5 h 45 min | — |
+| M2.6 | Pass [A10](RESEARCH_SDD.md#map-acceptance-tests) with duplicate, cancelled, expired and text-only notices and a failed refresh. Finish the [regression, accessibility and documentation checks](#checks-for-every-phase). | 40–50 | 45 | 6 h 30 min | — |
+
+- [ ] **M2 complete** — A resident can toggle an active boundary, verify the source and read a second notice without a boundary. Target effort for M2 is **4 h**.
+
+### Phase 1 time tracking
+
+**4 of 10 steps complete** · 14 min 28 s measured against 150 min planned · **4 h remaining** at the original targets for M2.1–M2.6.
+
+| Step | December 14, 2026 (EST) | Target | Measured | Difference | Evidence |
+|---|---|---:|---:|---:|---|
+| M1.1 | 15:44:43–15:46:28 | 25 min | 1 min 45 s | 23 min 15 s under | [Layer state](fourforces/web/water-layer.mjs) and [sample polygons](fourforces/fakes/water_layers.json). Three state tests and three server checks passed. |
+| M1.2 | 15:46:39–15:50:49 | 40 min | 4 min 10 s | 35 min 50 s under | [Bilingual switches](fourforces/web/index.html) verified in Chrome with Tab and Space, both themes, widths of 320–1280 px and an offline brief. All 118 Python tests, four [Water layer tests](fourforces/test_water_layer.mjs) and both replays passed. |
+| M1.3 | 15:57:47–16:00:39 | 50 min | 2 min 52 s | 47 min 08 s under | [Independent Leaflet overlays](fourforces/web/water-layer.mjs) verified in Chrome. Both sample outlines rendered below markers, switched independently and disappeared outside Water. Area, map view and the offline brief stayed intact. |
+| M1.4 | 16:01:03–16:06:44 | 35 min | 5 min 41 s | 29 min 19 s under | [A9 in Chrome](fourforces/test_water_map.py) passed on desktop and mobile. A failed layer left the other layer and brief intact. No API calls during map interactions. The full suite passed with 120 Python tests, four JavaScript tests and both saved replays. |
+| **M1 total** | | **150 min** | **14 min 28 s** | **135 min 32 s under** | All four M1 steps passed. Live warning data belongs to M2. |
+
+The revised forecast for all of Phase 1 is **about 4 h 14 min**. The six remaining steps retain their original 3–5 h range. The sample-layer checks provide no timing evidence for live data integration.
+
+Times measure each coding step through verification. Gaps between steps are excluded. Decimal minutes above are rounded to two places.
+
+1. Time each step from start to acceptance. Include debugging and tests. Pause for breaks or external waits and record those delays separately.
+2. Enter the measured working minutes in **Actual** when the step passes. A dash means unmeasured. Keep the original targets so the difference stays visible.
+3. At each checkpoint, add actual minutes for finished steps to the time still needed for open steps. Use the original target for untouched steps. For work in progress, include time already spent and revise the remaining estimate. Compare the new total with **390 min**.
+
+**Measured before implementation · December 14, 2026.** Each local run included the original 118 offline tests followed by both saved HTML replays. All three runs passed in **22.0 s, 19.2 s and 19.1 s** (median **19.2 s**, including `uv` startup). This baseline predates A9.
+
+## Phase 2
+
+**M3 · FEMA flood-risk polygons** · 5–9 h · A11
+
+- [ ] Verify the Federal Emergency Management Agency (FEMA) source, coverage, zone codes, effective dates, attribution, permitted use and update process for Miami-Dade.
+- [ ] Load polygons for the visible area, validate coordinates and preserve zone identifiers and source metadata. Measure loading and panning on mobile and desktop.
+- [ ] Cache by geography and dataset version. Test partial coverage, malformed features, empty responses and service outages.
+
+**M4 · Color-coded zones and legend** · 1–2 h · A12
+
+- [ ] Pair each supported zone code with a readable label and visual pattern. Include an explicit unknown or unmapped state.
+- [ ] Check light and dark themes in both languages with risk zones and active warnings visible together. Keep marker search statuses visually distinct.
+
+**Ready when** a resident can identify a mapped risk zone, inspect its effective date and independently turn off the warning layer. A risk zone alone never implies current flooding.
+
+## Phase 3
+
+**M5 · Broward County coverage** · 8–14 h · A13
+
+- [ ] Add `fourforces/broward.json` with verified areas, coordinates, approved domains, lookup links and topic settings. Verify NWS and FEMA coverage for both counties.
+- [ ] Add a county selector, shareable county parameter and CLI selection. Keep Miami-Dade as the default for existing links and commands. Remove fixed county names from prompts and request handling.
+- [ ] Carry the county through the board, evidence checks, cache keys, map extent, markers and overlays. Discard responses from the previous county after a switch.
+- [ ] Test county-wide and local searches, same-named roads, invalid selections and a regional notice that explicitly covers both counties.
+
+**Ready when** switching between Broward and Miami-Dade updates the page without leaking results across counties. The estimate includes the interface, layers and regression checks beyond the earlier configuration-only pilot.
+
+<details>
+<summary>Broward source leads from December 12, 2026</summary>
+
+Recheck these leads before adding them to the allowlist.
+
+- County and transport — `broward.org`, `d4fdot.com`.
+- Cities — `fortlauderdale.gov`, `hollywoodfl.org`, `hallandalebeachfl.gov`, `oaklandparkfl.gov`. Check Pembroke Pines and Coral Springs as well.
+- Shared sources — NWS, FPL, NBC6, Local10, WSVN and CBS Miami.
+- Still unconfirmed — `sheriff.org`, `sun-sentinel.com`, `ppines.com`, `coralsprings.gov`.
+- Open decision — decide which neighboring agencies can supply regional evidence. Require an approved publisher and explicit geographic scope.
+
+</details>
+
+## Phase 4
+
+**M6 · Street-level flood reports** · 12–24 h · A14
+
+- [ ] Identify usable feeds for each county. Check reuse terms, observation times, update frequency, location precision and expiry rules before estimating actual coverage.
+- [ ] Validate coordinates or resolve an unambiguous road segment within its jurisdiction. Deduplicate reports and retain the publisher, original time and source link.
+- [ ] Show verified locations as a distinct Water layer. Keep ambiguous locations in text, suppress stale reports and explain gaps in coverage.
+- [ ] Test duplicate events, similarly named roads, missing timestamps and conflicting reports. Require a separate current official notice to label a road closed.
+
+**Ready when** a resident can tell where and when flooding was reported and which source confirms it. If no usable feed exists, show the coverage gap and keep the affected work open.
+
+## Checks for every phase
+
+- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_water_layer.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A9 and both saved replays working.
+- [ ] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures.
+- [ ] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) when a phase ships. Only then mark its tasks complete.
+
+## Other backlog
+
+These items remain separate from the 31–57 hour flood-map estimate.
+
+### Broader interface redesign
+
 - [ ] Front end UX/UI rework (`fourforces/web/`), with a design pass before any code (2–3 h):
   - Research: who opens it (resident on a phone, in Spanish, in a hurry) and the top tasks: "is anything happening near me?", "what about X?", "where do I check live?".
   - Information architecture: area-first landing (the four forces summary for my area), then drill into a topic; keep "unknown" honest and visible.
@@ -78,7 +168,7 @@ Goal: make `fourforces/` look and run like `quickstart/` and `langchain-deepagen
   - Accessibility: WCAG AA contrast, keyboard and screen reader pass, `prefers-reduced-motion`, no color-only meaning.
   - Deliverables: wireframes for landing / topic / board, then implementation, screenshots in light/dark at 360 / 768 / 1280 px, tests for the new views.
 
-## 8. ICE / immigration enforcement briefs (planned)
+### Immigration policy and enforcement briefs
 
 Scope agreed: **A + B + help links**. Out of scope: **C** (real-time sightings).
 
@@ -101,21 +191,85 @@ Tasks (estimated ≈ 3.5–4.5 h of technical work):
 - [ ] 4. Docs: PRD and SDD scope and limits (30 min).
 - [ ] 5. External review by an immigrant legal-aid organization before any public launch (days, outside the tech team).
 
-## 9. Extend beyond Miami-Dade (Broward first)
+## Delivery history
 
-Feasible: the code is config-driven. Miami-Dade is hardcoded only in `CONFIG_PATH`, the first line of `SYSTEM_PROMPT`, and the context line sent to Claude. The cache key already includes `city_id`.
+### December 14, 2026
 
-Broward sources found (2026-12-12):
-- County: `broward.org` (has `/Closures` and `/emergency/AllHazards`).
-- FDOT District 4: `d4fdot.com` (lane closures by Broward zone).
-- Cities: `fortlauderdale.gov` (dated traffic advisories, incl. G20), `hollywoodfl.org`, `hallandalebeachfl.gov`, `oaklandparkfl.gov`.
-- Shared with Miami-Dade: NWS (`weather.gov`), FPL, regional news (NBC6, Local10, WSVN, CBS Miami).
-- Not confirmed yet: `sheriff.org` (BSO), `sun-sentinel.com`, `ppines.com`, `coralsprings.gov`.
+- [x] Upper-right four-element filter, shared topics, filtered board requests and per-element marker statuses.
+- [x] Source cards with Tavily alone, optional Claude summaries and visible request errors.
+- [x] One Python class per file, shared `keys` module, and separate test doubles.
+- [x] Verified the live Doral brief, both offline replays and 118 tests.
 
-Design decision needed: regional notices that span counties (e.g. G20 Turnpike closures, published on `miamidade.gov`) are rejected in a Broward brief because the host is not approved for Broward. Option: allow neighbor-county domains as "regional" evidence with their own county scope.
+<details>
+<summary>Earlier starter alignment and Miami-Dade pilot checklist</summary>
 
-Tasks (estimated ≈ 2–2.5 h):
-- [ ] 1. Code: `--city` flag (`miami` default), load `fourforces/<city>.json`, take county name/state from config in `SYSTEM_PROMPT` and the Claude context line (30–45 min).
-- [ ] 2. `fourforces/broward.json`: neighborhoods (Fort Lauderdale, Hollywood, Hallandale Beach, Oakland Park, Pembroke Pines, Coral Springs…), domains per topic, NWS zones, lookup links (45 min incl. verifying the unconfirmed domains).
-- [ ] 3. Tests: Broward A1 variant (county scope label), Miami-Dade host rejected in a Broward brief (or accepted as regional, per decision), `--city` validation (30 min).
-- [ ] 4. Docs: PRD/SDD pilot scope, READMEs (20 min).
+These are historical decisions. The current [code layout](RESEARCH_SDD.md#5-code-layout-and-operating-limits) supersedes the original single-file plan.
+
+#### 1. Simplify the code layout
+
+- [x] Replace the five-module plan (`contracts.py`, `search.py`, `synthesize.py`, `brief.py`, `tests/`) with one script: `fourforces/brief.py`.
+- [x] Inside `brief.py`, keep clear sections: models → config loading → Tavily search → Claude synthesis → template fallback → CLI.
+- [x] Mirror `quickstart/claude.py`: reuse its `check_env()` and `explain()` patterns, `DEFAULT_MODEL = "claude-sonnet-5-5"`, `--model` flag, `rich` output.
+- [x] Expose an importable helper, like `ask()` in the quickstart: `brief(topic, area=None, lang="en") -> dict`.
+- [x] Keep `fourforces/miami.json` as the only config file.
+
+#### 2. Add the folder README
+
+- [x] Create `fourforces/README.md` with the same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, "Extending it".
+- [x] Commands to document:
+  - `uv run fourforces/brief.py --topic road_closures --area doral --lang es`
+  - `uv run fourforces/brief.py --topic heat --lang en --json`
+  - `uv run fourforces/brief.py --topic storms --no-claude` (source cards only)
+
+#### 3. Align Tavily usage with the skill
+
+- [x] Change `search_depth` from `"basic"` to `"advanced"` in the code and in [RESEARCH_SDD.md](RESEARCH_SDD.md) R2 (matches `quickstart/claude.py` and `.agents/skills/tavily-search/SKILL.md`; costs 2 credits).
+- [x] Re-read `.agents/skills/tavily-sdk/SKILL.md` and `references/search.md` before writing the search code.
+- [x] Use `include_usage=True` to print credits per run.
+- [x] Map Tavily errors (`InvalidAPIKeyError`, `UsageLimitExceededError`, timeouts) to `search_state = "unavailable"` with a plain message.
+
+#### 4. Keep tests small
+
+- [x] One file, `fourforces/test_brief.py`, covering A1–A8 with mocked Tavily and Claude responses.
+- [x] One fixtures file, `fourforces/fixtures.json`, including the G20 Doral closures (Dec 12–16, 2026) as a real-world case.
+- [x] Add pytest with `uv add --dev pytest`; run with `uv run pytest -q fourforces`.
+
+#### 5. Update the docs
+
+- [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 5: replace the five-file table with the single-script layout above.
+- [x] [RESEARCH_SDD.md](RESEARCH_SDD.md) section 6: test command becomes `uv run pytest -q fourforces`.
+- [x] [RESEARCH_PRD.md](RESEARCH_PRD.md) "Starting point": mention `fourforces/` as a third folder alongside `quickstart/` and `langchain-deepagents/`.
+- [x] [README.md](README.md) "Where to start" table: add a `fourforces/` row and a run example.
+- [x] `.env.example`: add optional `ANTHROPIC_MODEL=` (no values committed).
+
+#### 6. Open questions
+
+- [x] Ask Enrique whether older FourForces code exists elsewhere. Answer: no older code; `fourforces/brief.py` is the implementation.
+- [x] Confirm `miami.gov` and `fl511.com` return results through Tavily. Result (2026-12-12): `fl511.com` only returns live list pages (`/List/Alerts`) → removed from search domains, kept as lookup link. `miami.gov` is indexed but returned no road-closure notices in news mode → kept, low yield; consider `general` mode or extra City of Miami sources.
+- [x] ~~Confirm the full list of NWS forecast zones for Miami-Dade.~~ Dropped: zones are not used by the code (only `FLZ173` verified).
+- [x] Decide whether the FastAPI endpoint stays a stretch goal. Decision: it stays optional.
+
+#### 7. Search and summary caching
+
+- [x] 10-minute cache (PRD milestone 4): reuse the Tavily search and the Claude summary for identical requests; keep the original search time and re-check notice expiry on every hit.
+
+#### 7b. Miami-Dade close-out (2026-12-12)
+
+- [x] Show conflicting reports (⚠ marker + note) — PRD P0.
+- [x] Show provider outcome, latency, cache and usage per run — SDD section 5.
+- [x] Regenerate `fourforces/demo.json` with the current code.
+- [x] Live-test all six topics. Fixes from the test: irrelevant results now end as `no_match`; `cbsnews.com` limited to `/miami`; `jobs.miamidade.gov` excluded; Claude told to skip off-topic evidence; Tavily timeout 10 → 20 s.
+- [x] Media check: `miamiherald.com` and `elnuevoherald.com` return nothing in Tavily → removed. Added `telemundo51.com`, `univision.com/local/miami-wltv`, `wlrn.org`.
+- [x] Water topics: `coastal_flooding`, `boil_water`, `beach_water_quality` (sources verified, lifted-notice rule, tests, live run → `no_match` today, as expected).
+- [x] Guard against tavily-python's silent keyless mode when `TAVILY_API_KEY` is missing (→ `unavailable`).
+- [x] Security pass: strip terminal escapes/bidi from untrusted text, escape all rendered fields (incl. `--replay`), tag-safe evidence JSON, http(s)-only URLs, segment-exact path prefixes, drop invented links/emails/phones, secret scan of repo and history (clean). 10 security tests.
+- [x] CI/CD: GitHub Actions (`.github/workflows/ci.yml`) runs `uv sync --locked`, the offline tests and a `--replay` smoke test on Python 3.11 and 3.13 on every push and PR (no secrets needed).
+- [x] Graphical view, option A: `--html FILE` writes a static HTML report (status badge with icon + label, findings with citation links, source cards, light/dark, CSP with no scripts, all text escaped). Option B done: `--board` runs every topic in parallel and writes a four-column board (Air/Water/Fire/Land) with Google Maps links per card (to the first finding's place, else the area) and per finding. `matched` is informational blue, never the status green. Option C done in the web app: Leaflet + OpenStreetMap map with the 35 areas, click to pick, result color per area (static reports keep map links).
+- [x] Board visuals (3 steps): (1) topics with findings first, empty topics collapsed in `<details>`, page label once; (2) cards show finding count, first-sentence headline, "latest: publisher · 2 days ago", blue emphasis vs. muted empty cards, map link only where there are findings; (3) force symbols 💨💧🔥⛰️ next to each name. Mobile: 1 column under 420 px.
+- [x] Notice timeline ("When it applies" / "Cuándo aplica"): static inline SVG in every HTML brief and board section, one bar per finding over the days in its `applies_at` (else cited source published → stated end), dashed "today" line at generation time, hover via SVG `<title>` (no scripts), undated findings not drawn, window 7–45 days, ticks thinned under 640 px. Series blue validated in light (#257de0) and dark (#338ced).
+- [x] Web app (`fourforces/app.py` + `fourforces/web/`, mirroring the original project's `app.py` + `web/`): one page with area/topic/language, live progress over Server-Sent Events (Tavily hosts, then Claude), brief and board rendered with the report HTML, shareable `?run=` links, and a `?demo=1` mode that plays the 60-second video in one window.
+- [x] All 34 Miami-Dade municipalities in `miami.json` (28 added 2026-12-12), each with a verified official domain (home page title, or Tavily results from the city's own pages when the site blocks bots) and OpenStreetMap coordinates. Old domains kept where cities moved.
+- [x] NWS alerts from `api.weather.gov` (PRD P1): `nws_events` per topic in `miami.json`; point query per area, Florida alerts naming Miami-Dade for the county; official sources with their own end time (expire on their own, also on cached replays); skips tests, cancellations, expired and non-NWS URLs; failure is a note, not a state change; 10-minute cache per area; `NWS:` in the provider line; tests offline via `conftest.py`. Live 2026-12-12: works; only a Rip Current Statement was active (no topic maps it yet).
+- [x] Topic `rip_currents` (Water): NWS Rip Current Statement / High Surf / Beach Hazards alerts, Tavily over weather.gov + local media, lookup links to the NWS Miami surf zone forecast and Miami Beach Ocean Rescue. Live 2026-12-12 (Miami Beach, ES): `matched`, cited the active Rip Current Statement until Sun 13 Dec 7 PM.
+
+</details>

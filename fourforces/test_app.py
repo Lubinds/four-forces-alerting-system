@@ -4,37 +4,13 @@ from __future__ import annotations
 
 import json
 import socket
-import threading
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 
 import pytest
 
 import app
 import brief as ff
-from fakes import FakeClaude, FakeTavily
-from fakes.fixtures import CASES, claude_output, tavily_results
-
-
-@pytest.fixture
-def server(monkeypatch):
-    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-secret-value")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-secret-value")
-    case = CASES["A1_storm_geography"]
-    real_brief = ff.brief
-
-    def fake_brief(*args, **kwargs):  # Same code path, mocked providers.
-        kwargs.setdefault("tavily_client", FakeTavily(tavily_results(case)))
-        kwargs.setdefault("claude_client", FakeClaude(claude_output(case)))
-        return real_brief(*args, **kwargs)
-
-    monkeypatch.setattr(app.ff, "brief", fake_brief)
-    monkeypatch.setattr(app, "CACHE", None)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{httpd.server_address[1]}"
-    httpd.shutdown()
 
 
 def get(url: str) -> tuple[int, dict, str]:
@@ -176,6 +152,9 @@ def test_vendored_leaflet_matches_the_official_hashes():
 def test_map_files_are_served_and_csp_allows_only_osm_tile_images(server):
     for path in ("/vendor/leaflet.js", "/vendor/leaflet.css"):
         assert get(server + path)[0] == 200
+    status, headers, _ = get(server + "/water-layer.mjs")
+    assert status == 200 and headers["Content-Type"].startswith("text/javascript")
+    assert get(server + "/fakes/water_layers.json")[0] == 404
     assert get(server + "/vendor/leaflet/LICENSE")[0] == 404  # Only the two whitelisted files.
     csp = get(server + "/")[1]["Content-Security-Policy"]
     assert "img-src 'self' data: https://tile.openstreetmap.org;" in csp

@@ -21,6 +21,9 @@ dependencies = [
 package = false
 
 [dependency-groups]
+browser = [
+    "playwright>=1.66.0",
+]
 dev = [
     "pytest>=9.2.0",
 ]

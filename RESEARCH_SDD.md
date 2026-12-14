@@ -1,20 +1,16 @@
-# FourForces Watch — Claude and Tavily hazard research specification
+# FourForces Watch technical specification
 
-Companion document: [Research PRD and how it relates to this specification](RESEARCH_PRD.md).
+[Product requirements](RESEARCH_PRD.md) · [Delivery plan](TODO.md) · [Local setup](fourforces/README.md#setup)
 
-**Status:** Proposed v1 · **Pilot:** Miami-Dade County · **Deliverable:** An on-demand, source-linked hazard brief in English or Spanish.
+Sections 1–6 describe the Miami-Dade pilot. [Section 7](#7-flood-map-design) covers the Water controls, [A9 and the planned map tests](#map-acceptance-tests). A9 uses sample polygons. Live flood boundaries and Broward coverage remain pending.
 
 ## 1. Product goal
 
-A resident should be able to select a neighborhood and ask, for example, **“Are any roads around Doral closed after the storm?”** FourForces Watch should show what relevant public agencies reported, when each source was published, and what remains unknown.
-
-Tavily finds relevant public notices. Claude summarizes the evidence in the resident’s selected language. The brief is informational: it cites sources and never issues its own alerts.
-
-**Scope decision:** v1 is a single script, [`fourforces/brief.py`](fourforces/brief.py), in its own folder next to `quickstart/` and `langchain-deepagents/`. It follows the pattern in [`quickstart/claude.py`](quickstart/claude.py) and the repo rule in [AGENTS.md](AGENTS.md): short, hackable, one script showing one idea. Unlike the quickstart, Claude gets **no tools**: the script runs one Tavily search, then asks Claude for one structured summary. Searches run on demand. The outage topic covers electric power. A FastAPI endpoint and web page are stretch goals.
+A resident can request a source-linked hazard brief or board for a Miami-Dade area in English or Spanish. The application searches on demand, validates the evidence and can ask Claude for a structured summary. The model receives no tools. Code resolves every citation to a known source. The interface preserves uncertainty and states that the product is a summary of public sources.
 
 ## 2. Coverage
 
-The “four forces” group the topics. Air, Water, Fire and Land are labels for the brief, not separate data pipelines.
+The element filter groups topics by the `forces` array in [miami.json](fourforces/miami.json). A full board lists each topic once under its first element. A filtered board includes every topic carrying the selected element, including secondary memberships.
 
 | Research topic | Force | What the brief can report |
 |---|---|---|
@@ -24,35 +20,39 @@ The “four forces” group the topics. Air, Water, Fire and Land are labels for
 | Smoke | Air, Fire | Air-quality readings and smoke advisories. Attribute poor air quality to a particular fire only when a source makes that connection. |
 | Power outages | Land | Utility or emergency-management reports for the requested area. Customer counts and restoration estimates require an attributable update and timestamp. |
 | Road closures | Land | Transportation or local-government notices with road, segment, direction and effective period when available. A news report of flooding supports a flooding report. Closure status requires a closure notice. |
-| Coastal flooding | Water | NWS coastal flood advisories and king-tide flooding without a storm. Preserve the advisory window and affected shoreline. |
+| Coastal flooding | Water | NWS coastal flood statements, advisories, watches and warnings, storm surge watches and warnings, and reports of king-tide flooding. Preserve the notice type, time window and affected shoreline. |
 | Boil water | Water | Precautionary boil water notices from the county, utilities (North Miami, North Miami Beach) or the Department of Health, including the area served and when the notice was rescinded. |
 | Beach water quality | Water | DOH-Miami-Dade swim advisories (enterococcus) and sargassum updates. A later notice that lifts an advisory sets the current status. |
-| Rip currents | Water | NWS Rip Current Statements, High Surf and Beach Hazards alerts for the coast. Preserve the alert window and the coastal zones; link the NWS Miami surf zone forecast and Ocean Rescue. |
+| Rip currents | Water | NWS Rip Current Statements, High Surf and Beach Hazards alerts for the coast. Preserve the alert window and the coastal zones. Link the NWS Miami surf zone forecast and Ocean Rescue. |
 
 ## 3. Interface and contract
 
-The user picks a topic, a configured neighborhood or county-wide scope, and a language. The code builds the query from the city, jurisdiction, topic and approved publishers in the city config.
+### Web app
 
-**CLI (v1):**
+Run `uv run fourforces/app.py` from the repo root. The standard-library HTTP server binds to `127.0.0.1:8000` by default. The [single page](fourforces/web/index.html) loads [app.js](fourforces/web/app.js), vendored Leaflet and OpenStreetMap tiles.
+
+| Request | Behavior |
+|---|---|
+| `GET /api/config` | County name, areas with point coordinates, topic memberships, labels, symbols and provider presence flags. |
+| `GET /api/brief?topic=storms&area=doral&lang=en` | One brief. The server streams `step` events followed by `result` or `error`. The demo can bypass the cache with `fresh=1`. |
+| `GET /api/board?area=doral&lang=es&force=water` | Search only the selected element's topics. Stream `topic` progress with a filtered total, then `result` or `error`. Omit `force` for all topics. |
+
+The web API uses Server-Sent Events for brief and board requests. A successful result contains structured `data` and escaped `html`. A board contains its scope, area, language, generation time, topic memberships and a `briefs` dictionary keyed by topic. A failed topic can be marked unavailable while the other topics complete.
+
+Page links accept `area`, `topic`, `lang` and `force`. Omit the area in an API call for the whole county. The page defaults to Doral and accepts `area=` for the county. Selecting an element narrows a loaded full board locally. An incomplete board must never be presented as complete. Only explicit searches, `run=brief`, `run=board` and the live demo initiate provider work.
+
+### CLI and Python
 
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es
-uv run fourforces/brief.py --topic heat --lang en --json      # county-wide, raw JSON
-uv run fourforces/brief.py --topic storms --no-claude         # Tavily source cards only
-uv run fourforces/brief.py --topic smoke --model claude-opus-5-5
+uv run fourforces/brief.py --topic heat --lang en --json
+uv run fourforces/brief.py --topic storms --no-claude
+uv run fourforces/brief.py --board --area doral --lang es --html board.html
 ```
 
-From Python, as with `ask()` in the quickstart: `from brief import brief; brief("road_closures", area="doral", lang="es")` returns the response as a dict.
+From the repo root, import `brief` and `board` from `fourforces.brief`. The CLI board runs all topics. The web app applies the requested element before calling `board()`.
 
-**HTTP (stretch):** `POST /api/research/brief` wraps the same `brief()` helper with the same fields:
-
-```json
-{
-  "topic": "road_closures",
-  "neighborhood_id": "doral",
-  "language": "en"
-}
-```
+### Brief response
 
 | Response field | Contract |
 |---|---|
@@ -62,44 +62,47 @@ From Python, as with `ask()` in the quickstart: `from brief import brief; brief(
 | `findings[]` | Each finding has text, a kind such as `observation`, `forecast`, or `reported_notice`, its geographic scope, applicable time and one or more evidence IDs. |
 | `sources[]` | Code-assigned evidence ID, publisher, title, URL, publication time when known, retrieval time, and expiry when the notice states one. |
 | `limitations[]`, `generated_by` | Explain material gaps or conflicting reports. Identify the Claude model used, or `template` when the fallback rendered the brief. |
+| `usage` | Provider-specific latency, credits, token counts, cache hits or error information when available. |
 
-The output displays the source beside each finding. If the search succeeds with zero matching notices, it says **“No matching closure notice found for Doral as of [time]. Current road status is unknown.”** If the search fails, it says **“Closure search unavailable.”**
+`matched` can represent available sources without a generated summary. The UI labels those results **Sources found**. A successful search with no relevant evidence yields `no_match`. A failed search yields `unavailable` unless eligible NWS evidence supports the brief. Both leave current conditions uncertain. The CLI uses `disabled` for `--no-web`.
 
 ## 4. Processing and evidence requirements
 
 | ID | Requirement |
 |---|---|
-| **R1 · Validate scope** | Accept only configured topics, neighborhood IDs and languages. Reject invalid input before calling either provider. |
-| **R2 · Search approved sources** | Call `TavilyClient.search` with a code-built query (under 400 characters), topic-specific `include_domains`, `search_depth="advanced"` (as in `quickstart/claude.py` and the `tavily-search` skill; 2 credits per search), `max_results=5`, `include_answer=False`, `include_raw_content=False` and `include_usage=True`. Use `topic="news"` and `time_range` where the topic config asks for it, so results carry a publication date. Store publisher domains, jurisdiction names and freshness windows in the city config. Validate returned hosts and deduplicate before synthesis. Map Tavily errors (invalid key, usage limit, timeout) to `search_state="unavailable"`. Media entries may carry a path prefix (`cbsnews.com/miami`) and `excluded_hosts` (e.g. `jobs.miamidade.gov`) are never evidence. If Claude finds no finding about the topic, the state becomes `no_match`. Read [`.agents/skills/tavily-sdk/SKILL.md`](.agents/skills/tavily-sdk/SKILL.md) and [`references/search.md`](.agents/skills/tavily-sdk/references/search.md) before writing this code. |
-| **R2b · NWS alerts** | For topics with `nws_events` in the city config (storms, heat, wildfire, smoke, coastal flooding), fetch active alerts from `api.weather.gov/alerts/active` (no key; a User-Agent naming the app): `point=lat,lon` for an area, or `area=FL` filtered to alerts whose `areaDesc` names the county. Keep only `status=Actual`, not cancelled, not ended, with an `api.weather.gov` URL and a configured event name. Each alert becomes an `official` source (publisher `weather.gov`, scope = `areaDesc`, `expires_at` = `ends` or `expires`) numbered after the Tavily sources. An active alert makes the brief `matched`; it expires on its own, also on cached replays. An NWS failure adds a limitation and never changes the search state. Cached 10 minutes per area. |
-| **R3 · Establish relevance** | A notice describing an active condition must name the correct jurisdiction and show that it applies at the requested time. Retrieval time alone cannot establish that. An undated utility outage-map page may appear as a lookup link only. An expired closure notice cannot establish either a current closure or a reopening. |
-| **R4 · Synthesize with Claude** | Send the selected language, normalized evidence and code-assigned IDs to the Messages API (`claude-sonnet-5-5` by default, as in `quickstart/claude.py`). Request schema-constrained findings via structured outputs. Treat retrieved text as quoted source material and give the model no tools. Claude returns evidence IDs, and the code resolves the links. |
-| **R5 · Validate before display** | Reject unknown IDs, missing citations and invalid output shapes. Render consequential details such as closure state, customer counts and restoration times from source-backed fields. If two current sources disagree, display both attributed reports and mark the conflict. |
-| **R6 · Inform, never alert** | Label every brief as a summary of public sources with links to the originals. The brief must not contain safety instructions (for example “evacuate”) unless a cited source gives them, and then attributes them to that source. The code enforces this after Claude responds: a finding with an instruction (evacuate, shelter in place, boil water, do not drive; EN/ES) that none of its cited sources contains is dropped. |
-| **R7 · Untrusted text** | Web text, model output and `--replay` files are untrusted. Strip control and bidi-override characters (terminal escapes can fake links or clear the screen) at ingestion and before display, and escape all `rich` markup. Escape `<`, `>` and `&` in the evidence JSON so source text cannot close `<evidence>`. Accept only `http(s)` URLs; path-scoped domains match whole path segments. Drop any finding with a link, email or phone number that its cited sources do not contain. Keys stay in `.env` (git-ignored) and are never printed. |
+| R1 · Validate scope | Accept only configured topic, area, language and board element values. Validate before provider calls. Keep county-wide evidence labeled at county scope. |
+| R2 · Search approved sources | Build a query under 400 characters. Use `TavilyClient.search` with topic-specific `include_domains`, `search_depth="advanced"`, `max_results=5`, `include_answer=False`, `include_raw_content=False` and `include_usage=True`. Apply configured `topic` and `time_range`. Verify returned hosts, excluded hosts, path prefixes, timestamps and duplicates before synthesis. Invalid keys, exhausted credits and timeouts are failures. |
+| R2b · NWS alerts | For storms, heat, wildfire, smoke, coastal flooding and rip currents, request active alerts for the selected point or filter Florida alerts by the county in `areaDesc`. Keep actual, uncancelled, unexpired events with configured names and an `api.weather.gov` source URL. Use `ends` or `expires` for the end time. A failed NWS check adds a limitation. Today the fetcher keeps alert properties and discards geometry. |
+| R3 · Relevance | Check jurisdiction and the effective time of each notice. Retrieval time alone cannot establish a current condition. Undated sources are lookup links only. An expired closure establishes neither closure nor reopening. A report of flooding cannot establish road closure. |
+| R4 · Synthesis | Supply language, normalized evidence and code-assigned IDs to Claude. Request structured output and treat retrieved text as quoted evidence. Claude has no tools. The app resolves citation links. |
+| R5 · Validate output | Reject unknown IDs, missing citations or invalid output shapes. Fall back to source cards when synthesis fails. Preserve conflicting reports with attribution. A completed summary with no relevant findings yields `no_match`. |
+| R6 · Inform, never alert | Keep the public-source disclaimer. Drop unsupported safety instructions in English and Spanish. Attribute instructions to the source that issued them. |
+| R7 · Untrusted input | Strip control and bidirectional override characters, escape markup and delimit evidence JSON safely. Match allowed paths by whole segment, permit only HTTP(S) links and reject invented contact details. Treat saved replays as untrusted. Keep credentials server-side. |
+
+Follow the [Tavily SDK skill](.agents/skills/tavily-sdk/SKILL.md) and its [search reference](.agents/skills/tavily-sdk/references/search.md) before changing provider code.
 
 ## 5. Code layout and operating limits
 
-`fourforces/` follows the shape of `quickstart/` and `langchain-deepagents/`: one runnable script, its config, a README, and one test file.
+Follow [AGENTS.md](AGENTS.md). Keep one Python class per file. Import the shared `keys` module for credential access.
 
-| File | Purpose |
+| Location | Responsibility |
 |---|---|
-| `fourforces/brief.py` | The whole feature, in clearly marked sections: models → config loading → Tavily search and evidence checks → Claude synthesis and citation validation → EN/ES template fallback → CLI. Reuses `check_env()`, `explain()`, `DEFAULT_MODEL` and `rich` output from `quickstart/claude.py`. |
-| `fourforces/miami.json` | Neighborhoods, jurisdiction names, approved domains per topic, freshness windows. |
-| `fourforces/README.md` | Same shape as `quickstart/README.md`: what it does, required keys, `uv run` commands, “Extending it”. |
-| `fourforces/test_brief.py` | Offline acceptance tests A1–A8 with mocked Tavily and Claude responses. |
-| `fourforces/fixtures.json` | Mocked provider responses, including the real G20 Doral closures (Dec 12–16, 2026). |
+| [app.py](fourforces/app.py) and [web/](fourforces/web/) | Local server, static file allowlist, event streams, controls, map markers and result views |
+| [brief.py](fourforces/brief.py) | Scope, provider calls, validation, synthesis, rendering, concurrent boards and CLI |
+| [models/](fourforces/models/) | Separate `Brief`, `Finding` and `Source` dataclasses |
+| [miami.json](fourforces/miami.json) | County, 35 areas, domains, freshness windows, NWS events, topic memberships and links |
+| [keys.py](fourforces/keys.py) and [file_cache.py](fourforces/file_cache.py) | Startup configuration and the thread-safe local file cache |
+| [fakes/](fourforces/fakes/), [fixtures.json](fourforces/fixtures.json) and [conftest.py](fourforces/conftest.py) | Offline provider doubles, dated evidence and NWS isolation |
+| [test_brief.py](fourforces/test_brief.py), [test_app.py](fourforces/test_app.py) and [test_examples.py](fourforces/test_examples.py) | Evidence rules, reports, streams, element filtering and documented examples |
 
-The repo [README](README.md) lists `fourforces/` in its “Where to start” table.
-
-- **Configuration.** Use the existing `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` in `.env`, and add an optional `ANTHROPIC_MODEL` to `.env.example`. `--model` overrides it, as in the quickstart. With Tavily alone, show validated source cards. With Claude alone, label web search disabled and state that no evidence is available. Never print key values.
-- **Dependencies.** Add test tooling with `uv add --dev pytest`. Add `fastapi` and `uvicorn` only if the HTTP stretch goal is built.
-- **Pilot limits.** One Tavily request and one Claude request per uncached brief. Cap the Tavily call at 20 seconds (`SEARCH_TIMEOUT_S`; live advanced searches took 5–8 s and one hit 10 s) and Claude at 60 seconds (`CLAUDE_TIMEOUT_S`). Cache searches for 10 minutes by scope, topic and a policy hash of the topic config and approved domains, in `fourforces/.cache.json` (git-ignored; `--no-cache` skips it). Cache the validated Claude output by evidence snapshot, language and model. Failed searches are never cached. Notice expiry is re-checked against the current time on every cache hit.
-- **Visibility and cost.** Print provider outcome, latency, cache hit and usage per run (`include_usage=True` on Tavily, `usage` on Claude responses). Map key and credit errors to one plain line, as `explain()` does in the quickstart.
+- **Credentials.** `keys.load()` reads the repo's ignored `.env`. The web app requires `TAVILY_API_KEY` for live searches and uses `ANTHROPIC_API_KEY` when available. The CLI accepts `--no-claude` for source cards. Its `--model` flag overrides `ANTHROPIC_MODEL` and the default `claude-sonnet-5-5`. Never print credentials.
+- **Calls.** An uncached topic makes one advanced Tavily search and, when configured and supported by evidence, one Claude synthesis request. The timeouts are 20 and 60 seconds respectively. Eligible topics also check NWS. Report actual usage, latency, cache hits and provider failures.
+- **Caching.** [FileCache](fourforces/file_cache.py) uses a 10-minute window in the ignored `fourforces/.cache.json`. Search keys include city, scope, topic and a policy hash. Synthesis keys use the evidence snapshot, scope, topic, prompt, language and model. NWS uses the point and area ID. Keep original search times and recheck expiry on cache hits. Failed searches are never cached.
+- **Map.** The browser loads scripts from the server and allows OpenStreetMap tile images. Marker colors describe the last search per area and element. Each label also reports the outcome in words. Static HTML reports keep external map links and load no scripts.
 
 ## 6. Acceptance tests
 
-All acceptance tests run offline with `fourforces/fixtures.json` and mocked provider responses: `uv run pytest -q fourforces` (after `uv add --dev pytest`).
+Run `uv sync` once, then `uv run pytest -q fourforces`. The tests use provider doubles and local HTTP servers. [CI](.github/workflows/ci.yml) also replays the saved brief and board on Python 3.11 and 3.13.
 
 | Test | Given | Required result |
 |---|---|---|
@@ -112,116 +115,66 @@ All acceptance tests run offline with `fourforces/fixtures.json` and mocked prov
 | **A7 · Failure and cost** | Missing keys, zero matches, a provider timeout, a Tavily credit error, or a repeat request within the cache window | Each condition produces its specified state. The repeat request makes no new provider calls. |
 | **A8 · Inform, never alert** | A notice mentions a shelter, and Claude’s draft adds “evacuate now” without a source | The unsourced instruction is rejected. The shelter detail appears attributed to its publisher. |
 
-## 7. Delivery sequence and definition of done
+## 7. Flood map design
 
-1. **Specify the contracts first.** Add the models section of `brief.py`, `miami.json`, `fixtures.json` and `test_brief.py` for A1–A8. Run the CLI with template output and mocked search before connecting providers.
-2. **Integrate Tavily.** Implement config-driven searches, publisher and jurisdiction checks, date handling, caching and source cards.
-3. **Integrate Claude.** Add structured multilingual output, citation validation, time limits and the deterministic fallback.
-4. **Demo.** Write `fourforces/README.md`, add the row to the repo README, run the Doral walkthrough live, show usage per run, and (stretch) serve the same brief over HTTP.
+**M1 complete.** Each Water switch has a separate [WaterLayer](fourforces/web/water-layer.mjs) and Leaflet GeoJSON group. Both sit below the area markers. Inland notices use solid lines and coastal notices use dashed lines. The page displays update times in Miami time. Leaving Water removes both groups from the map while retaining each switch's preference.
 
-**Done** means A1–A8 pass with `uv run pytest -q fourforces`, a reviewer can trace each displayed finding to its source and time, and a Miami-Dade resident can distinguish a reported hazard, a search with no match and an unavailable search in their selected language.
+[`updateWaterLayer(id, snapshot)`](fourforces/web/app.js) accepts `flood` or `coastal` with a feature collection and an `updatedAt` timestamp. A failed refresh passes `null` and clears only the affected layer's shapes while preserving its last successful timestamp. A9 supplies [test polygons](fourforces/fakes/water_layers.json) from the test process. They stay outside the server allowlist. [M2](TODO.md#phase-1) will connect the live feed.
 
-Orginal file structure
+### Planned map layers
 
+```mermaid
+flowchart TD
+    C["County and map extent<br/>M5 adds Broward"] --> W["M1 · Water layer controls"]
+    W --> N["M2 · NWS notices"]
+    W --> F["M3 · FEMA zones"]
+    W --> S["M6 · Street reports"]
+    N --> V{"Current notice with valid geometry?"}
+    V -- Yes --> A["Warning boundary and expiry"]
+    V -- "Current but no boundary" --> T["Text with source and scope"]
+    V -- "Expired or cancelled" --> X["Remove from active view"]
+    F --> R["M4 · Zone code, effective date and legend"]
+    S --> P{"Fresh and precisely located?"}
+    P -- Yes --> O["Dated observation marker or segment"]
+    P -- "Fresh but ambiguous" --> T
+    P -- Stale --> X
+    A --> M["Separate Leaflet layers on OpenStreetMap"]
+    R --> M
+    O --> M
 ```
-├── __pycache__
-│   └── app.cpython-314.pyc
-├── adapters
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── air
-│   ├── base.py
-│   ├── fire
-│   ├── land
-│   ├── nws.py
-│   └── water
-├── AGENTS.md
-├── app.py
-├── cities
-│   ├── _template.yaml
-│   └── miami.yaml
-├── core
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── arcgis.py
-│   ├── auth.py
-│   ├── city.py
-│   ├── http.py
-│   ├── schema.py
-│   └── sentry.py
-├── DELIVERY.md
-├── demo
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── demo_mode.py
-│   ├── images
-│   └── sources.yaml
-├── deploy
-│   └── huggingface-space-README.md
-├── DEPLOY.md
-├── detect
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── grok.py
-│   └── messages.py
-├── Dockerfile
-├── docs
-│   ├── DEMO.md
-│   ├── RESEARCH_PRD.md
-│   └── RESEARCH_SDD.md
-├── forces
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── air.py
-│   ├── base.py
-│   ├── engine.py
-│   ├── fire.py
-│   ├── land.py
-│   └── water.py
-├── LICENSE
-├── MEMORY.md
-├── PLAN.md
-├── pytest.ini
-├── README.md
-├── render.yaml
-├── requirements.in
-├── requirements.txt
-├── research
-│   ├── __init__.py
-│   ├── __pycache__
-│   ├── brief.py
-│   ├── contracts.py
-│   └── evidence.py
-├── ROADMAP.md
-├── scripts
-│   ├── __init__.py
-│   ├── check_feeds.py
-│   ├── classify_image.py
-│   └── record_demo.py
-├── skills
-│   └── fourforces-watch
-├── tests
-│   ├── __pycache__
-│   ├── conftest.py
-│   ├── fixtures
-│   ├── test_air.py
-│   ├── test_arcgis.py
-│   ├── test_auth.py
-│   ├── test_core.py
-│   ├── test_dashboard.py
-│   ├── test_fire.py
-│   ├── test_grok.py
-│   ├── test_land.py
-│   ├── test_refresh.py
-│   ├── test_research_contracts.py
-│   ├── test_research.py
-│   ├── test_sentry.py
-│   ├── test_upstream.py
-│   └── test_water.py
-├── TO-DO.md
-└── web
-    ├── app.js
-    ├── index.html
-    ├── login.html
-    └── style.css
-```
+
+**M1 · Layer controls.** Under Water, expose independent switches as sources become available. Keep the area, zoom, language and current brief stable. Hide Water overlays on leaving the element. Loading geographic data must not initiate a Tavily search or Claude summary. Keep layer visibility and fetch status independent of `search_state`. Show the last successful update and distinguish loading, available, empty, missing coverage, stale and unavailable. A failed layer must leave unrelated layers and the brief usable.
+
+**M2 · Warnings.** Extend [the NWS fetcher](fourforces/brief.py) to retain source geometry before reducing responses to properties. Use the county view for map coverage. A single area point or the brief's capped source list cannot represent all county warnings. Reuse R2b for the flood-related event types in `storms` and `coastal_flooding`. Deduplicate by official ID, preserve the actual event name and original scope, and remove expired or cancelled events on refresh and cache reads. A valid alert without a usable boundary remains readable in text. Never draw an approximate warning polygon from a point or county name.
+
+**M3–M4 · Risk zones and legend.** Verify the FEMA dataset, permissions, attribution and coverage before integrating it. Request only the visible geography and cache by dataset version, county and extent or tile. Retain the source zone code and effective date. Render known codes with labels and distinguishable patterns, including in overlapping views. Identify missing coverage and unknown codes explicitly. A zone must never generate an active warning, observation or closure.
+
+**M5 · County selection.** Start with Miami-Dade and add Broward in Phase 3. Resolve county identifiers through a server-side registry of approved configurations. Default existing links and CLI commands to Miami-Dade. Use the selected county for prompt context, publishers, search terms, point lookup, county-wide alerts, layer requests and all caches. Clear old markers and results on a county change and ignore late responses from earlier selections. Only retain regional evidence when the approved source explicitly covers the requested geography.
+
+**M6 · Street observations.** Verify each county's data access, timestamps, update cadence, reuse terms and geographic precision. Require a source and observation time. Map only fresh, verifiable points or segments within the stated jurisdiction. Deduplicate repeated observations, keep ambiguous locations in text and remove expired reports from the current layer. Keep conflicting evidence attributed and evaluate closures separately under R3.
+
+### Data shared by the layers
+
+| Field group | Proposed behavior |
+|---|---|
+| Identity and scope | Stable source ID, layer type, selected county and original geographic scope. Keep separate identifiers for overlapping notices, zones and observations. |
+| Evidence and time | Publisher, official or approved source link and retrieval time. Preserve the notice end time, dataset effective date or observation time according to layer type. Never substitute retrieval time for these fields. |
+| Geometry | Validate geometry type, coordinate order and bounds before drawing. Retain polygon holes and multipart shapes. Omit unverifiable geometry and disclose the limitation. |
+| Display and failure | Escape popup text and validate links under R7. Use an English and Spanish text equivalent for each visual cue. Scope failures to the affected layer and surface stale or incomplete coverage. |
+
+Keep provider credentials behind the existing server boundary. Use only approved geographic sources. Verify data delivery against the current same-origin connection policy and tile allowlist before enabling any new source.
+
+### Map acceptance tests
+
+[A9](fourforces/test_water_map.py) runs in headless Chrome at 1280 px in light mode and 360 px in dark mode. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A10–A14 remain planned.
+
+| Case | Fixture or action | Expected result |
+|---|---|---|
+| A9 · M1 | Toggle a Water layer, change language, simulate one layer failure and leave Water | The view and area persist. A failed layer leaves other layers and briefs usable. Leaving Water hides its overlays. Paid provider call counts stay unchanged. |
+| A10 · M2 | Supply an active flood polygon twice, a valid text-only notice, a cancellation, an expired cached event and a failed refresh | One current polygon appears with source and expiry. Text-only evidence stays visible. Cancellation and expiry remove active shapes. Failure is distinguishable from an empty response. |
+| A11 · M3 | Load multipart zones, a hole, malformed coordinates, a new dataset version and missing coverage | Valid shapes and codes survive. The new version replaces stale data. Invalid or absent coverage never implies low risk. |
+| A12 · M4 | Overlap a warning and a mapped zone, include an unknown code and toggle each overlay | The legend, popup and text alternatives identify each layer and its dates. Unknown codes remain explicit. Toggling one layer preserves the other. |
+| A13 · M5 | Switch counties during a request, reuse an area name, open an old link, supply an invalid county and a regional notice | No cross-county results or cache collisions. Old links retain Miami-Dade. Invalid scope stops before retrieval. Regional evidence retains the publisher's scope. |
+| A14 · M6 | Submit the same report twice, an ambiguous road, a stale report, an undated report and a separate closure notice | Only the fresh, located report maps once. A closure appears only for the matching official segment, direction and time. |
+
+For each phase, use offline fixtures for provider and geometry cases. Check the single-page controls, source links and legend with a keyboard, in both languages, in light and dark themes and at mobile and desktop widths. Record progress in the [delivery checklist](TODO.md#phase-1).

@@ -1,0 +1,33 @@
+{
+  "description": "Synthetic test shapes only. These areas and times do not represent real warnings.",
+  "flood": {
+    "type": "FeatureCollection",
+    "updatedAt": "2000-01-15T15:00:00Z",
+    "features": [
+      {
+        "type": "Feature",
+        "id": "test-inland",
+        "properties": { "event": "Test inland flood", "sample": true },
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [[[-80.39, 25.80], [-80.34, 25.80], [-80.36, 25.84], [-80.39, 25.80]]]
+        }
+      }
+    ]
+  },
+  "coastal": {
+    "type": "FeatureCollection",
+    "updatedAt": "2000-01-15T15:05:00Z",
+    "features": [
+      {
+        "type": "Feature",
+        "id": "test-coastal",
+        "properties": { "event": "Test coastal flood", "sample": true },
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [[[-80.15, 25.77], [-80.12, 25.77], [-80.12, 25.81], [-80.15, 25.81], [-80.15, 25.77]]]
+        }
+      }
+    ]
+  }
+}

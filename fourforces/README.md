@@ -1,8 +1,32 @@
 # FourForces Watch (Miami-Dade)
 
-A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanish. Built on [`quickstart/claude.py`](../quickstart/claude.py), following [`RESEARCH_PRD.md`](../RESEARCH_PRD.md) and [`RESEARCH_SDD.md`](../RESEARCH_SDD.md).
+Use the [single-page app](#4-web-app) or the CLI to check public reports for a Miami-Dade area or the whole county. English and Spanish briefs link findings to their sources. FourForces Watch is informational and never issues official alerts.
 
-**Inform, never alert:** each brief summarizes public sources and links every claim to one. It is never an official alert.
+[Setup](#setup) · [Water filter](#checking-flood-notices-today) · [Map roadmap](../TODO.md#flood-map-roadmap) · [Requirements](../RESEARCH_PRD.md) · [Specification](../RESEARCH_SDD.md)
+
+## Checking flood notices today
+
+1. Start the [local server](#4-web-app) and open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). This link starts no search.
+2. Pick **coastal flooding** for coastal flood and storm surge notices, or **storm** for flood and flash flood watches and warnings. Choose **Get brief** to check one topic. **View board · 5 topics** checks the full Water group.
+3. Open the cited notice to check its scope and dates. A colored dot shows the latest search outcome for an area. It cannot determine conditions on a particular street.
+4. For road closures, choose **Land → road closure**. Look for a current official notice covering the relevant segment and direction.
+
+The **Water layers** panel above the map has separate switches for floods and flash floods, and for coastal flooding and storm surge. Use **Tab** to focus a switch and **Space** to toggle it. Toggling keeps the area, map view and current brief in place and starts no search. Leaving Water hides both overlays. Returning restores the selected layers. Choices persist across language and filter changes until you reload.
+
+The controls are connected to Leaflet. The live warning feed is pending, so selecting a layer currently shows **Unavailable**. **No updates yet** means the layer has never received data. The [A9 browser test](#tests) uses sample boundaries that the local app never serves.
+
+### Planned map features
+
+| Available today | Planned addition |
+|---|---|
+| Water filters the menu, results and board. Its switches control two independent Leaflet layers. | The rest of [Phase 1](../TODO.md#phase-1) adds live warnings and draws boundaries where available. |
+| OpenStreetMap shows 35 selectable area markers | [Phase 2](../TODO.md#phase-2) adds FEMA flood-risk zones, source dates and a bilingual legend. |
+| Miami-Dade areas and county-wide briefs | [Phase 3](../TODO.md#phase-3) adds Broward and a county selector. |
+| Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
+
+Mapped risk, active warnings, observed flooding and road closures answer [different questions](../RESEARCH_PRD.md#resident-problem). A missing report leaves current conditions unknown.
+
+## Project files
 
 | File | What's inside |
 |---|---|
@@ -10,6 +34,8 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 | `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
+| `web/water-layer.mjs`, `test_water_layer.mjs` | Water layer state, localized status and time, and offline tests. Synthetic shapes in `fakes/water_layers.json` are available only to tests. |
+| [test_water_map.py](test_water_map.py) | A9 browser checks with the local app, real Leaflet and mock providers |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `test_brief.py`, `fixtures.json` | Offline acceptance tests A1–A8, security, cache, HTML, board, timeline |
@@ -19,34 +45,28 @@ A source-linked hazard brief for a Miami-Dade neighborhood, in English or Spanis
 
 ## How it works
 
+The diagram follows one live topic after the app validates the request. Each topic in a board follows the same steps. The [technical specification](../RESEARCH_SDD.md#4-processing-and-evidence-requirements) describes provider failures, expiry and citations.
+
 ```mermaid
 flowchart TD
-    A["CLI or Python<br/>topic · area · lang"] --> B{"Valid topic, area<br/>and language?<br/>(miami.json)"}
-    B -- no --> X["Error: lists the valid choices"]
-    B -- yes --> C{"Same search cached<br/>in the last 10 min?"}
-    C -- yes --> E
-    C -- no --> D["Tavily search<br/>approved domains only<br/>news · advanced · 20 s timeout<br/>+ active NWS alerts"]
-    D -- error or no key --> U["search_state = unavailable<br/>(status unknown, not 'nothing found')"]
-    D -- results --> E["Evidence checks<br/>host allowlist · freshness · dedupe<br/>strip control and bidi chars"]
-    E -- nothing left --> N["search_state = no_match<br/>+ official lookup links"]
-    E -- "evidence S1..Sn" --> F["Claude, no tools<br/>structured JSON output<br/>60 s timeout"]
-    F --> G{"Every finding cites<br/>a real source ID?"}
-    G -- "no, or Claude fails" --> T["Template fallback<br/>plain source cards"]
-    G -- yes --> H["Post-checks<br/>remove unsourced safety advice<br/>and invented contacts · expiry · conflicts"]
-    H -- no relevant findings --> N
-    H -- findings --> M["search_state = matched"]
-    M --> O["Output"]
-    T --> O
-    N --> O
-    U --> O
-    O --> O1["Terminal (rich)"]
-    O --> O2["--json<br/>SDD contract"]
-    O --> O3["--html<br/>report · board · timeline"]
+    A["Validated topic, area and language"] --> B{"Search cached?"}
+    B -- Yes --> C["Reuse evidence and original search time"]
+    B -- No --> D["Tavily search and evidence checks"]
+    C --> E["Include eligible active NWS alerts"]
+    D --> E
+    E --> F{"Usable evidence?"}
+    F -- No --> G{"Did the search fail?"}
+    G -- Yes --> H["Search unavailable"]
+    G -- No --> I["No match · status unknown"]
+    F -- Yes --> J{"Claude enabled?"}
+    J -- No --> K["Source cards"]
+    J -- Yes --> L["Generate or reuse a cited summary"]
+    L -- "Failure or invalid citations" --> K
+    L -- "No relevant findings" --> I
+    L -- "Validated findings" --> M["Findings and sources"]
 ```
 
-For storms, heat, wildfire, smoke, coastal flooding and rip currents, active **National Weather Service alerts** (`api.weather.gov`, no key needed) join the evidence as official sources with their own end time: a point query for the area, or Florida alerts naming Miami-Dade for the whole county. An active alert makes the brief `matched` even if Tavily finds nothing, and it drops out by itself when it ends. If the NWS can't be reached, the brief says so and carries on.
-
-With `--board`, the same pipeline runs for all 10 topics in parallel, and the results are grouped by force (Air, Water, Fire, Land).
+The app checks National Weather Service (NWS) alerts for storms, heat, wildfire, smoke, coastal flooding and rip currents. For a selected area it checks one point. For a whole-county request it checks Florida alerts naming Miami-Dade. It excludes expired alerts on read and discloses failed NWS checks. The current app keeps the text and timing of the alert.
 
 ## Setup
 
@@ -97,9 +117,9 @@ uv run fourforces/app.py            # http://127.0.0.1:8000
 
 Pick an area using the menu or a map marker. In the upper-right **All elements** menu, choose **Air**, **Water**, **Fire** or **Land**. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
 
-**Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. The map keeps all 35 areas selectable and uses Leaflet with OpenStreetMap tiles. A marker's label describes its latest search result for the selected element.
+**Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. All 35 area markers stay selectable.
 
-- [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water) opens the filtered page without starting a search.
+- [See how to check flood notices](#checking-flood-notices-today) using the Water filter.
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
 - `http://127.0.0.1:8000/?demo=1` plays the 60-second video demo in the same window (see [`video/README.md`](video/README.md)).
 
@@ -130,7 +150,7 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 
 | State | Meaning | What the resident sees |
 |---|---|---|
-| `matched` | Approved sources with relevant, cited findings | Findings + sources (blue "i": information, not good news) |
+| `matched` | Available evidence | Cited findings or **Sources found** when only source cards are available. Blue indicates information. |
 | `no_match` | Nothing relevant from approved sources | "Current status is unknown" + official lookup links |
 | `unavailable` | The search failed (timeout, key, limit) | "Search unavailable", never "no notices" |
 | `disabled` | `--no-web` | Templates only |
@@ -138,8 +158,10 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 ### From Python
 
 ```python
-import sys; sys.path.insert(0, "fourforces")
-from brief import board, brief, render_html
+from fourforces import keys
+from fourforces.brief import board, brief, render_html
+
+keys.load()
 
 data = brief("road_closures", area="doral", lang="es")  # dict, SDD response contract
 html = render_html(data)                                 # self-contained page
@@ -149,12 +171,14 @@ everything = board("doral", "es")                        # all topics, grouped b
 ## Tests
 
 ```bash
-uv run pytest -q fourforces                     # all tests, offline (no keys, no network)
+uv run pytest -q fourforces                     # core tests, no external services
+uv run --group browser pytest -q fourforces     # include A9 with Google Chrome installed
 uv run pytest -q fourforces/test_examples.py    # only the guide examples below
 uv run pytest -q fourforces -k timeline         # tests whose name matches
+node --test fourforces/test_water_layer.mjs     # Water layer tests with Node.js, no npm install
 ```
 
-CI (`.github/workflows/ci.yml`) runs the tests and the replay smoke tests on Python 3.11 and 3.13 after every push.
+[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9. To repeat just that check, run `uv run --group browser pytest -q fourforces/test_water_map.py`. Playwright uses the installed Google Chrome at desktop and mobile widths. It blocks external requests and loads two synthetic polygons directly into the test page. The test checks that both switches, language changes and a failed refresh leave the provider call counts unchanged after the initial mock brief. [A10–A14](../RESEARCH_SDD.md#map-acceptance-tests) remain planned.
 
 ### Writing a test
 
@@ -233,5 +257,7 @@ To add an acceptance case with relative dates (e.g. "published 2 hours ago"), ad
 
 ## Extending it
 
-- **Another city:** copy `miami.json`, change the neighborhoods and domains, and pass it as `brief(..., city=json.load(...))`.
-- **A new topic:** add an entry under `topics` in `miami.json` (domains, freshness, force) and a label in `TOPIC_LABELS`, then add a test.
+- **Map layers** follow the [planned data and display rules](../RESEARCH_SDD.md#planned-map-layers). Keep current warnings, mapped risk and observed flooding independent.
+- **Another county** needs verified sources, county-aware prompts, cache isolation and interface changes. [Phase 3](../TODO.md#phase-3) tracks these changes for Broward.
+- **A new topic** needs a `topics` entry in `miami.json`, labels in `TOPIC_LABELS` and tests for each element membership.
+- **Python modules** follow [AGENTS.md](../AGENTS.md). Keep one class per file and use `import keys` for credentials in the scripts. Browser configuration contains only presence flags.

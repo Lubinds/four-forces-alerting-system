@@ -6,12 +6,15 @@
 // ?demo=1 plays the 60-second video demo in this one window: Space starts, → skips ahead, Esc stops.
 // ?area=…&topic=…&lang=…&run=brief|board opens a result directly.
 
-"use strict";
+import { WaterLayer, createWaterOverlay, layerDescription } from "./water-layer.mjs";
 
 const UI = {
   es: {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
+    waterLayers: "Capas de agua", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
+    waterHelp: "Los límites en vivo aún no están disponibles. Consulta los avisos en el resumen.",
+    waterLines: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
@@ -20,6 +23,9 @@ const UI = {
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
+    waterLayers: "Water layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
+    waterHelp: "Live boundaries aren’t available yet. Check the brief for notices.",
+    waterLines: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
@@ -85,6 +91,31 @@ function fillTopics() {
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
   $(".element-filter").classList.toggle("active", Boolean(selected));
   text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.board);
+  renderWaterLayers();
+}
+
+const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
+
+// Accept a county snapshot independently of the brief and board. A failed
+// refresh passes null. The switches themselves never request data.
+export function updateWaterLayer(id, snapshot) {
+  waterLayers[id].receive(snapshot);
+  renderWaterLayers();
+}
+
+function renderWaterLayers() {
+  const panel = $("#water-layers");
+  panel.hidden = $("#force").value !== "water";
+  for (const control of panel.querySelectorAll("[data-layer]")) {
+    const id = control.dataset.layer;
+    const layer = waterLayers[id];
+    // Always reconcile the map, including when leaving Water.
+    MAP.overlays[id]?.(layer, !panel.hidden);
+    control.checked = layer.visible;
+    text($(`#${id}-status`), layerDescription(layer, state.lang));
+  }
+  const available = Object.values(waterLayers).some((layer) => layer.status === "available");
+  text($("#water-help"), UI[state.lang][available ? "waterLines" : "waterHelp"]);
 }
 
 function selectionChanged(move = false) {
@@ -103,7 +134,7 @@ function selectionChanged(move = false) {
 
 // Same status colors as the reports; the tooltip always says the status in words too.
 const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#dc3c3d", disabled: "#8a8a8a" };
-const MAP = { view: null, markers: {}, status: {} };
+const MAP = { view: null, markers: {}, status: {}, overlays: {} };
 
 function initMap() {
   if (!window.L) return; // Without Leaflet the menus still do everything.
@@ -114,6 +145,10 @@ function initMap() {
     referrerPolicy: "strict-origin-when-cross-origin", // OSM's tile policy asks for a referrer.
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a>',
   }).addTo(view);
+  view.createPane("water");
+  for (const id of Object.keys(waterLayers)) {
+    MAP.overlays[id] = createWaterOverlay(L, view, id);
+  }
   for (const area of state.config.areas) {
     const marker = L.circleMarker([area.lat, area.lon]).addTo(view);
     marker.on("click", () => {
@@ -124,6 +159,7 @@ function initMap() {
     MAP.markers[area.id] = marker;
   }
   MAP.view = view;
+  renderWaterLayers();
   refreshMap({ move: true });
 }
 
@@ -467,6 +503,11 @@ async function start() {
     selectionChanged();
   }));
   initMap();
+  $("#water-layers").addEventListener("change", (event) => {
+    const control = event.target;
+    waterLayers[control.dataset.layer].visible = control.checked;
+    renderWaterLayers();
+  });
   $("#force").addEventListener("change", () => { fillTopics(); selectionChanged(); });
   $("#area").addEventListener("change", () => selectionChanged(true));
   $("#topic").addEventListener("change", () => selectionChanged());

@@ -1,12 +1,17 @@
 """Shared test setup: no test ever calls api.weather.gov. Tests that need alerts pass `nws_client=`."""
 
 import sys
+import threading
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
+import app  # noqa: E402
 import brief  # noqa: E402
+from fakes import FakeClaude, FakeTavily  # noqa: E402
+from fakes.fixtures import CASES, claude_output, tavily_results  # noqa: E402
 
 REAL_FETCH_NWS = brief.fetch_nws_alerts
 
@@ -27,3 +32,34 @@ def no_live_nws(monkeypatch):
 
     monkeypatch.setattr(brief, "fetch_nws_alerts", fake)
     return calls
+
+
+@pytest.fixture
+def web_clients():
+    """Per-test providers with call counts shared by every request to the local server."""
+    case = CASES["A1_storm_geography"]
+    return FakeTavily(tavily_results(case)), FakeClaude(claude_output(case))
+
+
+@pytest.fixture
+def server(monkeypatch, web_clients):
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-secret-value")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-secret-value")
+    tavily, claude = web_clients
+    real_brief = brief.brief
+
+    def fake_brief(*args, **kwargs):
+        kwargs.setdefault("tavily_client", tavily)
+        kwargs.setdefault("claude_client", claude)
+        return real_brief(*args, **kwargs)
+
+    monkeypatch.setattr(app.ff, "brief", fake_brief)
+    monkeypatch.setattr(app, "CACHE", None)
+    with ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as httpd:
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{httpd.server_address[1]}"
+        finally:
+            httpd.shutdown()
+            thread.join()

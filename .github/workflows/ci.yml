@@ -33,11 +33,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
 
-      - name: Install dependencies (from uv.lock)
-        run: uv sync --locked
+      - name: Install dependencies including browser tests (from uv.lock)
+        run: uv sync --locked --group browser
 
-      - name: Offline acceptance tests (A1–A8, security, cache)
-        run: uv run pytest -q fourforces
+      - name: Offline acceptance tests (A1–A9, security, cache)
+        run: uv run --locked --group browser pytest -q fourforces
+
+      - name: Offline Water layer tests
+        run: node --test fourforces/test_water_layer.mjs
 
       - name: Demo replay smoke test (no API calls)
         run: uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html

@@ -1,12 +1,12 @@
 # 60-second demo video
 
-The whole demo plays in **one browser window** (the web app's demo mode, `/?demo=1`), with cross-fades instead of tabs. The story goes: problem scene → the area and topic are picked → live progress (Tavily searching the listed official hosts, then Claude writing) → the brief fades in and scrolls to the timeline → the four forces board ("unknown" topics) → closing scene.
+The automated demo (`/?demo=1`) shows a Spanish road-closure brief for Doral, its timeline and the full four-element board in **one browser window**. For a separate recording of the current Water filter, see [Checking flood notices](#checking-flood-notices).
 
 ## Before recording
 
-1. `.env` has `ANTHROPIC_API_KEY` and `TAVILY_API_KEY` (the brief is searched live).
-2. Optional, less than 10 minutes before recording: `fourforces/video/demo.sh prep` pre-builds the board, so it's ready instantly. Without it, the board builds in the background during the first scenes.
-3. Do Not Disturb on. Microphone ready.
+1. Follow the [setup instructions](../README.md#setup) and configure both keys for the live demo. Opening demo mode requests the board in the background, even before you press **Space**. The recorded brief always runs a fresh search.
+2. Optionally run `fourforces/video/demo.sh prep` less than 10 minutes before recording to cache the board. This runs all 10 topics and may use provider credits.
+3. Turn on Do Not Disturb and check your microphone.
 
 ## Record
 
@@ -22,7 +22,7 @@ A Chrome window opens on the problem scene, with no tabs or address bar. Press *
 |---|---|---|
 | 0:00 (Space) | Problem scene, its cards fading in | "When there's a road closure, a heat wave, a flood or a fire in Miami, information is scattered across county, city and sheriff websites, often outdated, and mostly in English." |
 | 0:10 | Cross-fade to the app: Doral and *cierres de vías* get picked, the button is pressed | "Let me ask about road closures in Doral, in Spanish." |
-| 0:13 | **Tavily** step spins, and the approved hosts appear one by one (miamidade.gov, mdso.com, cityofdoral.com, fdot.gov…) | "Tavily searches only official sources in real time, like Miami-Dade County and the Sheriff, and drops anything outdated." |
+| 0:13 | **Tavily** step spins, and the approved hosts appear one by one (miamidade.gov, mdso.com, cityofdoral.com, fdot.gov…) | "Tavily searches public agencies and local news. We check dates and look for an official notice to confirm a closure." |
 | ~0:19 | **Claude** step spins, with a live timer | "Claude turns it into a short summary with dates and sources." |
 | ~0:35 | The brief fades in, then scrolls to the **Cuándo aplica** timeline | *(short pause: let the bars and dates speak)* |
 | ~0:45 | The four forces board: yellow "Sin avisos que coincidan: estado desconocido" cards | "And if there's no current information, it says so instead of making things up." |
@@ -32,5 +32,15 @@ The live Claude step takes 15–30 s. The demo waits for it, so the later times 
 
 ### Wording notes (accuracy)
 
-- **FL511** is not searched: the brief shows it as a "Consulta directamente" (check directly) link. The searched hosts appear on screen during the Tavily step.
-- Every brief says **"Not an official alert"**, so the script uses "summary" and "information" instead of "alert".
+- **FL511** appears as a "Consulta directamente" (check directly) link. The searched hosts appear on screen during the Tavily step.
+- Each brief includes a disclaimer in the chosen language. Describe it as a summary of public sources.
+
+## Checking flood notices
+
+For a manual walkthrough with the [local server](../README.md#4-web-app) running, open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). Changing the upper-right filter starts no search.
+
+1. Show the five Water topics. Use **Tab** and **Space** to toggle a Water layer. Switch to Air and back to Water to show the saved preference. Explain that the live boundary feed is pending. Select **coastal flooding** or **storm** and press **Get brief**.
+2. Show the source, scope and dates if a notice is available. If there is no match or a search fails, show the actual status and explain what remains unknown.
+3. Point out that each dot represents an area's search result. The pilot presents warning details in text.
+
+Record the [planned flood map walkthroughs](../../RESEARCH_PRD.md#delivery-and-release-criteria) as their [phases](../../TODO.md#flood-map-roadmap) ship. Label any sample data used in a recording. The automated script continues to cover Doral road closures.

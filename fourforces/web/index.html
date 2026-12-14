@@ -22,7 +22,7 @@
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
       <path d="M3 5h18l-7 8v5l-4 2v-7z"/>
     </svg>
-    <select id="force" aria-controls="topic map result" disabled></select>
+    <select id="force" aria-controls="topic water-layers map result" disabled></select>
   </label>
 </header>
 
@@ -35,6 +35,31 @@
   </section>
 
   <section class="map-panel" aria-label="Map">
+    <div id="water-layers" role="group" aria-labelledby="water-title" aria-describedby="water-help" hidden>
+      <div class="water-intro">
+        <strong id="water-title">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">
+            <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+          </svg>
+          <span data-i18n="waterLayers"></span>
+        </strong>
+        <span class="meta" id="water-help" data-i18n="waterHelp"></span>
+      </div>
+      <label class="water-option">
+        <input type="checkbox" role="switch" data-layer="flood" aria-labelledby="flood-label" aria-describedby="flood-status">
+        <span>
+          <span id="flood-label" data-i18n="flood"></span>
+          <span id="flood-status" class="meta" role="status"></span>
+        </span>
+      </label>
+      <label class="water-option">
+        <input type="checkbox" role="switch" data-layer="coastal" aria-labelledby="coastal-label" aria-describedby="coastal-status">
+        <span>
+          <span id="coastal-label" data-i18n="coastal"></span>
+          <span id="coastal-status" class="meta" role="status"></span>
+        </span>
+      </label>
+    </div>
     <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
     <p id="map-hint" class="meta map-hint" data-i18n="map_hint"></p>
   </section>
@@ -113,6 +138,6 @@
 </div>
 
 <script src="/vendor/leaflet.js"></script>
-<script src="/app.js"></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

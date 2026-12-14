@@ -1,14 +1,44 @@
-# Tavily Agent Starter
+# FourForces Watch
 
 [![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
 
-A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
+FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. The Miami-Dade pilot covers 35 areas and 10 topics in English and Spanish. Residents can check the original sources and see what remains unknown.
 
-Every example runs the same agent two ways: without web access, then with Tavily search and extract tools wired in. The whole point is to give you a clean base you can clone, run in two minutes, and fork into whatever you're building.
+[Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md)
 
-## Setup (10 minutes)
+## Run FourForces locally
 
-You need two keys and [uv](https://docs.astral.sh/uv/).
+From an existing checkout with [uv](https://docs.astral.sh/uv/) installed, run the following commands.
+
+```bash
+uv sync
+uv run fourforces/app.py
+```
+
+Open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). The map and filter work without keys. Live searches use `TAVILY_API_KEY`. Add `ANTHROPIC_API_KEY` for Claude summaries. Keep both in the repo's `.env` and restart the server after changes.
+
+The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Water includes coastal flooding and storms. Its two [layer switches](fourforces/README.md#checking-flood-notices-today) control separate Leaflet overlays and remember your choices while the page is open. The [browser test](fourforces/README.md#tests) uses sample polygons. Live boundaries are pending. Area dots show search results, and flood notices appear in briefs.
+
+## Flood map roadmap
+
+**Phase 1 is underway.** The original estimates are **11–19 engineering hours** for the first two phases and **31–57 hours** for all four, assuming suitable data is available. See [measured times and remaining work](TODO.md#phase-1-time-tracking).
+
+| Phase | What it adds |
+|---|---|
+| [1 · Quick wins](TODO.md#phase-1) | Water layers tested with sample data. Active National Weather Service boundaries are next. |
+| [2 · Flood-risk map](TODO.md#phase-2) | FEMA zone polygons with a bilingual, color-coded legend |
+| [3 · County coverage](TODO.md#phase-3) | Broward alongside Miami-Dade on the same page |
+| [4 · Street reports](TODO.md#phase-4) | Dated flooding observations at verified locations, separate from road closure notices |
+
+See the [ranked work items](TODO.md#quick-win-ranking) for complexity, estimates and quick-win coefficients. The [dependency diagram](TODO.md#dependencies) shows why the legend follows the FEMA layer.
+
+## Tavily starter examples
+
+The project builds on the [Tavily](https://tavily.com) agent starter. The original quickstart scripts and Deep Agents notebook remain available for experimenting with web search and extraction.
+
+### Starter setup
+
+The Claude examples use two keys and [uv](https://docs.astral.sh/uv/).
 
 1. **Claude API key:** create one in the [Anthropic Console](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`. At a Build Day, claim your event credits first with the link your host shares, then create the key in that same Console organization.
 2. **Tavily API key:** sign up free at [app.tavily.com](https://app.tavily.com/) → `TAVILY_API_KEY`. At a Build Day, redeem the event code your host gives you for extra credits.
@@ -16,13 +46,13 @@ You need two keys and [uv](https://docs.astral.sh/uv/).
 4. **Clone and install:**
 
    ```bash
-   git clone https://github.com/lakshyaag-tavily/tavily-hackathon-starter
-   cd tavily-hackathon-starter
+   git clone https://github.com/Lubinds/four-forces-alerting-system.git
+   cd four-forces-alerting-system
    uv sync
-   cp .env.example .env    # paste both keys
+   cp -n .env.example .env    # preserve a configured .env
    ```
 
-5. **Smoke test:** you should see a cited answer.
+5. Set `TAVILY_API_KEY` and `ANTHROPIC_API_KEY` in `.env`. Run the smoke test and check that the answer cites its sources.
 
    ```bash
    uv run quickstart/claude.py "What shipped in AI this week?"
@@ -38,7 +68,7 @@ No Claude credits yet? One working key per team is enough: pair with a teammate 
 |---|---|---|
 | [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
 | [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
-| [`fourforces/`](fourforces/) | **FourForces Watch**: source-linked Miami-Dade hazard briefs (storms, heat, wildfire, smoke, outages, road closures, coastal flooding, boil water, beach water quality) in EN/ES. One Tavily search over approved agencies + one structured Claude summary with validated citations | Our Build Day project (Track 3 · Ready for Anything). Try `uv run fourforces/brief.py --topic road_closures --area doral --lang es`. Usage guide, workflow diagram and test examples: [`fourforces/README.md`](fourforces/README.md) |
+| [`fourforces/`](fourforces/) | English and Spanish hazard briefs, four-element board and interactive map | [Run the app, replay a saved brief or write a test](fourforces/README.md) |
 | [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
 
 More to try once `.env` is ready:
@@ -55,25 +85,24 @@ uv run jupyter lab langchain-deepagents/tavily_agent.ipynb
 uv run quickstart/agent.py --compare
 ```
 
-## FourForces Watch: how it works
+## FourForces search flow
 
-Source-linked hazard briefs for Miami-Dade neighborhoods, in English or Spanish. One Tavily search over approved public agencies, then one structured Claude summary where every finding must cite a source. It informs, it never alerts.
+A filter change updates the page locally. A brief searches one topic. A web board searches all topics in the selected element, including shared topics. The CLI board covers all 10 topics.
 
 ```mermaid
-flowchart LR
-    A["topic · area · lang"] --> B["Tavily search<br/>approved domains only"]
-    B -- "search fails" --> U["unavailable<br/>status unknown"]
-    B --> C["Evidence checks<br/>allowlist · freshness · dedupe"]
-    C -- "nothing left" --> N["no_match<br/>+ official lookup links"]
-    C --> D["Claude, no tools<br/>structured JSON"]
-    D --> E{"Every finding cites<br/>a real source?"}
-    E -- no --> T["Fallback:<br/>plain source cards"]
-    E -- yes --> M["matched<br/>cited findings"]
-    M --> O["Terminal · JSON · HTML<br/>report · board · timeline"]
-    T --> O
-    N --> O
-    U --> O
+flowchart TD
+    A["Choose an area and element"] --> B["Filter topics and existing results locally"]
+    B --> C["Get brief"]
+    B --> D["View board"]
+    C --> E["One topic"]
+    D --> F["Selected topics in parallel"]
+    E --> G["Check public sources and active alerts"]
+    F --> G
+    G --> H["Cited findings, source cards or an explanation of gaps"]
+    H --> I["Update results and marker status on the same page"]
 ```
+
+For detailed evidence checks and failure handling, see the [brief workflow](fourforces/README.md#how-it-works).
 
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es              # one brief
@@ -81,8 +110,6 @@ uv run fourforces/brief.py --board --area doral --lang es --html board.html     
 uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html     # offline demo, no keys
 uv run pytest -q fourforces                                                           # offline tests
 ```
-
-Full guide (detailed workflow, options, search states, test examples): [`fourforces/README.md`](fourforces/README.md).
 
 ## Using Tavily in your coding agent
 
