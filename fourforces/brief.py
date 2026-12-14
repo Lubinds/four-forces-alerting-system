@@ -962,7 +962,7 @@ def board(
 
 HTML_LABELS = {
     "en": {
-        "matched": "Notices found", "no_match": "No matching notice: status unknown",
+        "matched": "Notices found", "sources_found": "Sources found", "no_match": "No matching notice: status unknown",
         "unavailable": "Search unavailable: status unknown", "disabled": "Web search disabled",
         "findings": "Findings", "limitations": "What we don't know", "generated": "Generated",
         "searched": "Searched", "cached": "from cache", "expires": "ends", "published": "published",
@@ -976,7 +976,7 @@ HTML_LABELS = {
         "timeline_note": "Bars: days each finding applies, as stated in the cited notice. Line: the day this brief was generated. Findings without dates are not drawn.",
     },
     "es": {
-        "matched": "Avisos encontrados", "no_match": "Sin avisos que coincidan: estado desconocido",
+        "matched": "Avisos encontrados", "sources_found": "Fuentes encontradas", "no_match": "Sin avisos que coincidan: estado desconocido",
         "unavailable": "Búsqueda no disponible: estado desconocido", "disabled": "Búsqueda web desactivada",
         "findings": "Hallazgos", "limitations": "Lo que no sabemos", "generated": "Generado",
         "searched": "Búsqueda", "cached": "desde caché", "expires": "termina", "published": "publicado",
@@ -1170,6 +1170,11 @@ def render_timeline(data: dict) -> str:
     )
 
 
+def sources_only(data: dict) -> bool:
+    """A search match without synthesis provides sources, not a confirmed finding."""
+    return data["search_state"] == "matched" and data["generated_by"] == "template" and not data["findings"]
+
+
 def brief_parts(data: dict, heading: str = "h2") -> list[str]:
     """The body of one brief as HTML fragments (used by the single report and by the board)."""
     lang = data["language"]
@@ -1181,7 +1186,7 @@ def brief_parts(data: dict, heading: str = "h2") -> list[str]:
     parts = [
         f'<p class="label">{_h(t["label"])}</p>',
         f'<p><span class="status"><span class="dot{_ink(color)}" style="background:{color}" aria-hidden="true">{icon}</span>'
-        f'{_h(L.get(data["search_state"], data["search_state"]))}</span></p>',
+        f'{_h(L["sources_found"] if sources_only(data) else L.get(data["search_state"], data["search_state"]))}</span></p>',
         f'<p class="meta">{_h(L["generated"])}: {_h(when)}'
         + (f' · {_h(L["searched"])}: {_h(searched)}' if searched else "")
         + (f' ({_h(L["cached"])})' if data.get("cached") else "")
@@ -1310,7 +1315,7 @@ def render_board_html(b: dict) -> str:
     return html_page(f"FourForces Watch · {sub}", b["language"], sub, board_parts(b), wide=True)
 
 
-def board_parts(b: dict) -> list[str]:
+def board_parts(b: dict, *, selected_force: str | None = None) -> list[str]:
     """The board body as HTML fragments (used by the board page and by the web app)."""
     lang = b["language"]
     t, L = TEMPLATES[lang], HTML_LABELS[lang]
@@ -1320,14 +1325,14 @@ def board_parts(b: dict) -> list[str]:
 
     # Step 2: cards say what is happening, weigh more when they have findings, and show freshness.
     columns = []
-    for force in FORCES:
+    for force in ((selected_force,) if selected_force else FORCES):
         cards = []
         for topic, forces in b["forces"].items():
-            if not forces or forces[0] != force:
-                continue  # Each topic sits under its primary force; secondary forces are noted on the card.
+            if not forces or (force not in forces if selected_force else forces[0] != force):
+                continue  # Shared topics appear once on the full board and under either element when filtered.
             d = b["briefs"][topic]
             color, icon = STATUS_STYLE.get(d["search_state"], ("#8a8a8a", "–"))
-            label = L.get(d["search_state"], d["search_state"]).split(":")[0]
+            label = L["sources_found"] if sources_only(d) else L.get(d["search_state"], d["search_state"]).split(":")[0]
             has = bool(d["findings"])
             body = []
             if has:
@@ -1339,8 +1344,8 @@ def board_parts(b: dict) -> list[str]:
                     stamp = _local_time(latest["published_at"])[:10]
                     body.append(f'<p>{_h(L["latest"])}: {_h(latest["publisher"])} · <span title="{_h(stamp)}">{_h(ago)}</span></p>')
             also = [L[f] for f in forces[1:] if f in L]
-            if also:
-                body.append(f'<p>{_h(L["also"])}: {_h(", ".join(also))}</p>')
+            if also and not selected_force:
+                body.append(f'<p class="also">{_h(L["also"])}: {_h(", ".join(also))}</p>')
             if has:  # Empty cards skip the map link: the header already links to the area.
                 body.append(f'<p>{_map_link(_card_place(d, where), L["map"])}</p>')
             cards.append(
@@ -1351,7 +1356,7 @@ def board_parts(b: dict) -> list[str]:
             )
         # Step 3: a symbol per force, always next to its name and never in a status color.
         columns.append(
-            f'<div class="force"><h2><span aria-hidden="true">{FORCE_SYMBOLS[force]}</span> {_h(L[force])}</h2>{"".join(cards)}</div>'
+            f'<div class="force" data-force="{force}"><h2><span aria-hidden="true">{FORCE_SYMBOLS[force]}</span> {_h(L[force])}</h2>{"".join(cards)}</div>'
         )
 
     parts = [
@@ -1360,17 +1365,18 @@ def board_parts(b: dict) -> list[str]:
         f'<div class="grid">{"".join(columns)}</div>',
     ]
 
-    # Step 1: topics with findings first (most findings first); empty topics collapsed (no JavaScript).
-    topics = list(b["forces"])
-    with_findings = sorted((x for x in topics if b["briefs"][x]["findings"]), key=lambda x: -len(b["briefs"][x]["findings"]))
-    without = [x for x in topics if not b["briefs"][x]["findings"]]
+    # Keep source-only matches visible even when no summary was requested.
+    topics = [x for x, forces in b["forces"].items() if not selected_force or selected_force in forces]
+    expanded = [x for x in topics if b["briefs"][x]["findings"] or sources_only(b["briefs"][x])]
+    expanded.sort(key=lambda x: -len(b["briefs"][x]["findings"]))
+    without = [x for x in topics if x not in expanded]
 
     def section(topic: str) -> list[str]:
         d = b["briefs"][topic]
         body = [x for x in brief_parts(d, heading="h3") if 'class="label"' not in x]  # The page label is shown once.
         return [f'<section class="topic" id="{_h(topic)}"><h2>{_h(TOPIC_LABELS[topic][lang])}</h2>', *body, "</section>"]
 
-    for topic in with_findings:
+    for topic in expanded:
         parts += section(topic)
     if without:
         parts.append(f'<details class="empty-topics"><summary>{_h(L["empty_topics"])} ({len(without)})</summary>')

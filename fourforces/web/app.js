@@ -1,7 +1,7 @@
 // FourForces Watch web page. Talks to fourforces/app.py:
 //   GET /api/config               menus (areas, topics, labels)
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
-//   GET /api/board?area&lang         Server-Sent Events: topic… → result | error
+//   GET /api/board?area&lang&force   Server-Sent Events: topic… → result | error
 // Brief and board HTML come from the server, already escaped (the same code as the static reports).
 // ?demo=1 plays the 60-second video demo in this one window: Space starts, → skips ahead, Esc stops.
 // ?area=…&topic=…&lang=…&run=brief|board opens a result directly.
@@ -11,14 +11,16 @@
 const UI = {
   es: {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
-    step_search: "busca solo en fuentes oficiales aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
+    element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
+    step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
     map_hint: "Pulsa un punto para elegir la zona (o usa el menú Zona). Tras una consulta, el punto muestra el resultado.",
   },
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
-    step_search: "searches approved official sources only", step_synthesis: "writes a short summary with dates and cited sources",
+    element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
+    step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
     map_hint: "Click a dot to pick the area (or use the Area menu). After a search, the dot shows the result.",
@@ -27,7 +29,7 @@ const UI = {
 
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
-const state = { lang: params.get("lang") === "en" ? "en" : "es", config: null, source: null, busy: false };
+const state = { lang: params.get("lang") === "en" ? "en" : "es", config: null, source: null, busy: false, result: null };
 
 // ---------------------------------------------------------------- menus and language
 
@@ -42,7 +44,6 @@ function applyLanguage() {
   });
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
-  refreshMap();
 }
 
 function option(value, label) {
@@ -53,20 +54,49 @@ function option(value, label) {
 }
 
 function fillMenus() {
-  const area = $("#area"), topic = $("#topic");
-  const keepArea = area.value || "doral", keepTopic = topic.value || "road_closures";
+  const area = $("#area"), force = $("#force");
+  const keepArea = area.options.length ? area.value : params.get("area") ?? "doral";
+  const keepForce = force.options.length ? force.value : params.get("force");
   area.replaceChildren(option("", `${UI[state.lang].county} (${state.config.county})`),
     ...[...state.config.areas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => option(a.id, a.name)));
-  const labels = state.config.labels[state.lang];
-  topic.replaceChildren(...state.config.forces.map((force) => {
+  area.value = keepArea;
+  force.replaceChildren(option("", UI[state.lang].all), ...state.config.forces.map((f) => option(f, forceName(f))));
+  if (state.config.forces.includes(keepForce)) force.value = keepForce;
+  fillTopics();
+}
+
+function forceName(force) {
+  return `${state.config.symbols[force]} ${state.config.labels[state.lang][force]}`;
+}
+
+function fillTopics() {
+  const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
+  const keepTopic = topic.options.length ? topic.value : params.get("topic") || "road_closures";
+  const forces = selected ? [selected] : state.config.forces;
+  topic.replaceChildren(...forces.map((force) => {
     const group = document.createElement("optgroup");
-    group.label = `${state.config.symbols[force]} ${labels[force]}`;
-    state.config.topics.filter((x) => x.forces[0] === force)
-      .forEach((x) => group.append(option(x.id, x.labels[state.lang])));
+    group.label = forceName(force);
+    // Primary topics first. When filtering, include shared topics such as storms under Water.
+    const topics = state.config.topics.filter((x) => x.forces[0] === force);
+    if (selected) topics.push(...state.config.topics.filter((x) => x.forces.slice(1).includes(force)));
+    topics.forEach((x) => group.append(option(x.id, x.labels[state.lang])));
     return group;
   }));
-  area.value = keepArea;
-  topic.value = keepTopic;
+  if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
+  $(".element-filter").classList.toggle("active", Boolean(selected));
+  text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.board);
+}
+
+function selectionChanged(move = false) {
+  const force = $("#force").value;
+  $("#progress").hidden = true;
+  filterResult();
+  refreshMap({ move });
+  if (params.get("demo") === "1") return;
+  // A shared filter should never re-run a paid search when the page is refreshed.
+  const query = new URLSearchParams({ area: $("#area").value, topic: $("#topic").value, lang: state.lang });
+  if (force) query.set("force", force);
+  history.replaceState(null, "", `?${query}`);
 }
 
 // ---------------------------------------------------------------- map (Leaflet + OpenStreetMap tiles)
@@ -87,6 +117,7 @@ function initMap() {
   for (const area of state.config.areas) {
     const marker = L.circleMarker([area.lat, area.lon]).addTo(view);
     marker.on("click", () => {
+      if (state.busy) return;
       $("#area").value = area.id;
       $("#area").dispatchEvent(new Event("change"));
     });
@@ -96,20 +127,20 @@ function initMap() {
   refreshMap({ move: true });
 }
 
-function tooltip(area) {
+function tooltip(area, status) {
   const el = document.createElement("span"); // textContent: names never become HTML.
-  const status = MAP.status[area.id];
+  const label = status === "matched" && !state.config.keys.anthropic ? "sources_found" : status;
   el.textContent = status
-    ? `${area.name} · ${state.config.labels[state.lang][status].split(":")[0]}`
+    ? `${area.name} · ${state.config.labels[state.lang][label].split(":")[0]}`
     : area.name;
   return el;
 }
 
 function refreshMap({ move = false } = {}) {
   if (!MAP.view) return;
-  const selected = $("#area").value;
+  const selected = $("#area").value, force = $("#force").value;
   for (const area of state.config.areas) {
-    const marker = MAP.markers[area.id], status = MAP.status[area.id], isSel = area.id === selected;
+    const marker = MAP.markers[area.id], status = MAP.status[area.id]?.[force], isSel = area.id === selected;
     marker.setStyle({
       radius: isSel ? 11 : status ? 8 : 6,
       color: "#ffffff", // A white ring reads on light and dark tiles.
@@ -118,7 +149,7 @@ function refreshMap({ move = false } = {}) {
       fillOpacity: status || isSel ? 0.95 : 0.7,
     });
     if (isSel) marker.bringToFront();
-    marker.unbindTooltip().bindTooltip(tooltip(area), { permanent: isSel, direction: "top", offset: [0, -8] });
+    marker.unbindTooltip().bindTooltip(tooltip(area, status), { permanent: isSel, direction: "top", offset: [0, -8] });
   }
   if (!move) return;
   const area = state.config.areas.find((a) => a.id === selected);
@@ -126,14 +157,21 @@ function refreshMap({ move = false } = {}) {
   else MAP.view.flyToBounds(state.config.areas.map((a) => [a.lat, a.lon]), { padding: [24, 24], duration: 0.8 });
 }
 
-function markResult(area, searchState) {
+function markResult(area, data) {
   if (!area) return; // Whole county: no single dot.
-  MAP.status[area] = searchState;
+  // Remember the last result per element so switching filters never borrows an unrelated status.
+  const briefs = data.briefs || { [data.topic]: data };
+  const statuses = MAP.status[area] ??= {};
+  for (const force of ["", ...state.config.forces]) {
+    const states = state.config.topics
+      .filter((x) => briefs[x.id] && (!force || x.forces.includes(force)))
+      .map((x) => briefs[x.id].search_state);
+    if (states.length) statuses[force] = boardState(states);
+  }
   refreshMap();
 }
 
-function boardState(data) {
-  const states = Object.values(data.briefs).map((b) => b.search_state);
+function boardState(states) {
   if (states.includes("matched")) return "matched";
   return states.every((x) => x === "unavailable") ? "unavailable" : "no_match";
 }
@@ -147,7 +185,11 @@ function resetProgress(kind) {
   box.hidden = false;
   box.classList.toggle("is-board", kind === "board");
   box.querySelector(".steps").hidden = kind === "board";
+  box.querySelector('[data-step="synthesis"]').hidden = !state.config.keys.anthropic;
   box.querySelector(".board-progress").hidden = kind !== "board";
+  $("#empty").hidden = true;
+  state.result = null;
+  $("#result").replaceChildren();
   box.querySelectorAll(".steps li").forEach((li) => { li.className = ""; text(li.querySelector(".time"), ""); });
   box.querySelector(".hosts").replaceChildren();
   box.querySelector(".bar span").style.width = "0%";
@@ -215,26 +257,58 @@ function request(path, query, handlers) {
   });
 }
 
-function render(html) {
+function render({ html, data }) {
   const result = $("#result");
-  $("#empty").hidden = true;
+  state.result = { area: $("#area").value, data };
   result.classList.remove("show");
   result.innerHTML = html; // Server-rendered and escaped by brief.py (_h).
+  filterResult();
   void result.offsetWidth; // Restart the fade-in.
   result.classList.add("show");
+  markResult(state.result.area, data);
+}
+
+function filterResult() {
+  const result = $("#result"), last = state.result, force = $("#force").value;
+  const topics = new Set([...$("#topic").options].map((o) => o.value));
+  // A full board can be narrowed locally. Don't present a partial board as a complete one.
+  const show = last && last.area === $("#area").value && last.data.language === state.lang &&
+    (last.data.briefs ? [...topics].every((id) => last.data.briefs[id]) : last.data.topic === $("#topic").value);
+  result.hidden = !show;
+  $("#empty").hidden = Boolean(show);
+  if (!show || !last.data.briefs) return;
+
+  const grid = result.querySelector(".grid");
+  grid.classList.toggle("filtered", Boolean(force));
+  grid.querySelectorAll(".force").forEach((col) => {
+    col.querySelector("h2").hidden = Boolean(force) && col.dataset.force !== force;
+  });
+  grid.querySelectorAll(".card").forEach((card) => {
+    card.hidden = !topics.has(card.querySelector("h3 a").hash.slice(1));
+  });
+  result.querySelectorAll("section.topic").forEach((section) => { section.hidden = !topics.has(section.id); });
+  const details = result.querySelector(".empty-topics");
+  if (details) {
+    const count = details.querySelectorAll("section.topic:not([hidden])").length;
+    details.hidden = count === 0;
+    text(details.querySelector("summary"), `${state.config.labels[state.lang].empty_topics} (${count})`);
+  }
 }
 
 function fail(err) {
+  Object.values(timers).forEach(clearInterval);
+  $("#progress").hidden = true;
   const box = document.createElement("div");
   box.className = "error";
   box.textContent = `${UI[state.lang].error}: ${err.message}`;
+  $("#result").hidden = false;
   $("#result").replaceChildren(box);
+  $("#result").classList.add("show");
 }
 
 async function runBrief({ fresh = false } = {}) {
   setBusy(true);
   resetProgress("brief");
-  $("#result").replaceChildren();
   startStep("search");
   try {
     const query = { topic: $("#topic").value, area: $("#area").value, lang: state.lang };
@@ -243,8 +317,7 @@ async function runBrief({ fresh = false } = {}) {
       step: (s) => { startStep(s.step); if (s.hosts.length) showHosts(s.hosts); },
     });
     finishSteps(res.data);
-    render(res.html);
-    markResult(query.area, res.data.search_state);
+    render(res);
     return res;
   } catch (err) {
     fail(err);
@@ -254,7 +327,7 @@ async function runBrief({ fresh = false } = {}) {
 }
 
 function boardRequest() {
-  return request("/api/board", { area: $("#area").value, lang: state.lang }, {
+  return request("/api/board", { area: $("#area").value, lang: state.lang, force: $("#force").value }, {
     topic: (p) => {
       $("#progress .bar span").style.width = `${(100 * p.done) / p.total}%`;
       text($("#progress .count"), `${p.done}/${p.total}`);
@@ -265,13 +338,10 @@ function boardRequest() {
 async function runBoard() {
   setBusy(true);
   resetProgress("board");
-  $("#result").replaceChildren();
   try {
-    const area = $("#area").value;
     const res = await boardRequest();
     $("#progress").hidden = true; // The bar has done its job; the board starts right below the controls.
-    render(res.html);
-    markResult(area, boardState(res.data));
+    render(res);
     return res;
   } catch (err) {
     fail(err);
@@ -282,7 +352,7 @@ async function runBoard() {
 
 function setBusy(busy) {
   state.busy = busy;
-  document.querySelectorAll(".controls button, .controls select").forEach((el) => { el.disabled = busy; });
+  document.querySelectorAll(".controls button, .controls select, #force, .langs button").forEach((el) => { el.disabled = busy; });
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -324,11 +394,11 @@ function scrollTo(el) {
 async function demo() {
   document.body.classList.add("demo");
   // The board is fetched in the background so it is ready when the story gets there.
-  let boardHtml = null;
+  let boardResult = null;
   const boardReady = new Promise((resolve) => {
     // Fired after the brief starts, so the live brief keeps the progress panel.
     setTimeout(() => {
-      fetchBoardQuietly().then((html) => { boardHtml = html; resolve(); }, () => resolve());
+      fetchBoardQuietly().then((result) => { boardResult = result; resolve(); }, () => resolve());
     }, 0);
   });
 
@@ -343,6 +413,7 @@ async function demo() {
   }
   await scene("#scene-problem", 10);                        // 0:00 Problem
 
+  $("#force").value = "";
   state.lang = "es"; applyLanguage();                        // 0:10 "Let me ask… in Spanish."
   await pick($("#area"), "doral");
   await pick($("#topic"), "road_closures");
@@ -359,9 +430,9 @@ async function demo() {
 
   await boardReady;                                          // ~0:43 "unknown" topics on the board
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (boardHtml) {
+  if (boardResult) {
     $("#progress").hidden = true;
-    render(boardHtml);
+    render(boardResult);
   }
   await wait(7);
 
@@ -373,7 +444,7 @@ function fetchBoardQuietly() {
   return new Promise((resolve, reject) => {
     const query = new URLSearchParams({ area: "doral", lang: "es" });
     const source = new EventSource(`/api/board?${query}`);
-    source.addEventListener("result", (e) => { source.close(); resolve(JSON.parse(e.data).html); });
+    source.addEventListener("result", (e) => { source.close(); resolve(JSON.parse(e.data)); });
     source.addEventListener("error", () => { source.close(); reject(new Error("board")); });
   });
 }
@@ -388,17 +459,22 @@ document.addEventListener("keydown", (e) => {
 async function start() {
   state.config = await (await fetch("/api/config")).json();
   applyLanguage();
+  $("#force").disabled = false;
   document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {
     state.lang = b.dataset.lang;
     applyLanguage();
+    selectionChanged();
   }));
   initMap();
-  $("#area").addEventListener("change", () => refreshMap({ move: true }));
+  $("#force").addEventListener("change", () => { fillTopics(); selectionChanged(); });
+  $("#area").addEventListener("change", () => selectionChanged(true));
+  $("#topic").addEventListener("change", () => selectionChanged());
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
-  if (params.has("area")) { $("#area").value = params.get("area"); refreshMap({ move: true }); }
-  if (params.has("topic")) $("#topic").value = params.get("topic");
+  if (params.has("force") && params.get("force") !== $("#force").value) return;
+  if (params.has("area") && params.get("area") !== $("#area").value) return;
+  if (params.get("run") === "brief" && params.has("topic") && params.get("topic") !== $("#topic").value) return;
   if (params.get("demo") === "1") demo();
   else if (params.get("run") === "brief") runBrief();
   else if (params.get("run") === "board") runBoard();

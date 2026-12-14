@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import queue
 import sys
 import threading
@@ -21,10 +20,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from dotenv import find_dotenv, load_dotenv
-
-sys.path.insert(0, str(Path(__file__).parent))
-import brief as ff  # noqa: E402
+if __package__:
+    from . import brief as ff, keys
+else:  # uv run fourforces/app.py
+    import brief as ff
+    import keys
 
 WEB = Path(__file__).with_name("web")
 STATIC = {  # Only these files are served.
@@ -56,7 +56,7 @@ def config() -> dict:
         "symbols": ff.FORCE_SYMBOLS,
         "labels": ff.HTML_LABELS,
         "notice": {lang: ff.TEMPLATES[lang]["label"] for lang in ff.LANGUAGES},
-        "keys": {"tavily": bool(os.getenv("TAVILY_API_KEY")), "anthropic": bool(os.getenv("ANTHROPIC_API_KEY"))},
+        "keys": keys.status(),
     }
 
 
@@ -115,6 +115,7 @@ class Handler(BaseHTTPRequestHandler):
         fresh = query.get("fresh") == "1"  # The demo always searches live.
         data = ff.brief(
             topic, area, lang, city=CITY, cache=None if fresh else CACHE,
+            with_claude=bool(keys.anthropic()),
             on_step=lambda name: emit("step", {"step": name, "hosts": hosts if name == "search" else []}),
         )
         parts = [p for p in ff.brief_parts(data) if 'class="label"' not in p]  # The page header shows it once.
@@ -122,15 +123,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def run_board(self, query: dict, emit) -> dict:
         area, lang = self.params(query)
-        total = len(CITY["topics"])
+        force = query.get("force")
+        if force and force not in ff.FORCES:
+            raise ValueError(f"Unknown element '{force}'.")
+        # Restrict the search itself, including secondary elements, without mutating CITY.
+        topics = {t: cfg for t, cfg in CITY["topics"].items() if not force or force in cfg["forces"]}
+        total = len(topics)
         done = []
 
         def finished(topic: str, data: dict) -> None:
             done.append(topic)
             emit("topic", {"topic": topic, "state": data["search_state"], "done": len(done), "total": total})
 
-        b = ff.board(area, lang, city=CITY, cache=CACHE, on_topic=finished)
-        parts = [p for p in ff.board_parts(b) if 'class="label"' not in p]
+        b = ff.board(
+            area, lang, city={**CITY, "topics": topics}, cache=CACHE, on_topic=finished,
+            with_claude=bool(keys.anthropic()),
+        )
+        parts = [p for p in ff.board_parts(b, selected_force=force) if 'class="label"' not in p]
         return {"data": b, "html": "\n".join(parts)}
 
     def stream(self, work) -> None:
@@ -142,9 +151,8 @@ class Handler(BaseHTTPRequestHandler):
 
         def run() -> None:
             try:
-                missing = [k for k in ("TAVILY_API_KEY", "ANTHROPIC_API_KEY") if not os.getenv(k)]
-                if missing:
-                    raise RuntimeError(f"Missing {', '.join(missing)} in .env.")
+                if not keys.tavily():
+                    raise RuntimeError("Missing TAVILY_API_KEY in .env.")
                 emit("result", work(emit))
             except ValueError as exc:  # Unknown topic, area or language.
                 emit("error", {"message": str(exc)})
@@ -169,15 +177,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    load_dotenv(find_dotenv(usecwd=True) or Path(__file__).resolve().parents[1] / ".env")
+    keys.load()
     logging.getLogger("anthropic.lib.credentials._auth").setLevel(logging.ERROR)
     parser = argparse.ArgumentParser(description="FourForces Watch web app (local).")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
-    for key in ("TAVILY_API_KEY", "ANTHROPIC_API_KEY"):
-        if not os.getenv(key):
-            print(f"Warning: {key} is not set in .env; live briefs will show an error.", file=sys.stderr)
+    if not keys.tavily():
+        print("Set TAVILY_API_KEY in .env to enable live searches.", file=sys.stderr)
+    elif not keys.anthropic():
+        print("Tavily search enabled. Results will show sources without Claude summaries.", file=sys.stderr)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(f"FourForces Watch: http://127.0.0.1:{args.port}   (demo: http://127.0.0.1:{args.port}/?demo=1)")
     try:

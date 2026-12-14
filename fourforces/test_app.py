@@ -102,6 +102,49 @@ def test_board_stream_reports_each_topic(server):
     assert stream[-1][0] == "result" and 'class="grid"' in stream[-1][1]["html"]
 
 
+@pytest.mark.parametrize(("force", "topics"), [
+    ("air", {"storms", "smoke"}),
+    ("water", {"storms", "coastal_flooding", "boil_water", "beach_water_quality", "rip_currents"}),
+    ("fire", {"heat", "wildfire", "smoke"}),
+    ("land", {"power_outages", "road_closures"}),
+])
+def test_element_limits_board_searches_progress_and_cards(server, force, topics):
+    stream = events(get(f"{server}/api/board?area=doral&lang=es&force={force}")[2])
+    progress = [p for kind, p in stream if kind == "topic"]
+    assert len(progress) == len(topics) and {p["topic"] for p in progress} == topics
+    assert all(p["total"] == len(topics) for p in progress)
+    kind, result = stream[-1]
+    assert kind == "result" and set(result["data"]["briefs"]) == topics
+    html = result["html"]
+    assert html.count('class="force"') == 1 and f'data-force="{force}"' in html
+    assert ff.HTML_LABELS["es"][force] + "</h2>" in html
+    assert html.count('class="topic"') == len(topics)
+    for topic in topics:
+        assert html.count(f'href="#{topic}"') == 1 and f'id="{topic}"' in html
+    assert len(app.config()["topics"]) == len(ff.TOPIC_LABELS)
+
+
+def test_unknown_element_never_starts_a_search(server):
+    stream = events(get(server + "/api/board?force=ice")[2])
+    assert len(stream) == 1 and stream[0][0] == "error"
+    assert "Unknown element" in stream[0][1]["message"]
+
+
+def test_tavily_only_serves_sources_for_briefs_and_boards(server, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert json.loads(get(server + "/api/config")[2])["keys"] == {"tavily": True, "anthropic": False}
+    stream = events(get(server + "/api/brief?area=doral&topic=storms")[2])
+    assert [kind for kind, _ in stream] == ["step", "result"]
+    assert stream[0][1]["step"] == "search"
+    result = stream[-1][1]
+    assert result["data"]["generated_by"] == "template" and not result["data"]["findings"]
+    assert "Sources found" in result["html"] and 'class="source"' in result["html"]
+    kind, board = events(get(server + "/api/board?area=doral&force=air")[2])[-1]
+    assert kind == "result" and "Fuentes encontradas" not in board["html"]
+    assert all(d["generated_by"] == "template" for d in board["data"]["briefs"].values())
+    assert "Sources found" in board["html"] and "empty-topics" not in board["html"]
+
+
 def test_malformed_requests_get_400_and_the_server_keeps_working(server):
     host, port = server.removeprefix("http://").split(":")
     for garbage in (b"\x16\x03\x01\x02\x00\x01\x00\x01\xfc\x03\x03\r\n\r\n", b"GET / HTTP/9.9.9\r\n\r\n"):
