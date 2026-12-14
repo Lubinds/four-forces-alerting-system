@@ -1,6 +1,6 @@
 # FourForces Watch delivery plan
 
-**Next up · M2.1** — Retain National Weather Service boundary geometry for Miami-Dade. [All four M1 steps are complete](#phase-1-time-tracking). The independent Leaflet layers have passed A9 with synthetic polygons. The live feed is pending.
+**In progress · M2.1** — Started at 16:09:03 EST. Retain National Weather Service geometry and properties for Miami-Dade. [All four M1 steps are complete](#phase-1-time-tracking).
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 

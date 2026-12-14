@@ -352,19 +352,52 @@ NWS_HEADERS = {"User-Agent": "FourForcesWatch/0.1 (hackathon demo)", "Accept": "
 NWS_ERRORS = (OSError, ValueError)  # Network errors and timeouts (URLError is an OSError), bad JSON.
 
 
+def _fetch_nws_features(params: dict[str, str]) -> list[dict]:
+    """Read the active GeoJSON feed once, before any brief or map-specific filtering."""
+    request = urllib.request.Request(f"{NWS_URL}?{urlencode(params)}", headers=NWS_HEADERS)
+    with urllib.request.urlopen(request, timeout=NWS_TIMEOUT_S) as response:
+        data = json.load(response)
+    features = data.get("features") if isinstance(data, dict) else None
+    if not isinstance(features, list) or data.get("type", "FeatureCollection") != "FeatureCollection":
+        raise ValueError("Invalid NWS alert collection")
+    if any(not isinstance(f, dict) or not isinstance(f.get("properties"), dict) for f in features):
+        raise ValueError("Invalid NWS alert feature")
+    return features
+
+
+def _covers_county(properties: dict, county: dict) -> bool:
+    # A zone's human-readable label need not name every intersecting county.
+    codes = properties.get("geocode") or {}
+    if isinstance(codes, dict):
+        same = codes.get("SAME")
+        if isinstance(same, list) and same and county.get("nws_same_code"):
+            return county["nws_same_code"] in same
+        ugc = codes.get("UGC")
+        if isinstance(ugc, list):
+            zones = [county.get("nws_county_zone"), *county.get("nws_forecast_zones", [])]
+            if any(zone and zone in ugc for zone in zones):
+                return True
+    names = [county["name"].removesuffix(" County"), *county.get("aliases", [])]
+    area = properties.get("areaDesc")
+    return isinstance(area, str) and any(re.search(rf"\b{re.escape(name)}\b", area, re.I) for name in names)
+
+
+def fetch_county_nws_features(county: dict) -> list[dict]:
+    """Uncapped map input, retaining the original ID, geometry and full regional scope."""
+    features = _fetch_nws_features({"area": county["state"]})
+    return [f for f in features if _covers_county(f["properties"], county)]
+
+
 def fetch_nws_alerts(scope: dict, county: str) -> list[dict]:
-    """Active alerts: for a neighborhood, those covering its point; for the county, Florida alerts naming it."""
+    """Briefs use properties only, retaining the existing point and county queries."""
     if scope.get("lat") is not None and scope.get("lon") is not None:
         params = {"point": f"{scope['lat']},{scope['lon']}"}
     else:
         params = {"area": "FL"}
-    request = urllib.request.Request(f"{NWS_URL}?{urlencode(params)}", headers=NWS_HEADERS)
-    with urllib.request.urlopen(request, timeout=NWS_TIMEOUT_S) as response:
-        data = json.load(response)
-    alerts = [f.get("properties") or {} for f in data.get("features", [])]
+    alerts = [f["properties"] for f in _fetch_nws_features(params)]
     if "area" in params:
         name = county.removesuffix(" County")
-        alerts = [a for a in alerts if name in (a.get("areaDesc") or "")]
+        alerts = [a for a in alerts if name in str(a.get("areaDesc") or "")]
     return alerts
 
 
