@@ -8,6 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 import brief
+from flood_alerts import select_flood_alerts, warning_geometry
 
 CITY = brief.load_city()
 NOW = datetime(2026, 12, 14, 18, tzinfo=timezone.utc)
@@ -84,3 +85,121 @@ def test_malformed_feed_is_not_an_empty_success(monkeypatch, bad):
 def test_empty_county_feed(monkeypatch):
     serve(monkeypatch, {"type": "FeatureCollection", "features": []})
     assert brief.fetch_county_nws_features(CITY["county"]) == []
+
+
+def test_only_configured_flood_events_are_selected_without_a_cap():
+    flood = ["Flood Watch", "Flood Warning", "Flash Flood Watch", "Flash Flood Warning"]
+    coastal = ["Coastal Flood Statement", "Coastal Flood Advisory", "Coastal Flood Watch", "Coastal Flood Warning",
+               "Storm Surge Watch", "Storm Surge Warning"]
+    regional = "Broward County; Inland Miami-Dade County"
+    features = [feature(i, event=event, areaDesc=regional) for i, event in enumerate(flood + coastal)]
+    unrelated = ["Hurricane Warning", "Rip Current Statement", "Flood Advisory"]
+    features += [feature(i + 20, event=event) for i, event in enumerate(unrelated)]
+    records = select_flood_alerts(features + [features[8]], CITY["topics"], now=NOW)
+    assert [r["properties"]["event"] for r in records] == flood + coastal
+    assert [r["properties"]["layer"] for r in records] == ["flood"] * len(flood) + ["coastal"] * len(coastal)
+    assert {r["properties"]["area"] for r in records} == {regional}
+    assert records[8]["id"] == "urn:oid:test.8"
+    assert records[8]["properties"]["url"] == features[8]["properties"]["@id"]
+
+
+def test_cancelled_and_superseded_notices_disappear_regardless_of_order():
+    cancelled, superseded, test_ref = feature(1), feature(2), feature(3)
+    update = feature(4, messageType="Update", references=[{"@id": superseded["id"]}])
+    cancel = feature(5, event="Flood Statement", messageType="Cancel",
+                     references=[{"identifier": cancelled["properties"]["id"]}, "ignored"])
+    exercise = feature(6, messageType="Cancel", status="Exercise", references=[{"@id": test_ref["id"]}])
+    features = [cancelled, update, exercise, cancel, superseded, test_ref]
+    for ordered in (features, features[::-1]):
+        records = select_flood_alerts(ordered, CITY["topics"], now=NOW)
+        assert {r["id"] for r in records} == {"urn:oid:test.3", "urn:oid:test.4"}
+
+
+def test_expiry_honors_both_nws_times_and_keeps_the_event_end():
+    later = (NOW + timedelta(hours=2)).isoformat()
+    soon = (NOW + timedelta(minutes=30)).isoformat()
+    records = select_flood_alerts([
+        feature(1, ends=NOW.isoformat()),
+        feature(2, expires=NOW.isoformat(), ends=later),
+        feature(3, expires=soon, ends=later),
+        feature(4, expires=None, ends=None),
+        feature(5, expires="2026-12-15", ends=None),
+        feature(6, expires=soon, ends="bad date"),
+    ], CITY["topics"], now=NOW)
+    assert [r["id"] for r in records] == ["urn:oid:test.3", "urn:oid:test.6"]
+    assert records[0]["properties"]["endsAt"] == later
+    assert records[0]["properties"]["expiresAt"] == soon
+    assert records[1]["properties"]["endsAt"] == soon
+
+
+def test_latest_duplicate_wins_and_nonofficial_links_are_rejected():
+    old = feature(1, headline="Old")
+    newest = feature(1, headline="New", sent=NOW.isoformat())
+    invalid = [
+        feature(2, status="Test"),
+        feature(3, **{"@id": "https://api.weather.gov.evil.test/alerts/urn:oid:test.3"}),
+        feature(4, **{"@id": "javascript:alert(1)"}),
+        feature(5, **{"@id": "https://api.weather.gov/alerts/urn:oid:test.5?key=test"}),
+        feature(6, event=[]),
+    ]
+    records = select_flood_alerts([newest, *invalid, old], CITY["topics"], now=NOW)
+    assert [r["properties"]["headline"] for r in records] == ["New"]
+
+
+def test_county_flood_entry_point_selects_only_eligible_local_notices(monkeypatch):
+    serve(monkeypatch, {"features": [
+        feature(1, areaDesc="Broward County"),
+        feature(2, event="Hurricane Warning"),
+        feature(3, event="Flash Flood Warning", geocode={"SAME": ["012086"]}),
+        feature(4, event="Storm Surge Watch", geocode={"SAME": ["012086"]}),
+        feature(5, ends=NOW.isoformat()),
+    ]})
+    result = brief.fetch_county_flood_alerts(CITY, now=NOW)
+    assert [n["id"] for n in result["notices"]] == ["urn:oid:test.3", "urn:oid:test.4"]
+    assert not any(n["hasGeometry"] for n in result["notices"])
+    assert all(layer["features"] == [] for layer in result["layers"].values())
+
+
+SHELL = [[-80.5, 25.6], [-80.3, 25.6], [-80.3, 25.8], [-80.5, 25.8], [-80.5, 25.6]]
+HOLE = [[-80.45, 25.65], [-80.45, 25.75], [-80.35, 25.75], [-80.35, 25.65], [-80.45, 25.65]]
+SECOND = [[-80.2, 25.6], [-80.1, 25.6], [-80.1, 25.8], [-80.2, 25.8], [-80.2, 25.6]]
+
+
+def test_snapshot_keeps_polygon_holes_multipart_and_text_fallback(monkeypatch):
+    flood = {"type": "Polygon", "coordinates": [SHELL, HOLE]}
+    coastal = {"type": "MultiPolygon", "coordinates": [[SHELL, HOLE], [SECOND]]}
+    outside_hole = {"type": "Polygon", "coordinates": [SHELL, SECOND]}
+    serve(monkeypatch, {"features": [
+        {**feature(1), "geometry": flood},
+        {**feature(2, event="Storm Surge Warning"), "geometry": coastal},
+        {**feature(3, headline="Text remains readable"), "geometry": outside_hole},
+        feature(4, event="Coastal Flood Advisory", areaDesc="Coastal Miami-Dade; Coastal Broward"),
+    ]})
+    snapshot = brief.fetch_county_flood_alerts(CITY, now=NOW)
+    flood_layer, coastal_layer = (snapshot["layers"][name] for name in ("flood", "coastal"))
+    assert [f["geometry"] for f in flood_layer["features"]] == [flood]
+    assert [f["geometry"] for f in coastal_layer["features"]] == [coastal]
+    assert flood_layer["updatedAt"] == coastal_layer["updatedAt"] == NOW.isoformat()
+    assert [row["hasGeometry"] for row in snapshot["notices"]] == [True, True, False, False]
+    assert snapshot["notices"][2]["headline"] == "Text remains readable"
+    assert snapshot["notices"][3]["area"] == "Coastal Miami-Dade; Coastal Broward"
+    assert snapshot["notices"][3]["url"].endswith("urn:oid:test.4")
+
+
+@pytest.mark.parametrize("geometry", [
+    None,
+    {"type": "Point", "coordinates": [-80.4, 25.7]},
+    {"type": "Polygon", "coordinates": []},
+    {"type": "Polygon", "coordinates": [SHELL[:-1]]},
+    {"type": "Polygon", "coordinates": [SHELL[:2] + [SHELL[0]]]},
+    {"type": "Polygon", "coordinates": [[[-80.4, 91], *SHELL[1:-1], [-80.4, 91]]]},
+    {"type": "Polygon", "coordinates": [[[181, 25.7], *SHELL[1:-1], [181, 25.7]]]},
+    {"type": "Polygon", "coordinates": [[[False, 25.7], *SHELL[1:-1], [False, 25.7]]]},
+    {"type": "Polygon", "coordinates": [[[float("nan"), 25.7], *SHELL[1:-1], SHELL[0]]]},
+    {"type": "Polygon", "coordinates": [[[-80.4, 25.7, float("inf")], *SHELL[1:-1], [-80.4, 25.7, float("inf")]]]},
+    {"type": "Polygon", "coordinates": [[SHELL[0], SHELL[2], SHELL[1], SHELL[3], SHELL[0]]]},
+    {"type": "Polygon", "coordinates": [SHELL, SECOND]},
+    {"type": "MultiPolygon", "coordinates": [[SHELL], [SHELL]]},
+])
+def test_invalid_boundaries_are_omitted(geometry):
+    assert warning_geometry(geometry) is None

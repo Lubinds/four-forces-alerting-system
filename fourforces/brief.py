@@ -44,10 +44,12 @@ from rich.panel import Panel
 if __package__:
     from . import keys
     from .file_cache import CACHE_PATH, CACHE_TTL_S, FileCache
+    from .flood_alerts import flood_snapshot
     from .models import Brief, Finding, FindingKind, SearchState, Source, SourceKind
 else:  # uv run fourforces/brief.py
     import keys
     from file_cache import CACHE_PATH, CACHE_TTL_S, FileCache
+    from flood_alerts import flood_snapshot
     from models import Brief, Finding, FindingKind, SearchState, Source, SourceKind
 
 DEFAULT_MODEL = "claude-sonnet-5-5"  # Fallback: "claude-opus-5-5"
@@ -386,6 +388,12 @@ def fetch_county_nws_features(county: dict) -> list[dict]:
     """Uncapped map input, retaining the original ID, geometry and full regional scope."""
     features = _fetch_nws_features({"area": county["state"]})
     return [f for f in features if _covers_county(f["properties"], county)]
+
+
+def fetch_county_flood_alerts(city: dict, *, now: datetime | None = None) -> dict:
+    """Fetch the drawable boundaries and text notices for the county map."""
+    features = fetch_county_nws_features(city["county"])
+    return flood_snapshot(features, city["topics"], now=now or datetime.now(timezone.utc))
 
 
 def fetch_nws_alerts(scope: dict, county: str) -> list[dict]:

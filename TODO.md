@@ -1,6 +1,6 @@
 # FourForces Watch delivery plan
 
-**In progress · M2.1** — Started at 16:09:03 EST. Retain National Weather Service geometry and properties for Miami-Dade. [All four M1 steps are complete](#phase-1-time-tracking).
+**Next up · M2.4** — Serve the county warning data through the local app and handle refresh and cache states. [M2.1–M2.3 are complete](#phase-1-time-tracking).
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
@@ -61,13 +61,13 @@ flowchart TD
 
 **M2 · Active flood warning boundaries** · 3–5 h · A10
 
-The largest uncertainty is M2.3. The [current NWS fetcher](fourforces/brief.py) discards geometry. Check the shapes returned in M2.1 before revising the estimate for boundary validation.
+The [county fetcher](fourforces/brief.py) retains GeoJSON and original regional scope. The final live check returned zero qualifying flood notices. Synthetic fixtures verify valid boundaries and the text fallback.
 
 | Step | Completion check | Range (min) | Target (min) | Finish | Actual (min) |
 |---|---|---:|---:|---:|---:|
-| M2.1 | Retain National Weather Service (NWS) geometry and properties for Miami-Dade. Keep point queries and the five-alert limit specific to briefs. | 30–50 | 40 | 3 h 10 min | — |
-| M2.2 | Select flood and storm surge events from `storms` and `coastal_flooding`. Deduplicate by official ID, preserve event names and remove expired or cancelled notices. | 20–40 | 30 | 3 h 40 min | — |
-| M2.3 | Validate polygon coordinates, holes and multipart boundaries. Keep valid notices with missing or malformed geometry in the text list. | 30–60 | 45 | 4 h 25 min | — |
+| M2.1 | **Done** · Retain National Weather Service (NWS) geometry and properties for Miami-Dade. Keep point queries and the five-alert limit specific to briefs. | 30–50 | 40 | 3 h 10 min | 3.37 |
+| M2.2 | **Done** · Select flood and storm surge events from `storms` and `coastal_flooding`. Deduplicate by official ID, preserve event names and remove expired or cancelled notices. | 20–40 | 30 | 3 h 40 min | 2.38 |
+| M2.3 | **Done** · Validate polygon coordinates, holes and multipart boundaries. Keep valid notices with missing or malformed geometry in the text list. | 30–60 | 45 | 4 h 25 min | 3.67 |
 | M2.4 | Serve county warnings through the local app. Recheck expiry on cached reads. Distinguish an empty result from stale data and failed refreshes. | 30–50 | 40 | 5 h 05 min | — |
 | M2.5 | Connect Water to the warning feed. Show the event, affected area, end time and official link in the map popup and text list. | 30–50 | 40 | 5 h 45 min | — |
 | M2.6 | Pass [A10](RESEARCH_SDD.md#map-acceptance-tests) with duplicate, cancelled, expired and text-only notices and a failed refresh. Finish the [regression, accessibility and documentation checks](#checks-for-every-phase). | 40–50 | 45 | 6 h 30 min | — |
@@ -76,7 +76,7 @@ The largest uncertainty is M2.3. The [current NWS fetcher](fourforces/brief.py) 
 
 ### Phase 1 time tracking
 
-**4 of 10 steps complete** · 14 min 28 s measured against 150 min planned · **4 h remaining** at the original targets for M2.1–M2.6.
+**7 of 10 steps complete** · 23 min 53 s measured against 265 min planned · **2 h 05 min remaining** at the original targets.
 
 | Step | December 14, 2026 (EST) | Target | Measured | Difference | Evidence |
 |---|---|---:|---:|---:|---|
@@ -85,8 +85,12 @@ The largest uncertainty is M2.3. The [current NWS fetcher](fourforces/brief.py) 
 | M1.3 | 15:57:47–16:00:39 | 50 min | 2 min 52 s | 47 min 08 s under | [Independent Leaflet overlays](fourforces/web/water-layer.mjs) verified in Chrome. Both sample outlines rendered below markers, switched independently and disappeared outside Water. Area, map view and the offline brief stayed intact. |
 | M1.4 | 16:01:03–16:06:44 | 35 min | 5 min 41 s | 29 min 19 s under | [A9 in Chrome](fourforces/test_water_map.py) passed on desktop and mobile. A failed layer left the other layer and brief intact. No API calls during map interactions. The full suite passed with 120 Python tests, four JavaScript tests and both saved replays. |
 | **M1 total** | | **150 min** | **14 min 28 s** | **135 min 32 s under** | All four M1 steps passed. Live warning data belongs to M2. |
+| M2.1 | 16:09:03–16:11:54 and 18:43:34–18:44:05 | 40 min | 3 min 22 s | 36 min 38 s under | [County feed checks](fourforces/test_county_alerts.py) preserved original features, returned eight notices uncapped and verified the five-source limit in briefs. The pause between sessions is excluded. |
+| M2.2 | 18:44:21–18:46:44 | 30 min | 2 min 23 s | 27 min 37 s under | [Flood notice selection](fourforces/flood_alerts.py) passed checks for original event names, shared storm surge events, duplicates, cancellations, expiry and superseded messages. |
+| M2.3 | 18:47:02–18:50:42 | 45 min | 3 min 40 s | 41 min 20 s under | [Geometry checks](fourforces/test_county_alerts.py) preserved holes and multipart boundaries and retained text for unusable shapes. All 147 Python tests, four JavaScript tests and both replays passed. |
+| **M2.1–M2.3 subtotal** | | **115 min** | **9 min 25 s** | **105 min 35 s under** | The validated county result is ready for the local endpoint. |
 
-The revised forecast for all of Phase 1 is **about 4 h 14 min**. The six remaining steps retain their original 3–5 h range. The sample-layer checks provide no timing evidence for live data integration.
+The revised forecast for all of Phase 1 is **about 2 h 29 min**. The three remaining steps retain their original combined range of 1 h 40 min to 2 h 30 min.
 
 Times measure each coding step through verification. Gaps between steps are excluded. Decimal minutes above are rounded to two places.
 

@@ -31,6 +31,7 @@ Mapped risk, active warnings, observed flooding and road closures answer [differ
 | File | What's inside |
 |---|---|
 | `brief.py` | Search, evidence checks, Claude summaries, citations, English and Spanish reports, boards and the CLI |
+| `flood_alerts.py`, `test_county_alerts.py` | County flood notice selection, polygon validation and text fallback. `fetch_county_flood_alerts` in `brief.py` returns both map layers and the notice list for the upcoming live feed. |
 | `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
