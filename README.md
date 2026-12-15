@@ -28,7 +28,7 @@ The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All e
 | [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
 | [2 · Complete](TODO.md#phase-2) | FEMA zone polygons and a bilingual legend in Miami-Dade and Broward |
 | [3 · Complete](TODO.md#phase-3) | County-specific municipal publishers, map searches, and CLI briefs and boards for Miami-Dade and Broward |
-| [4 · Street reports](TODO.md#phase-4) | Dated flooding observations at verified locations, separate from road closure notices |
+| [4 · Source verification underway](TODO.md#phase-4) | [Dated street flood observations](RESEARCH_STREET_FLOOD_SOURCES.md) and independent road closure evidence |
 
 See the [ranked work items](TODO.md#quick-win-ranking) for complexity, estimates and quick-win coefficients. The [dependency diagram](TODO.md#dependencies) shows why the legend follows the FEMA layer.
 

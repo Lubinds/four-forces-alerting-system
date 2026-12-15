@@ -1,6 +1,6 @@
 # FourForces Watch delivery plan
 
-**Phase 3 complete** — Miami-Dade and Broward have municipal publishers and CLI selection. The 28 A13 checks passed.
+**Phase 4 underway** — Street-flood source verification has started for Miami-Dade and Broward. Phase 3 passed all 28 A13 checks.
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
@@ -173,16 +173,43 @@ The original M5 target is **11 h** within an **8–14 h** range. M5.4–M5.7 had
 
 **M6 · Street-level flood reports** · 12–24 h · A14
 
-- [ ] Identify usable feeds for each county. Check reuse terms, observation times, update frequency, location precision and expiry rules before estimating actual coverage.
-- [ ] Validate coordinates or resolve an unambiguous road segment within its jurisdiction. Deduplicate reports and retain the publisher, original time and source link.
-- [ ] Show verified locations as a distinct Water layer. Keep ambiguous locations in text, suppress stale reports and explain gaps in coverage.
-- [ ] Test duplicate events, similarly named roads, missing timestamps and conflicting reports. Require a separate current official notice to label a road closed.
+See the [source verification notes](RESEARCH_STREET_FLOOD_SOURCES.md) for checked endpoints, dated examples in both counties and open questions.
+
+| Step | Completion check | Range (min) | Target | Actual |
+|---|---|---:|---:|---:|
+| M6.1 | **Done** · Identify shared and county-specific data sources and record what each measures. | 60–120 | 90 min | 2 min 30 s |
+| M6.2 | **In progress** · Verify sample records, reuse and access terms, observation and update times, location precision, corrections and expiry behavior. | 60–150 | 105 min | 4 min 25 s recorded |
+| M6.3 | Ingest qualified sources and preserve publisher, notice ID, original observation time, retrieval time and source link. Handle refresh and outages. | 150–300 | 225 min | — |
+| M6.4 | Validate coordinates and resolve unambiguous roads or intersections within the selected county. Deduplicate reports and retain ambiguous ones in text. | 120–240 | 180 min | — |
+| M6.5 | Add a bilingual street-observation switch to **Layers**. Show when and where flooding was reported, and handle aged data and coverage gaps. | 150–300 | 225 min | — |
+| M6.6 | Verify roadway closures independently against current official notices for the same segment, direction and time. Keep conflicting evidence attributed. | 90–180 | 135 min | — |
+| M6.7 | Pass A14 in both counties. Run regression checks and update the user guide and demo. | 90–150 | 120 min | — |
+
+### Phase 4 time tracking
+
+Original M6 estimate **12–24 h**, with an **18 h** target. Record elapsed time and evidence at each substep.
+
+- **M6.1** · 2 min 30 s against 90 min, from 14:20:46 to 14:23:16 EST on December 15, 2026. Identified NOAA Local Storm Reports as a shared candidate, Miami's FloodTracker and 311 records as local reports, and Broward's RAIN and Document the Floods programs as local leads. FDOT remains the source to check for a separate roadway status. [NOAA Local Storm Reports](https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer) · [Miami FloodTracker](https://www.miami.gov/My-Home-Neighborhood/Solve-a-Problem/Report-Flooding) · [Broward RAIN](https://mapbroward.org/public-works/) · [Broward Document the Floods](https://crowdsource.broward.org/) · [FDOT FL511](https://www.fdot.gov/traffic/its/fl511)
+- **M6.2** · 4 min 25 s recorded against the 105 min target, from 14:23:16 to 14:27:41 EST on December 15. Verified NOAA's public response and reuse terms and checked 21 past flood reports from the two counties. Confirmed two named intersections against local documents. Road geometry resolution, correction and age rules, and supplementary feed access remain open. [First-pass findings](RESEARCH_STREET_FLOOD_SOURCES.md)
+
+### Phase 4 dependencies
+
+```mermaid
+flowchart LR
+    S["M6.1 · Find sources"] --> Q["M6.2 · Qualify sources"]
+    Q --> I["M6.3 · Ingest reports"]
+    I --> L["M6.4 · Locate and deduplicate"]
+    L --> M["M6.5 · Map observations"]
+    Q --> C["M6.6 · Check official closures"]
+    C --> A["M6.7 · Verify A14"]
+    M --> A
+```
 
 **Ready when** a resident can tell where and when flooding was reported and which source confirms it. If no usable feed exists, show the coverage gap and keep the affected work open.
 
 ## Checks for every phase
 
-- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_*.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A12 and both saved replays working.
+- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_*.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A13 and both saved replays working.
 - [ ] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures.
 - [ ] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) when a phase ships. Only then mark its tasks complete.
 

@@ -19,7 +19,7 @@ Water checks NWS when opened and refreshes about once a minute while selected. E
 
 | Available today | Planned addition |
 |---|---|
-| Water includes live NWS warning boundaries and FEMA flood-risk zones. Its bilingual legend shows the zone colors and patterns. | [Phase 4](../TODO.md#phase-4) adds mapped street flood observations. |
+| Water includes live NWS warning boundaries and FEMA flood-risk zones. Its bilingual legend shows the zone colors and patterns. | [Phase 4](../TODO.md#phase-4) starts with [source verification](../RESEARCH_STREET_FLOOD_SOURCES.md) for mapped street flood observations. |
 | Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
 
 Use the **Miami-Dade County** and **Broward County** buttons to switch maps. Select a marker to narrow a search to that area, or use **Show whole county** to clear it. Broward has 31 municipality markers based on Census representative points. An area search includes the municipality's publisher when available, along with county and regional sources. Enable **FEMA flood zones** in **Layers** and zoom in. Click a polygon to see its zone code and the FIRM panel ID and effective date at that point, with a link to the FEMA Map Service Center. Use **Tab** and **Enter** on a polygon to look up its panel at a point inside the shape. The overlay reports empty, partial, or unavailable coverage.
