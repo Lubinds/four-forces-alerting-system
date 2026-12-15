@@ -36,7 +36,7 @@ jobs:
       - name: Install dependencies including browser tests (from uv.lock)
         run: uv sync --locked --group browser
 
-      - name: Offline acceptance tests (A1–A9, security, cache)
+      - name: Offline acceptance tests (A1–A10, security, cache)
         run: uv run --locked --group browser pytest -q fourforces
 
       - name: Offline Water layer tests

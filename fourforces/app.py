@@ -22,9 +22,11 @@ from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import brief as ff, keys
+    from .flood_warning_feed import FloodWarningFeed
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
+    from flood_warning_feed import FloodWarningFeed
 
 WEB = Path(__file__).with_name("web")
 STATIC = {  # Only these files are served.
@@ -45,6 +47,7 @@ HEADERS = {
 
 CITY = ff.load_city()
 CACHE = ff.FileCache()
+FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 
 
 def config() -> dict:
@@ -98,6 +101,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, ff.HTML_CSS.encode(), "text/css; charset=utf-8")
         elif url.path == "/api/config":
             self.send(200, json.dumps(config(), ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/flood-warnings":
+            warnings = FLOOD_WARNINGS.get()
+            status = 503 if warnings["status"] == "unavailable" else 200
+            self.send(status, json.dumps(warnings, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/brief":
             self.stream(lambda emit: self.run_brief(query, emit))
         elif url.path == "/api/board":

@@ -6,21 +6,20 @@ Use the [single-page app](#4-web-app) or the CLI to check public reports for a M
 
 ## Checking flood notices today
 
-1. Start the [local server](#4-web-app) and open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). This link starts no search.
+1. Start the [local server](#4-web-app) and open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). This loads the county warning feed.
 2. Pick **coastal flooding** for coastal flood and storm surge notices, or **storm** for flood and flash flood watches and warnings. Choose **Get brief** to check one topic. **View board · 5 topics** checks the full Water group.
 3. Open the cited notice to check its scope and dates. A colored dot shows the latest search outcome for an area. It cannot determine conditions on a particular street.
 4. For road closures, choose **Land → road closure**. Look for a current official notice covering the relevant segment and direction.
 
 The **Water layers** panel above the map has separate switches for floods and flash floods, and for coastal flooding and storm surge. Use **Tab** to focus a switch and **Space** to toggle it. Toggling keeps the area, map view and current brief in place and starts no search. Leaving Water hides both overlays. Returning restores the selected layers. Choices persist across language and filter changes until you reload.
 
-The controls are connected to Leaflet. The live warning feed is pending, so selecting a layer currently shows **Unavailable**. **No updates yet** means the layer has never received data. The [A9 browser test](#tests) uses sample boundaries that the local app never serves.
+Water checks NWS when opened and refreshes about once a minute while selected. Enable a layer and click an outline to see its area, end time and official link. The notice list includes current notices without a drawable boundary and provides the same details by keyboard. **Check notices** checks the local feed again and may use a recent cached result. The map distinguishes an empty response from an unavailable source or a stale result. On a failed refresh, stale text is labeled and its boundaries are hidden. NWS checks use no Tavily or Claude credits.
 
 ### Planned map features
 
 | Available today | Planned addition |
 |---|---|
-| Water filters the menu, results and board. Its switches control two independent Leaflet layers. | The rest of [Phase 1](../TODO.md#phase-1) adds live warnings and draws boundaries where available. |
-| OpenStreetMap shows 35 selectable area markers | [Phase 2](../TODO.md#phase-2) adds FEMA flood-risk zones, source dates and a bilingual legend. |
+| Water filters the menu, results and board. Its switches control live NWS warning boundaries over OpenStreetMap. | [Phase 2](../TODO.md#phase-2) adds FEMA flood-risk zones, source dates and a bilingual legend. |
 | Miami-Dade areas and county-wide briefs | [Phase 3](../TODO.md#phase-3) adds Broward and a county selector. |
 | Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
 
@@ -31,12 +30,12 @@ Mapped risk, active warnings, observed flooding and road closures answer [differ
 | File | What's inside |
 |---|---|
 | `brief.py` | Search, evidence checks, Claude summaries, citations, English and Spanish reports, boards and the CLI |
-| `flood_alerts.py`, `test_county_alerts.py` | County flood notice selection, polygon validation and text fallback. `fetch_county_flood_alerts` in `brief.py` returns both map layers and the notice list for the upcoming live feed. |
+| `flood_alerts.py`, `flood_warning_feed.py`, `test_county_alerts.py` | County notice selection, polygon validation, text fallback and refresh cache for `/api/flood-warnings`. |
 | `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
 | `web/water-layer.mjs`, `test_water_layer.mjs` | Water layer state, localized status and time, and offline tests. Synthetic shapes in `fakes/water_layers.json` are available only to tests. |
-| [test_water_map.py](test_water_map.py) | A9 browser checks with the local app, real Leaflet and mock providers |
+| [test_water_map.py](test_water_map.py) | A9 and A10 browser checks with the local app, real Leaflet and mock providers |
 | `miami.json` | Neighborhoods, approved domains per topic, freshness windows, live lookup links (FL511, FPL Power Tracker) |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `test_brief.py`, `fixtures.json` | Offline acceptance tests A1–A8, security, cache, HTML, board, timeline |
@@ -173,13 +172,13 @@ everything = board("doral", "es")                        # all topics, grouped b
 
 ```bash
 uv run pytest -q fourforces                     # core tests, no external services
-uv run --group browser pytest -q fourforces     # include A9 with Google Chrome installed
+uv run --group browser pytest -q fourforces     # include A9 and A10 with Google Chrome installed
 uv run pytest -q fourforces/test_examples.py    # only the guide examples below
 uv run pytest -q fourforces -k timeline         # tests whose name matches
 node --test fourforces/test_water_layer.mjs     # Water layer tests with Node.js, no npm install
 ```
 
-[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9. To repeat just that check, run `uv run --group browser pytest -q fourforces/test_water_map.py`. Playwright uses the installed Google Chrome at desktop and mobile widths. It blocks external requests and loads two synthetic polygons directly into the test page. The test checks that both switches, language changes and a failed refresh leave the provider call counts unchanged after the initial mock brief. [A10–A14](../RESEARCH_SDD.md#map-acceptance-tests) remain planned.
+[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9 and A10. Run just the browser cases with `uv run --group browser pytest -q fourforces/test_water_map.py`. They use Chrome, synthetic geometry and an offline NWS fixture to check layer controls, source links, expiry and refresh failures at desktop and mobile widths. [A11–A14](../RESEARCH_SDD.md#map-acceptance-tests) remain planned.
 
 ### Writing a test
 

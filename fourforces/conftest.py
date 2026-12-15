@@ -31,6 +31,7 @@ def no_live_nws(monkeypatch):
         return []
 
     monkeypatch.setattr(brief, "fetch_nws_alerts", fake)
+    monkeypatch.setattr(brief, "fetch_county_nws_features", lambda county: [])
     return calls
 
 
@@ -55,6 +56,7 @@ def server(monkeypatch, web_clients):
 
     monkeypatch.setattr(app.ff, "brief", fake_brief)
     monkeypatch.setattr(app, "CACHE", None)
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", app.FloodWarningFeed(lambda: app.ff.fetch_county_flood_alerts(app.CITY)))
     with ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as httpd:
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()

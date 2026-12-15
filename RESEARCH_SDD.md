@@ -2,7 +2,7 @@
 
 [Product requirements](RESEARCH_PRD.md) · [Delivery plan](TODO.md) · [Local setup](fourforces/README.md#setup)
 
-Sections 1–6 describe the Miami-Dade pilot. [Section 7](#7-flood-map-design) covers the Water controls, [A9 and the planned map tests](#map-acceptance-tests). A9 uses sample polygons. Live flood boundaries and Broward coverage remain pending.
+Sections 1–6 describe the Miami-Dade pilot. [Section 7](#7-flood-map-design) covers live NWS warnings, the Water controls and the [map acceptance tests](#map-acceptance-tests).
 
 ## 1. Product goal
 
@@ -34,12 +34,13 @@ Run `uv run fourforces/app.py` from the repo root. The standard-library HTTP ser
 | Request | Behavior |
 |---|---|
 | `GET /api/config` | County name, areas with point coordinates, topic memberships, labels, symbols and provider presence flags. |
+| `GET /api/flood-warnings` | County NWS notices, drawable inland and coastal features, and feed status. |
 | `GET /api/brief?topic=storms&area=doral&lang=en` | One brief. The server streams `step` events followed by `result` or `error`. The demo can bypass the cache with `fresh=1`. |
 | `GET /api/board?area=doral&lang=es&force=water` | Search only the selected element's topics. Stream `topic` progress with a filtered total, then `result` or `error`. Omit `force` for all topics. |
 
 The web API uses Server-Sent Events for brief and board requests. A successful result contains structured `data` and escaped `html`. A board contains its scope, area, language, generation time, topic memberships and a `briefs` dictionary keyed by topic. A failed topic can be marked unavailable while the other topics complete.
 
-Page links accept `area`, `topic`, `lang` and `force`. Omit the area in an API call for the whole county. The page defaults to Doral and accepts `area=` for the county. Selecting an element narrows a loaded full board locally. An incomplete board must never be presented as complete. Only explicit searches, `run=brief`, `run=board` and the live demo initiate provider work.
+Page links accept `area`, `topic`, `lang` and `force`. Omit the area in a brief or board call for the whole county. The page defaults to Doral and accepts `area=` for the county. Selecting an element narrows a loaded full board locally. An incomplete board must never be presented as complete. Explicit searches, `run=brief`, `run=board` and the live demo can use Tavily and Claude. Selecting Water checks the NWS feed.
 
 ### CLI and Python
 
@@ -119,7 +120,7 @@ Run `uv sync` once, then `uv run pytest -q fourforces`. The tests use provider d
 
 **M1 complete.** Each Water switch has a separate [WaterLayer](fourforces/web/water-layer.mjs) and Leaflet GeoJSON group. Both sit below the area markers. Inland notices use solid lines and coastal notices use dashed lines. The page displays update times in Miami time. Leaving Water removes both groups from the map while retaining each switch's preference.
 
-[`updateWaterLayer(id, snapshot)`](fourforces/web/app.js) accepts `flood` or `coastal` with a feature collection and an `updatedAt` timestamp. A failed refresh passes `null` and clears only the affected layer's shapes while preserving its last successful timestamp. A9 supplies [test polygons](fourforces/fakes/water_layers.json) from the test process. They stay outside the server allowlist. [M2](TODO.md#phase-1) will connect the live feed.
+The app applies the county response to both layers. A9 also injects [test polygons](fourforces/fakes/water_layers.json) into the browser and verifies that independent layer failures leave the other overlay intact.
 
 ### Planned map layers
 
@@ -151,7 +152,9 @@ The selector uses the flood and storm surge events configured for `storms` and `
 
 The result contains two feature collections under `layers` and a `notices` list with an ID, event, layer, area, headline, source link, end time, expiry and `hasGeometry`. Shapely checks polygon topology after coordinate and ring checks. Valid holes and multipart boundaries are preserved. A notice with missing or invalid geometry stays in the text list. [Warning selection and validation](fourforces/flood_alerts.py)
 
-**M2.4–M2.6 · App integration.** Serve this result to the local app, recheck expiry on cached reads and connect the switches to the live feed. A10 covers refresh failures and visible notice details.
+**M2.4–M2.6 · App integration.** `GET /api/flood-warnings` shares a 60-second successful snapshot across tabs, filters expired notices on every read, and retries failed upstream requests after 30 seconds. With a successful snapshot less than ten minutes old, a failed refresh returns `stale` with unexpired notice text and no shapes. Without a recent snapshot, the route returns HTTP 503 and `unavailable`. A successful empty result returns HTTP 200 and `ok`.
+
+Water polls the local endpoint while selected and removes expired notices between refreshes. The switches control inland and coastal shapes separately, and both popups and the text list link to the official NWS notice. The endpoint uses NWS independently of the Tavily and Claude search routes.
 
 **M3–M4 · Risk zones and legend.** Verify the FEMA dataset, permissions, attribution and coverage before integrating it. Request only the visible geography and cache by dataset version, county and extent or tile. Retain the source zone code and effective date. Render known codes with labels and distinguishable patterns, including in overlapping views. Identify missing coverage and unknown codes explicitly. A zone must never generate an active warning, observation or closure.
 
@@ -172,7 +175,7 @@ Keep provider credentials behind the existing server boundary. Use only approved
 
 ### Map acceptance tests
 
-[A9](fourforces/test_water_map.py) runs in headless Chrome at 1280 px in light mode and 360 px in dark mode. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A10–A14 remain planned.
+[A9 and A10](fourforces/test_water_map.py) run in headless Chrome at 1280 px in light mode and 360 px in dark mode. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A11–A14 remain planned.
 
 | Case | Fixture or action | Expected result |
 |---|---|---|

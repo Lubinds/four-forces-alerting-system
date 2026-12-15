@@ -8,10 +8,12 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 import brief
-from flood_alerts import select_flood_alerts, warning_geometry
+from flood_alerts import flood_snapshot, select_flood_alerts, warning_geometry
+from flood_warning_feed import FloodWarningFeed
 
 CITY = brief.load_city()
 NOW = datetime(2026, 12, 14, 18, tzinfo=timezone.utc)
+REAL_COUNTY_FETCH = brief.fetch_county_nws_features
 
 
 def feature(number=1, **properties):
@@ -41,6 +43,7 @@ def serve(monkeypatch, payload):
         return io.BytesIO(json.dumps(payload).encode())
 
     monkeypatch.setattr(brief.urllib.request, "urlopen", open_feed)
+    monkeypatch.setattr(brief, "fetch_county_nws_features", REAL_COUNTY_FETCH)
     return queries
 
 
@@ -203,3 +206,60 @@ def test_snapshot_keeps_polygon_holes_multipart_and_text_fallback(monkeypatch):
 ])
 def test_invalid_boundaries_are_omitted(geometry):
     assert warning_geometry(geometry) is None
+
+
+def test_warning_cache_rechecks_expiry_and_recovers_after_a_failed_refresh():
+    now = NOW
+    calls = []
+    results = iter([
+        flood_snapshot([
+            {**feature(1, expires=(NOW + timedelta(seconds=20)).isoformat()),
+             "geometry": {"type": "Polygon", "coordinates": [SHELL]}},
+            feature(2),
+        ], CITY["topics"], now=NOW),
+        TimeoutError(),
+        flood_snapshot([], CITY["topics"], now=NOW + timedelta(seconds=90)),
+    ])
+
+    def fetch():
+        calls.append(now)
+        result = next(results)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    feed = FloodWarningFeed(fetch, clock=lambda: now)
+    assert len(feed.get()["layers"]["flood"]["features"]) == 1
+    now += timedelta(seconds=20)
+    cached = feed.get()
+    assert [notice["id"] for notice in cached["notices"]] == ["urn:oid:test.2"]
+    assert cached["layers"]["flood"]["features"] == [] and len(calls) == 1
+    now += timedelta(seconds=40)
+    stale = feed.get()
+    assert stale["status"] == "stale" and len(stale["notices"]) == 1
+    assert stale["layers"]["flood"]["updatedAt"] == NOW.isoformat()
+    assert feed.get() == stale and len(calls) == 2
+    now += timedelta(seconds=30)
+    assert feed.get()["status"] == "ok"
+    assert feed.get()["notices"] == [] and len(calls) == 3
+
+
+def test_warning_cache_drops_stale_geometry_and_eventually_drops_the_snapshot():
+    now = NOW
+    snapshot = flood_snapshot([
+        {**feature(1), "geometry": {"type": "Polygon", "coordinates": [SHELL]}},
+    ], CITY["topics"], now=now)
+
+    def fetch():
+        if now == NOW:
+            return snapshot
+        raise TimeoutError()
+
+    feed = FloodWarningFeed(fetch, clock=lambda: now)
+    assert len(feed.get()["layers"]["flood"]["features"]) == 1
+    now += timedelta(minutes=1)
+    stale = feed.get()
+    assert stale["status"] == "stale" and len(stale["notices"]) == 1
+    assert stale["layers"]["flood"]["features"] == []
+    now += timedelta(minutes=9)
+    assert feed.get() == {"status": "unavailable", "layers": {}, "notices": []}

@@ -1,11 +1,14 @@
-"""A9. Run with Google Chrome and uv run --group browser pytest -q fourforces/test_water_map.py."""
+"""A9 and A10. Run with Chrome and uv run --group browser pytest -q fourforces/test_water_map.py."""
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-playwright = pytest.importorskip("playwright.sync_api", reason="A9 uses the optional browser group")
+import app
+
+playwright = pytest.importorskip("playwright.sync_api", reason="Map tests use the optional browser group")
 SAMPLE = json.loads((Path(__file__).parent / "fakes/water_layers.json").read_text())
 
 
@@ -37,6 +40,7 @@ def page(chrome, server, request):
     try:
         tab.goto(server + "/?force=water&area=doral&lang=en&topic=storms")
         tab.locator("#force:enabled").wait_for()
+        tab.locator("#water-refresh:enabled").wait_for()
         yield tab
         assert not errors
     finally:
@@ -123,3 +127,82 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     assert paths.count() == 2 and flood.is_checked() and coastal.is_checked()
     assert view(page) == original and finding.is_visible()
     assert not requests and not tavily.calls and not claude.calls and not no_live_nws
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch, web_clients):
+    now = datetime.now(timezone.utc)
+    page.clock.install(time=now)
+    polygon = SAMPLE["flood"]["features"][0]["geometry"]
+
+    def feature(name, *, event="Flash Flood Warning", geometry=polygon, seconds=20, **properties):
+        return {"geometry": geometry, "properties": {
+            "@id": f"https://api.weather.gov/alerts/urn:oid:test.{name}", "event": event,
+            "areaDesc": "Inland Miami-Dade County", "status": "Actual", "messageType": "Alert",
+            "expires": (now + timedelta(seconds=seconds)).isoformat(), **properties,
+        }}
+
+    active = feature("popup")
+    uri = active["properties"]["@id"]
+    cancelled = feature("withdrawn", seconds=3600)
+    replies = iter([
+        [active, active, cancelled, feature("cancel", messageType="Cancel",
+         references=[{"@id": cancelled["properties"]["@id"]}]),
+         feature("text", event="Coastal Flood Advisory", geometry=None, seconds=3600)],
+        TimeoutError(),
+        [],
+    ])
+    calls = []
+
+    def upstream(county):
+        calls.append(county)
+        reply = next(replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(app.ff, "fetch_county_nws_features", upstream)
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", app.FloodWarningFeed(
+        lambda: app.ff.fetch_county_flood_alerts(app.CITY, now=now), clock=lambda: now,
+    ))
+    page.locator("#water-refresh").click()
+    notice = page.locator("#water-notice-list li")
+    playwright.expect(notice).to_have_count(2)
+    assert notice.first.get_by_role("link").get_attribute("href") == uri
+    assert "no drawable boundary" in notice.last.inner_text()
+    page.locator("#board").focus()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Space")
+    page.wait_for_function("() => testMap.getZoom() === 12")
+    outline = page.locator(".water-flood")
+    playwright.expect(outline).to_have_count(1)
+    outline.scroll_into_view_if_needed()
+    bounds = outline.bounding_box()
+    page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] * .75)
+    popup = page.locator(".leaflet-popup-content")
+    popup.wait_for()
+    assert "Flash Flood Warning" in popup.inner_text()
+    assert "Inland Miami-Dade County" in popup.inner_text() and "Expected end" in popup.inner_text()
+    assert popup.get_by_role("link").get_attribute("href") == uri
+
+    # The browser expires a visible boundary even before the next HTTP refresh.
+    now += timedelta(seconds=20)
+    page.clock.fast_forward(20_000)
+    playwright.expect(outline).to_have_count(0)
+    playwright.expect(notice).to_have_count(1)
+    page.locator("#water-refresh").click()
+    playwright.expect(page.locator("#water-refresh")).to_be_enabled()
+    assert notice.count() == 1 and len(calls) == 1
+
+    now += timedelta(seconds=40)
+    page.locator("#water-refresh").click()
+    playwright.expect(page.locator("#water-feed-status")).to_contain_text("refresh failed")
+    assert notice.count() == 1 and outline.count() == 0
+    page.locator('[data-lang="es"]').click()
+    playwright.expect(page.locator("#water-feed-status")).to_contain_text("actualización falló")
+    playwright.expect(notice).to_contain_text("Coastal Flood Advisory")
+    now += timedelta(seconds=30)
+    page.locator("#water-refresh").click()
+    playwright.expect(page.locator("#water-feed-status")).to_contain_text("no devolvió avisos vigentes")
+    assert notice.count() == 0 and len(calls) == 3
+    assert all(not client.calls for client in web_clients)

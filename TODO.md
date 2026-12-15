@@ -1,12 +1,12 @@
 # FourForces Watch delivery plan
 
-**Next up · M2.4** — Serve the county warning data through the local app and handle refresh and cache states. [M2.1–M2.3 are complete](#phase-1-time-tracking).
+**Phase 1 complete** — Water displays live Miami-Dade flood notices and draws boundaries where the NWS provides them. [A9 and A10 passed](RESEARCH_SDD.md#map-acceptance-tests). The next planned work is the [FEMA flood-zone layer](#phase-2).
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-The current app supports 35 Miami-Dade areas, a county-wide view, 10 topics and English and Spanish. The upper-right filter changes the topics, board and marker statuses. Water has bilingual switches for floods and flash floods, and for coastal flooding and storm surge. Flood notices appear in briefs. Map boundaries are pending.
+The current app supports 35 Miami-Dade areas, a county-wide view, 10 topics and English and Spanish. The upper-right filter changes the topics, board and marker statuses. Water checks NWS for flood and storm surge notices and can display their boundaries above the base map. Notices without drawable boundaries remain in the text list.
 
 | Phase | Deliverable | Effort | Cumulative | Acceptance |
 |---|---|---:|---:|---|
@@ -61,22 +61,22 @@ flowchart TD
 
 **M2 · Active flood warning boundaries** · 3–5 h · A10
 
-The [county fetcher](fourforces/brief.py) retains GeoJSON and original regional scope. The final live check returned zero qualifying flood notices. Synthetic fixtures verify valid boundaries and the text fallback.
+The [county fetcher](fourforces/brief.py) retains GeoJSON and original regional scope. The live localhost check returned HTTP 200 with zero qualifying Miami-Dade flood notices. Synthetic fixtures verified active boundaries and text fallback.
 
 | Step | Completion check | Range (min) | Target (min) | Finish | Actual (min) |
 |---|---|---:|---:|---:|---:|
 | M2.1 | **Done** · Retain National Weather Service (NWS) geometry and properties for Miami-Dade. Keep point queries and the five-alert limit specific to briefs. | 30–50 | 40 | 3 h 10 min | 3.37 |
 | M2.2 | **Done** · Select flood and storm surge events from `storms` and `coastal_flooding`. Deduplicate by official ID, preserve event names and remove expired or cancelled notices. | 20–40 | 30 | 3 h 40 min | 2.38 |
 | M2.3 | **Done** · Validate polygon coordinates, holes and multipart boundaries. Keep valid notices with missing or malformed geometry in the text list. | 30–60 | 45 | 4 h 25 min | 3.67 |
-| M2.4 | Serve county warnings through the local app. Recheck expiry on cached reads. Distinguish an empty result from stale data and failed refreshes. | 30–50 | 40 | 5 h 05 min | — |
-| M2.5 | Connect Water to the warning feed. Show the event, affected area, end time and official link in the map popup and text list. | 30–50 | 40 | 5 h 45 min | — |
-| M2.6 | Pass [A10](RESEARCH_SDD.md#map-acceptance-tests) with duplicate, cancelled, expired and text-only notices and a failed refresh. Finish the [regression, accessibility and documentation checks](#checks-for-every-phase). | 40–50 | 45 | 6 h 30 min | — |
+| M2.4 | **Done** · Serve county warnings through the local app. Recheck expiry on cached reads. Distinguish an empty result from stale data and failed refreshes. | 30–50 | 40 | 5 h 05 min | 1.67 |
+| M2.5 | **Done** · Connect Water to the warning feed. Show the event, affected area, end time and official link in the map popup and text list. | 30–50 | 40 | 5 h 45 min | 1.95 |
+| M2.6 | **Done** · Pass [A10](RESEARCH_SDD.md#map-acceptance-tests) with duplicate, cancelled, expired and text-only notices and a failed refresh. Finish the [regression, accessibility and documentation checks](#checks-for-every-phase). | 40–50 | 45 | 6 h 30 min | 3.25 |
 
-- [ ] **M2 complete** — A resident can toggle an active boundary, verify the source and read a second notice without a boundary. Target effort for M2 is **4 h**.
+- [x] **M2 complete** — A resident can toggle an active boundary, verify its source and read a notice without a boundary. Measured **16 min 17 s** against the original **4 h** target.
 
 ### Phase 1 time tracking
 
-**7 of 10 steps complete** · 23 min 53 s measured against 265 min planned · **2 h 05 min remaining** at the original targets.
+**10 of 10 steps complete** · **30 min 45 s measured** against the original 6 h 30 min target.
 
 | Step | December 14, 2026 (EST) | Target | Measured | Difference | Evidence |
 |---|---|---:|---:|---:|---|
@@ -88,9 +88,10 @@ The [county fetcher](fourforces/brief.py) retains GeoJSON and original regional 
 | M2.1 | 16:09:03–16:11:54 and 18:43:34–18:44:05 | 40 min | 3 min 22 s | 36 min 38 s under | [County feed checks](fourforces/test_county_alerts.py) preserved original features, returned eight notices uncapped and verified the five-source limit in briefs. The pause between sessions is excluded. |
 | M2.2 | 18:44:21–18:46:44 | 30 min | 2 min 23 s | 27 min 37 s under | [Flood notice selection](fourforces/flood_alerts.py) passed checks for original event names, shared storm surge events, duplicates, cancellations, expiry and superseded messages. |
 | M2.3 | 18:47:02–18:50:42 | 45 min | 3 min 40 s | 41 min 20 s under | [Geometry checks](fourforces/test_county_alerts.py) preserved holes and multipart boundaries and retained text for unusable shapes. All 147 Python tests, four JavaScript tests and both replays passed. |
-| **M2.1–M2.3 subtotal** | | **115 min** | **9 min 25 s** | **105 min 35 s under** | The validated county result is ready for the local endpoint. |
-
-The revised forecast for all of Phase 1 is **about 2 h 29 min**. The three remaining steps retain their original combined range of 1 h 40 min to 2 h 30 min.
+| M2.4 | 18:59:32–19:01:12 | 40 min | 1 min 40 s | 38 min 20 s under | 45 endpoint and county checks passed. Verified expiry on cached reads, retry limits, stale text and a keyless empty response. |
+| M2.5 | 19:01:24–19:03:21 | 40 min | 1 min 57 s | 38 min 03 s under | Three Chrome checks passed. Verified the live request path, map popup and text list with a synthetic notice. |
+| M2.6 | 19:03:46–19:07:01 | 45 min | 3 min 15 s | 41 min 45 s under | A10 passed in desktop and mobile Chrome. All 152 Python tests, four JavaScript tests and both offline demos passed. The live endpoint returned a successful empty result. |
+| **M2 total** | | **240 min** | **16 min 17 s** | **223 min 43 s under** | All six M2 steps passed. |
 
 Times measure each coding step through verification. Gaps between steps are excluded. Decimal minutes above are rounded to two places.
 
@@ -152,7 +153,7 @@ Recheck these leads before adding them to the allowlist.
 
 ## Checks for every phase
 
-- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_water_layer.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A9 and both saved replays working.
+- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_water_layer.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A10 and both saved replays working.
 - [ ] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures.
 - [ ] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) when a phase ships. Only then mark its tasks complete.
 

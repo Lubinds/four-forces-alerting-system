@@ -62,6 +62,14 @@
     </div>
     <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
     <p id="map-hint" class="meta map-hint" data-i18n="map_hint"></p>
+    <section id="water-notices" aria-labelledby="water-notices-title" hidden>
+      <div class="water-notice-heading">
+        <h2 id="water-notices-title" data-i18n="waterNotices"></h2>
+        <button type="button" id="water-refresh" class="secondary" data-i18n="waterRefresh"></button>
+      </div>
+      <p id="water-feed-status" class="meta" role="status"></p>
+      <ul id="water-notice-list"></ul>
+    </section>
   </section>
 
   <section id="progress" class="progress" hidden aria-live="polite">

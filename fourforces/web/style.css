@@ -116,6 +116,18 @@ body.ff { min-height: 100vh; }
 .map { isolation: isolate; height: 340px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 /* Above tiles (200), below selectable area markers (400). */
 .map .leaflet-water-pane { z-index: 350; pointer-events: none; }
+.map .leaflet-water-pane path.leaflet-interactive { pointer-events: visiblePainted; }
+#water-notices {
+  margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+}
+.water-notice-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ff .water-notice-heading h2 { margin: 0; }
+#water-refresh { padding: 5px 10px; border-radius: 6px; font: inherit; font-size: 13px; }
+#water-feed-status, .water-notice-detail { margin: 4px 0 0; }
+.water-notice-detail { overflow-wrap: anywhere; }
+#water-notice-list li { border-top: 1px solid var(--border); padding: 8px 0; }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--surface); color: var(--text); }
+.map .leaflet-popup-content a { color: var(--link); }
 .map-hint { margin: 6px 0 0; }
 .leaflet-container { font: inherit; }
 .leaflet-tooltip { font-size: 13px; font-weight: 600; }

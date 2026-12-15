@@ -1,20 +1,27 @@
 // FourForces Watch web page. Talks to fourforces/app.py:
 //   GET /api/config               menus (areas, topics, labels)
+//   GET /api/flood-warnings       county notices and warning boundaries
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
 //   GET /api/board?area&lang&force   Server-Sent Events: topic… → result | error
 // Brief and board HTML come from the server, already escaped (the same code as the static reports).
 // ?demo=1 plays the 60-second video demo in this one window: Space starts, → skips ahead, Esc stops.
 // ?area=…&topic=…&lang=…&run=brief|board opens a result directly.
 
-import { WaterLayer, createWaterOverlay, layerDescription } from "./water-layer.mjs";
+import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./water-layer.mjs";
 
 const UI = {
   es: {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
     waterLayers: "Capas de agua", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
-    waterHelp: "Los límites en vivo aún no están disponibles. Consulta los avisos en el resumen.",
-    waterLines: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
+    waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
+    waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
+    waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para el condado de Miami-Dade.",
+    waterEmpty: "El NWS no devolvió avisos vigentes para Miami-Dade. Las condiciones locales siguen siendo inciertas.",
+    waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
+    waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
+    waterEnds: "Fin previsto", waterExpires: "Vigencia del aviso", waterArea: "Zona no especificada",
+    waterTextOnly: "El aviso no tiene un límite que se pueda mostrar.", waterSource: "Abrir aviso oficial del NWS",
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
@@ -24,8 +31,14 @@ const UI = {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
     waterLayers: "Water layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
-    waterHelp: "Live boundaries aren’t available yet. Check the brief for notices.",
-    waterLines: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
+    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
+    waterNotices: "NWS flood notices", waterRefresh: "Check notices",
+    waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for Miami-Dade County.",
+    waterEmpty: "NWS returned no active flood notices for Miami-Dade. Local conditions remain uncertain.",
+    waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
+    waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
+    waterEnds: "Expected end", waterExpires: "Notice valid until", waterArea: "Area unspecified",
+    waterTextOnly: "This notice has no drawable boundary.", waterSource: "Open official NWS notice",
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
@@ -50,6 +63,7 @@ function applyLanguage() {
   });
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
+  renderWarningList();
 }
 
 function option(value, label) {
@@ -95,6 +109,10 @@ function fillTopics() {
 }
 
 const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
+const waterFeed = {
+  status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null,
+};
+const inWater = () => $("#force").value === "water";
 
 // Accept a county snapshot independently of the brief and board. A failed
 // refresh passes null. The switches themselves never request data.
@@ -105,7 +123,7 @@ export function updateWaterLayer(id, snapshot) {
 
 function renderWaterLayers() {
   const panel = $("#water-layers");
-  panel.hidden = $("#force").value !== "water";
+  panel.hidden = $("#water-notices").hidden = !inWater();
   for (const control of panel.querySelectorAll("[data-layer]")) {
     const id = control.dataset.layer;
     const layer = waterLayers[id];
@@ -114,8 +132,109 @@ function renderWaterLayers() {
     control.checked = layer.visible;
     text($(`#${id}-status`), layerDescription(layer, state.lang));
   }
-  const available = Object.values(waterLayers).some((layer) => layer.status === "available");
-  text($("#water-help"), UI[state.lang][available ? "waterLines" : "waterHelp"]);
+}
+
+function warningDetails(notice, textOnly = false) {
+  const t = UI[state.lang];
+  const container = document.createElement("div");
+  const title = document.createElement("strong");
+  text(title, notice.event);
+  container.append(title);
+  const detail = (content) => {
+    const p = document.createElement("p");
+    p.className = "water-notice-detail";
+    text(p, content);
+    container.append(p);
+  };
+  detail(notice.area || t.waterArea);
+  detail(`${t.waterEnds} · ${miamiTime(notice.endsAt, state.lang)}`);
+  if (notice.expiresAt !== notice.endsAt) detail(`${t.waterExpires} · ${miamiTime(notice.expiresAt, state.lang)}`);
+  if (textOnly) detail(t.waterTextOnly);
+  if (/^https:\/\/api\.weather\.gov\/alerts\/[A-Za-z0-9:._%-]+$/.test(notice.url)) {
+    const link = document.createElement("a");
+    link.href = notice.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    text(link, t.waterSource);
+    container.append(link);
+  }
+  return container;
+}
+
+function renderWarningList() {
+  const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale",
+    ok: waterFeed.notices.length ? "waterOk" : "waterEmpty" };
+  text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]]);
+  $("#water-refresh").disabled = waterFeed.pending;
+  const list = JSON.stringify([state.lang, waterFeed.notices]);
+  if (waterFeed.renderedList === list) return;
+  waterFeed.renderedList = list;
+  $("#water-notice-list").replaceChildren(...waterFeed.notices.map((notice) => {
+    const row = document.createElement("li");
+    row.append(warningDetails(notice, !notice.hasGeometry));
+    return row;
+  }));
+}
+
+function applyWarningSnapshot(snapshot) {
+  const now = Date.now();
+  waterFeed.status = snapshot.status;
+  waterFeed.notices = snapshot.notices.filter((notice) => Date.parse(notice.expiresAt) > now);
+  const ids = new Set(waterFeed.notices.map((notice) => notice.id));
+  for (const [id, layer] of Object.entries(waterLayers)) {
+    const data = snapshot.layers[id];
+    if (snapshot.status === "ok" && data) {
+      layer.receive({ ...data, features: data.features.filter((feature) => ids.has(feature.id)) });
+    } else {
+      layer.fail(data?.updatedAt ?? null);
+    }
+  }
+  renderWaterLayers();
+  renderWarningList();
+}
+
+function scheduleWarnings() {
+  clearTimeout(waterFeed.timer);
+  if (!inWater()) return;
+  const expiry = Math.min(...waterFeed.notices.map((notice) => Date.parse(notice.expiresAt)));
+  const due = Math.min(expiry, waterFeed.pending ? Infinity : waterFeed.refreshAt);
+  if (Number.isFinite(due)) waterFeed.timer = setTimeout(syncWaterFeed, Math.max(0, due - Date.now()));
+}
+
+function syncWaterFeed() {
+  if (inWater() && waterFeed.notices.some((notice) => Date.parse(notice.expiresAt) <= Date.now())) {
+    applyWarningSnapshot(waterFeed.snapshot);
+  }
+  if (inWater() && !waterFeed.pending && Date.now() >= waterFeed.refreshAt) void refreshWarnings();
+  scheduleWarnings();
+}
+
+async function refreshWarnings() {
+  if (!inWater() || waterFeed.pending) return;
+  waterFeed.pending = true;
+  if (!waterFeed.snapshot) {
+    for (const layer of Object.values(waterLayers)) layer.startLoading();
+    renderWaterLayers();
+  }
+  renderWarningList();
+  let snapshot;
+  try {
+    const response = await fetch("/api/flood-warnings");
+    snapshot = await response.json(); // A cold NWS outage returns a structured 503.
+    if (!["ok", "stale", "unavailable"].includes(snapshot.status) || !Array.isArray(snapshot.notices) || !snapshot.layers) {
+      throw new Error("Invalid flood warning response");
+    }
+  } catch {
+    const previous = waterFeed.snapshot;
+    const updated = Date.parse(previous?.layers.flood?.updatedAt);
+    snapshot = Date.now() - updated < 600000
+      ? { ...previous, status: "stale" } : { status: "unavailable", layers: {}, notices: [] };
+  }
+  waterFeed.pending = false;
+  waterFeed.refreshAt = Date.now() + (snapshot.status === "ok" ? 60000 : 30000);
+  waterFeed.snapshot = snapshot;
+  applyWarningSnapshot(snapshot);
+  scheduleWarnings();
 }
 
 function selectionChanged(move = false) {
@@ -147,7 +266,7 @@ function initMap() {
   }).addTo(view);
   view.createPane("water");
   for (const id of Object.keys(waterLayers)) {
-    MAP.overlays[id] = createWaterOverlay(L, view, id);
+    MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
   for (const area of state.config.areas) {
     const marker = L.circleMarker([area.lat, area.lon]).addTo(view);
@@ -499,6 +618,7 @@ async function start() {
   $("#force").disabled = false;
   document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {
     state.lang = b.dataset.lang;
+    MAP.view?.closePopup();
     applyLanguage();
     selectionChanged();
   }));
@@ -508,11 +628,16 @@ async function start() {
     waterLayers[control.dataset.layer].visible = control.checked;
     renderWaterLayers();
   });
-  $("#force").addEventListener("change", () => { fillTopics(); selectionChanged(); });
+  $("#force").addEventListener("change", () => { fillTopics(); selectionChanged(); syncWaterFeed(); });
+  $("#water-refresh").addEventListener("click", refreshWarnings);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncWaterFeed();
+  });
   $("#area").addEventListener("change", () => selectionChanged(true));
   $("#topic").addEventListener("change", () => selectionChanged());
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
+  syncWaterFeed();
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
   if (params.has("force") && params.get("force") !== $("#force").value) return;
   if (params.has("area") && params.get("area") !== $("#area").value) return;

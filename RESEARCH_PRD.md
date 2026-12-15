@@ -21,7 +21,7 @@ After a storm, a Doral commuter sees a report of water on the road. A flood warn
 
 ## Available today
 
-The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can choose from 35 Miami-Dade areas or the whole county. Search results update area markers. Water has two bilingual, keyboard-accessible layer switches. They store display preferences for the current page. The map has no flood boundaries, FEMA overlays, street incident layer or Broward selector.
+The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can choose from 35 Miami-Dade areas or the whole county. Search results update area markers. Water has two bilingual, keyboard-accessible switches for live NWS warning boundaries. The notice list preserves text and source links when a boundary is unavailable.
 
 1. Choose **Miami Beach → Water → coastal flooding**. The upper-right element filter narrows the menu and board. **Storm** also appears under Water and covers flood and flash flood watches and warnings.
 2. Request one brief or the filtered board. FourForces checks approved public agencies and, for configured topics, local news and active NWS alerts. The filter itself starts no paid search.
@@ -42,7 +42,7 @@ The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetM
 
 ## Flood map requirements
 
-**M1 passed A9 with sample polygons.** The control panel and both Leaflet overlays work independently of the search results. M2 will provide live boundaries for Miami-Dade. Extend the same page to Broward in Phase 3. Each row maps to a [map acceptance case](RESEARCH_SDD.md#map-acceptance-tests).
+**Phase 1 passed A9 and A10.** Water displays live NWS notices for Miami-Dade with boundary switches, source links and a text fallback. The notice feed operates independently of search results. Extend the same page to Broward in Phase 3. Each row maps to a [map acceptance case](RESEARCH_SDD.md#map-acceptance-tests).
 
 | Phase | Item | What residents should be able to do | Case |
 |---|---|---|---|

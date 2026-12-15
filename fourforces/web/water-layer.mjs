@@ -23,8 +23,9 @@ export class WaterLayer {
     this.updatedAt = updatedAt;
   }
 
-  fail() {
-    this.status = this.updatedAt ? "stale" : "unavailable";
+  fail(updatedAt = this.updatedAt) {
+    this.updatedAt = updatedAt;
+    this.status = updatedAt ? "stale" : "unavailable";
     this.features = [];
   }
 
@@ -37,13 +38,14 @@ export class WaterLayer {
 
 // Each switch owns a separate GeoJSON group. Reuse paths on language,
 // visibility and element changes. Never fit the map to a layer's bounds.
-export function createWaterOverlay(leaflet, map, id) {
+export function createWaterOverlay(leaflet, map, id, popup) {
   const group = leaflet.geoJSON(null, {
-    pane: "water", interactive: false, className: `water-${id}`,
+    pane: "water", className: `water-${id}`,
     weight: 3, fillOpacity: 0.16,
     color: id === "coastal" ? "#04756f" : "#244ec7",
     dashArray: id === "coastal" ? "8 6" : null,
     filter: (feature) => ["Polygon", "MultiPolygon"].includes(feature.geometry?.type),
+    onEachFeature: (feature, path) => path.bindPopup(() => popup(feature.properties), { autoPan: false }),
   });
   let drawn = null;
   return (layer, inWater) => {
@@ -88,9 +90,12 @@ export function layerDescription(layer, lang) {
   const t = labels[lang];
   const status = layer.visible ? t[layer.status] : t.off;
   if (!layer.updatedAt) return `${status} · ${t.never}`;
-  const date = new Date(layer.updatedAt).toLocaleString(lang === "es" ? "es-US" : "en-US", {
+  return `${status} · ${t.updated} ${miamiTime(layer.updatedAt, lang)}`;
+}
+
+export function miamiTime(timestamp, lang) {
+  return new Date(timestamp).toLocaleString(lang === "es" ? "es-US" : "en-US", {
     timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit", timeZoneName: "short",
   });
-  return `${status} · ${t.updated} ${date}`;
 }

@@ -37,10 +37,10 @@ The live Claude step takes 15–30 s. The demo waits for it, so the later times 
 
 ## Checking flood notices
 
-For a manual walkthrough with the [local server](../README.md#4-web-app) running, open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). Changing the upper-right filter starts no search.
+For a manual walkthrough with the [local server](../README.md#4-web-app) running, open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). Selecting Water loads the NWS county warning feed.
 
-1. Show the five Water topics. Use **Tab** and **Space** to toggle a Water layer. Switch to Air and back to Water to show the saved preference. Explain that the live boundary feed is pending. Select **coastal flooding** or **storm** and press **Get brief**.
+1. Show the Water layer switches and the NWS notice list. Use **Tab** and **Space** to toggle a layer. If a boundary is visible, open it and show the official source link. Select **coastal flooding** or **storm** and press **Get brief** for a source-linked summary.
 2. Show the source, scope and dates if a notice is available. If there is no match or a search fails, show the actual status and explain what remains unknown.
-3. Point out that each dot represents an area's search result. The pilot presents warning details in text.
+3. Point out that each dot represents an area's search result. Show the notice list for warnings without drawable boundaries.
 
 Record the [planned flood map walkthroughs](../../RESEARCH_PRD.md#delivery-and-release-criteria) as their [phases](../../TODO.md#flood-map-roadmap) ship. Label any sample data used in a recording. The automated script continues to cover Doral road closures.

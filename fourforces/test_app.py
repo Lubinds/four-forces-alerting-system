@@ -45,6 +45,24 @@ def test_config_reports_key_presence_never_key_values(server):
     assert {a["id"] for a in data["areas"]} >= {"doral", "hialeah"} and len(data["topics"]) == len(ff.TOPIC_LABELS)
 
 
+def test_flood_warnings_endpoint_is_keyless_and_distinguishes_empty_from_failure(server, monkeypatch, web_clients):
+    monkeypatch.delenv("TAVILY_API_KEY")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    status, headers, body = get(server + "/api/flood-warnings")
+    data = json.loads(body)
+    assert status == 200 and data["status"] == "ok" and data["notices"] == []
+    assert all(not layer["features"] for layer in data["layers"].values())
+    assert headers["Cache-Control"] == "no-store"
+
+    def down():
+        raise TimeoutError("test failure")
+
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", app.FloodWarningFeed(down))
+    status, _, body = get(server + "/api/flood-warnings")
+    assert status == 503 and json.loads(body) == {"status": "unavailable", "layers": {}, "notices": []}
+    assert all(not client.calls for client in web_clients)
+
+
 def test_brief_stream_shows_steps_then_escaped_result(server):
     _, headers, body = get(server + "/api/brief?topic=storms&area=doral&lang=es&fresh=1")
     stream = events(body)

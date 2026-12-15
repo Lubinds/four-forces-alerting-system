@@ -17,15 +17,15 @@ uv run fourforces/app.py
 
 Open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). The map and filter work without keys. Live searches use `TAVILY_API_KEY`. Add `ANTHROPIC_API_KEY` for Claude summaries. Keep both in the repo's `.env` and restart the server after changes.
 
-The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Water includes coastal flooding and storms. Its two [layer switches](fourforces/README.md#checking-flood-notices-today) control separate Leaflet overlays and remember your choices while the page is open. The [browser test](fourforces/README.md#tests) uses sample polygons. Live boundaries are pending. Area dots show search results, and flood notices appear in briefs.
+The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Water loads active Miami-Dade flood and storm surge notices from the National Weather Service. The two [layer switches](fourforces/README.md#checking-flood-notices-today) show boundaries where available. The notice list includes text-only alerts and official source links.
 
 ## Flood map roadmap
 
-**Phase 1 is underway.** The original estimates are **11–19 engineering hours** for the first two phases and **31–57 hours** for all four, assuming suitable data is available. See [measured times and remaining work](TODO.md#phase-1-time-tracking).
+**Phase 1 is complete.** The next phase adds FEMA flood zones and a legend. See [measured times and remaining work](TODO.md#phase-1-time-tracking).
 
 | Phase | What it adds |
 |---|---|
-| [1 · Quick wins](TODO.md#phase-1) | Water layers tested with sample data. Active National Weather Service boundaries are next. |
+| [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
 | [2 · Flood-risk map](TODO.md#phase-2) | FEMA zone polygons with a bilingual, color-coded legend |
 | [3 · County coverage](TODO.md#phase-3) | Broward alongside Miami-Dade on the same page |
 | [4 · Street reports](TODO.md#phase-4) | Dated flooding observations at verified locations, separate from road closure notices |
