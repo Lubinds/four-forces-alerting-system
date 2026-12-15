@@ -158,6 +158,25 @@ def test_flood_warnings_endpoint_is_keyless_and_distinguishes_empty_from_failure
     assert all(not client.calls for client in web_clients)
 
 
+def test_storm_reports_endpoint_is_keyless_and_distinguishes_empty_from_outage(server, monkeypatch, web_clients):
+    monkeypatch.delenv("TAVILY_API_KEY")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: {"reports": [], "rejectedCount": 0}))
+    status, headers, body = get(server + "/api/storm-reports")
+    data = json.loads(body)
+    assert status == 200 and data["status"] == "ok" and data["reports"] == []
+    assert data["office"] == "MFL" and data["retrievedAt"] and headers["Cache-Control"] == "no-store"
+
+    def down():
+        raise TimeoutError("test failure")
+
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(down))
+    status, _, body = get(server + "/api/storm-reports")
+    data = json.loads(body)
+    assert status == 503 and data["status"] == "unavailable" and data["retrievedAt"] is None
+    assert all(not client.calls for client in web_clients)
+
+
 def test_brief_stream_shows_steps_then_escaped_result(server):
     _, headers, body = get(server + "/api/brief?topic=storms&area=doral&lang=es&fresh=1")
     stream = events(body)

@@ -179,7 +179,7 @@ See the [source verification notes](RESEARCH_STREET_FLOOD_SOURCES.md) for checke
 |---|---|---:|---:|---:|
 | M6.1 | **Done** · Identify shared and county-specific data sources and record what each measures. | 60–120 | 90 min | 2 min 30 s |
 | M6.2 | **In progress** · Verify sample records, reuse and access terms, observation and update times, location precision, corrections and expiry behavior. | 60–150 | 105 min | 4 min 25 s recorded |
-| M6.3 | Ingest qualified sources and preserve publisher, notice ID, original observation time, retrieval time and source link. Handle refresh and outages. | 150–300 | 225 min | — |
+| M6.3 | **Done** · Ingest NWS Local Storm Reports and preserve the publisher, source ID, observation time, retrieval time and source link. Handle refresh and outages. | 150–300 | 225 min | 5 min |
 | M6.4 | Validate coordinates and resolve unambiguous roads or intersections within the selected county. Deduplicate reports and retain ambiguous ones in text. | 120–240 | 180 min | — |
 | M6.5 | Add a bilingual street-observation switch to **Layers**. Show when and where flooding was reported, and handle aged data and coverage gaps. | 150–300 | 225 min | — |
 | M6.6 | Verify roadway closures independently against current official notices for the same segment, direction and time. Keep conflicting evidence attributed. | 90–180 | 135 min | — |
@@ -191,6 +191,7 @@ Original M6 estimate **12–24 h**, with an **18 h** target. Record elapsed time
 
 - **M6.1** · 2 min 30 s against 90 min, from 14:20:46 to 14:23:16 EST on December 15, 2026. Identified NOAA Local Storm Reports as a shared candidate, Miami's FloodTracker and 311 records as local reports, and Broward's RAIN and Document the Floods programs as local leads. FDOT remains the source to check for a separate roadway status. [NOAA Local Storm Reports](https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer) · [Miami FloodTracker](https://www.miami.gov/My-Home-Neighborhood/Solve-a-Problem/Report-Flooding) · [Broward RAIN](https://mapbroward.org/public-works/) · [Broward Document the Floods](https://crowdsource.broward.org/) · [FDOT FL511](https://www.fdot.gov/traffic/its/fl511)
 - **M6.2** · 4 min 25 s recorded against the 105 min target, from 14:23:16 to 14:27:41 EST on December 15. Verified NOAA's public response and reuse terms and checked 21 past flood reports from the two counties. Confirmed two named intersections against local documents. Road geometry resolution, correction and age rules, and supplementary feed access remain open. [First-pass findings](RESEARCH_STREET_FLOOD_SOURCES.md)
+- **M6.3** · 5 min actual against the original 225 min target and the revised 15 min estimate, from 15:50:25 to 15:55:25 EST on December 15. Added the NOAA Miami-office adapter, shared cache and outage handling at `/api/storm-reports`. The live endpoint returned HTTP 200 with zero matching records, and a second request reused the same snapshot. Offline fixtures checked populated data and outage recovery. All 211 Python tests, six JavaScript tests and both saved replays passed. [Ingestion contract](RESEARCH_SDD.md#planned-map-layers)
 
 ### Phase 4 dependencies
 

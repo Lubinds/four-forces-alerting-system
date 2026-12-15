@@ -26,12 +26,14 @@ if __package__:
     from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_warning_feed import FloodWarningFeed
+    from .storm_report_feed import StormReportFeed
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
     from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_warning_feed import FloodWarningFeed
+    from storm_report_feed import StormReportFeed
 
 WEB = Path(__file__).with_name("web")
 STATIC = {  # Only these files are served.
@@ -57,6 +59,7 @@ CITY = CITIES[DEFAULT_COUNTY]
 CACHE = ff.FileCache()
 FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
+STORM_REPORTS = StormReportFeed()
 
 
 def map_areas(city: dict) -> list[dict]:
@@ -134,6 +137,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(status, json.dumps(warnings, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path in ("/api/flood-zones", "/api/flood-panels"):
             self.serve_fema(query, panels=url.path == "/api/flood-panels")
+        elif url.path == "/api/storm-reports":
+            reports = STORM_REPORTS.get()
+            status = 503 if reports["status"] == "unavailable" else 200
+            self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/brief":
             self.stream(lambda emit: self.run_brief(query, emit))
         elif url.path == "/api/board":

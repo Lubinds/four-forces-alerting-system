@@ -168,6 +168,10 @@ Opening a zone popup queries the FIRM panel layer at the clicked point. Keyboard
 
 **M6 · Street observations.** Verify each county's data access, timestamps, update cadence, reuse terms and geographic precision. Require a source and observation time. Map only fresh, verifiable points or segments within the stated jurisdiction. Deduplicate repeated observations, keep ambiguous locations in text and remove expired reports from the current layer. Keep conflicting evidence attributed and evaluate closures separately under R3. The first source check found street names in NWS report remarks and coarse raw coordinates in both counties. Validate the road or intersection before drawing a pin. [Street flood source verification](RESEARCH_STREET_FLOOD_SOURCES.md)
 
+**M6.3 · Ingestion.** The keyless `GET /api/storm-reports` endpoint reads Flood, Flash Flood and Coastal Flood point reports from the NOAA 72-hour layer for the NWS Miami office in Florida. Each record carries the publisher, ArcGIS source ID, layer link, event time, GIS file and ingest times when supplied, raw point, locality and remarks. The response's `retrievedAt` records the last successful fetch. ArcGIS source IDs identify provider rows. M6.4 resolves counties and streets and establishes observation identity across repeated products. [NOAA layer schema](https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer/2)
+
+The app shares one on-demand snapshot across requests. It checks again after five minutes and retries failures after one minute. A failed refresh can return the previous snapshot as `stale` for up to 30 minutes from its last successful retrieval. A cold or prolonged outage returns HTTP 503. A successful empty query returns HTTP 200 with `status: "ok"` and an empty report list. NOAA service errors and truncated responses trigger the outage path. The cache intervals govern fetches and fallback snapshots. Observation display age is handled separately from cache age.
+
 ### Data shared by the layers
 
 | Field group | Proposed behavior |
