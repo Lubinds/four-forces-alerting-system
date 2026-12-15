@@ -93,14 +93,14 @@ Follow [AGENTS.md](AGENTS.md). Keep one Python class per file. Import the shared
 | [app.py](fourforces/app.py) and [web/](fourforces/web/) | Local server, static file allowlist, event streams, controls, map markers and result views |
 | [brief.py](fourforces/brief.py) | Scope, provider calls, validation, synthesis, rendering, concurrent boards and CLI |
 | [models/](fourforces/models/) | Separate `Brief`, `Finding` and `Source` dataclasses |
-| [miami.json](fourforces/miami.json) | County, 35 areas, domains, freshness windows, NWS events, topic memberships and links |
+| [miami.json](fourforces/miami.json), [broward.json](fourforces/broward.json), [counties.py](fourforces/counties.py) | County registry, areas, publishers, freshness windows, NWS events, topics and links |
 | [keys.py](fourforces/keys.py) and [file_cache.py](fourforces/file_cache.py) | Startup configuration and the thread-safe local file cache |
 | [fakes/](fourforces/fakes/), [fixtures.json](fourforces/fixtures.json) and [conftest.py](fourforces/conftest.py) | Offline provider doubles, dated evidence and NWS isolation |
 | [test_brief.py](fourforces/test_brief.py), [test_app.py](fourforces/test_app.py) and [test_examples.py](fourforces/test_examples.py) | Evidence rules, reports, streams, element filtering and documented examples |
 
 - **Credentials.** `keys.load()` reads the repo's ignored `.env`. The web app requires `TAVILY_API_KEY` for live searches and uses `ANTHROPIC_API_KEY` when available. The CLI accepts `--no-claude` for source cards. Its `--model` flag overrides `ANTHROPIC_MODEL` and the default `claude-sonnet-5-5`. Never print credentials.
 - **Calls.** An uncached topic makes one advanced Tavily search and, when configured and supported by evidence, one Claude synthesis request. The timeouts are 20 and 60 seconds respectively. Eligible topics also check NWS. Report actual usage, latency, cache hits and provider failures.
-- **Caching.** [FileCache](fourforces/file_cache.py) uses a 10-minute window in the ignored `fourforces/.cache.json`. Search keys include city, scope, topic and a policy hash. Synthesis keys use the evidence snapshot, scope, topic, prompt, language and model. NWS uses the point and area ID. Keep original search times and recheck expiry on cache hits. Failed searches are never cached.
+- **Caching.** [FileCache](fourforces/file_cache.py) uses a 10-minute window in the ignored `fourforces/.cache.json`. Search keys include the county configuration ID, area or whole-county scope, topic and policy hash. Synthesis keys use the evidence snapshot, county, area, topic, prompt, language and model. NWS uses county identifiers and zone metadata, area ID and point. Keep original search times and recheck expiry on cache hits. Failed searches are never cached.
 - **Map.** The browser loads scripts from the server and allows OpenStreetMap tile images. Marker colors describe the last search per area and element. Each label also reports the outcome in words. Static HTML reports keep external map links and load no scripts.
 
 ## 6. Acceptance tests
@@ -128,7 +128,7 @@ The app applies the county response to both layers. A9 also injects [test polygo
 
 ```mermaid
 flowchart TD
-    C["County and map extent<br/>M5 adds Broward"] --> W["M1 · Water layer controls"]
+    C["Miami-Dade or Broward<br/>County buttons and map markers"] --> W["M1 · On-map Layers panel"]
     W --> N["M2 · NWS notices"]
     W --> F["M3 · FEMA zones"]
     W --> S["M6 · Street reports"]
@@ -146,7 +146,7 @@ flowchart TD
     O --> M
 ```
 
-**M1 · Layer controls.** Under Water, expose independent switches as sources become available. Keep the area, zoom, language and current brief stable. Hide Water overlays on leaving the element. Loading geographic data must not initiate a Tavily search or Claude summary. Keep layer visibility and fetch status independent of `search_state`. Show the last successful update and distinguish loading, available, empty, missing coverage, stale and unavailable. A failed layer must leave unrelated layers and the brief usable.
+**M1 · Layer controls.** The map's **Layers** disclosure contains the independent FEMA and NWS switches for the selected county. **Show Water layers** selects Water from inside the panel. Closing the panel leaves enabled layers visible. Pressing Escape closes it and returns focus to **Layers**. Keep the area, zoom, language and current brief stable. Hide Water overlays on leaving the element. Loading geographic data must not initiate a Tavily search or Claude summary. Keep layer visibility and fetch status independent of `search_state`. Show the last successful update and distinguish loading, available, empty, missing coverage, stale and unavailable. A failed layer must leave unrelated layers and the brief usable.
 
 **M2.1–M2.3 · County warning data.** `fetch_county_flood_alerts(city)` requests Florida GeoJSON. County matching uses the official SAME code, with configured zone codes and county names as fallbacks when SAME codes are absent. It retains the original event name and regional scope. [County fetcher](fourforces/brief.py) · [NWS geolocation guide](https://www.weather.gov/media/documentation/docs/NWS_Geolocation.pdf)
 
@@ -164,7 +164,7 @@ Opening a zone popup queries the FIRM panel layer at the clicked point. Keyboard
 
 **M4 · Zone colors and legend.** Both counties use the same bilingual labels and theme-specific colors. The map, legend and popups share one zone classification. Shaded and unshaded Zone X are identified by the published subtype, with a separate label for other Zone X values. Unmapped areas and unrecognized codes have distinct patterns. FEMA polygons are patterned below the independently controlled NWS warning outlines. [FEMA zone definitions](https://www.fema.gov/about/glossary/flood-zones)
 
-**M5 · County selection.** Start with Miami-Dade and add Broward in Phase 3. Resolve county identifiers through a server-side registry of approved configurations. Default existing links and CLI commands to Miami-Dade. Use the selected county for prompt context, publishers, search terms, point lookup, county-wide alerts, layer requests and all caches. Clear old markers and results on a county change and ignore late responses from earlier selections. Only retain regional evidence when the approved source explicitly covers the requested geography.
+**M5 · County selection.** Direct buttons and the CLI's `--county` option use the same server-side registry. Existing links and CLI commands default to Miami-Dade. The selected county scopes the map, data requests and publisher policy. Area searches add the selected municipality's domains. Regional search hits that name only the other configured county are excluded, and NWS alerts retain the areas named by the publisher. Switching counties closes the previous browser stream and clears its result and marker state. In-flight server work may finish in its original county cache.
 
 **M6 · Street observations.** Verify each county's data access, timestamps, update cadence, reuse terms and geographic precision. Require a source and observation time. Map only fresh, verifiable points or segments within the stated jurisdiction. Deduplicate repeated observations, keep ambiguous locations in text and remove expired reports from the current layer. Keep conflicting evidence attributed and evaluate closures separately under R3.
 
@@ -181,7 +181,7 @@ Keep provider credentials behind the existing server boundary. Use only approved
 
 ### Map acceptance tests
 
-[A9–A12](fourforces/test_water_map.py) run in headless Chrome at desktop and mobile widths. A11 has [FEMA API fixtures](fourforces/test_fema_zones.py). A12 exercises the legend in both counties, languages and themes. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A13 and A14 remain planned.
+[A9–A13](fourforces/test_water_map.py) have headless Chrome cases at desktop and mobile widths. The same suite checks keyboard access to **Layers**, the Water shortcut, and dismissal in both counties. A11 has [FEMA API fixtures](fourforces/test_fema_zones.py). A12 exercises the legend in both counties, languages and themes. A13 also uses [CLI and evidence fixtures](fourforces/test_brief.py), [API fixtures](fourforces/test_app.py) and [NWS fixtures](fourforces/test_county_alerts.py). The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A14 remains planned.
 
 | Case | Fixture or action | Expected result |
 |---|---|---|

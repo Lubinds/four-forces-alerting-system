@@ -16,7 +16,8 @@ const UI = {
     countyLabel: "Condado", resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
-    waterLayers: "Capas de agua", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
+    mapLayers: "Capas", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
+    waterLayers: "Capas de inundación", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
@@ -28,6 +29,7 @@ const UI = {
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
+    invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
     map_hint: "Elige el condado arriba. Selecciona un punto del mapa para consultar esa zona.",
     map_county_hint: "Las consultas cubren todo el condado seleccionado.",
   },
@@ -36,7 +38,8 @@ const UI = {
     countyLabel: "County", resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
-    waterLayers: "Water layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
+    mapLayers: "Layers", closeLayers: "Close", showWaterLayers: "Show Water layers",
+    waterLayers: "Flood layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
@@ -48,6 +51,7 @@ const UI = {
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
+    invalidLink: "This link does not match a supported county, area or filter.",
     map_hint: "Choose a county above. Select a map marker to search that area.",
     map_county_hint: "Searches cover the selected county.",
   },
@@ -56,7 +60,7 @@ const UI = {
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
-  config: null, source: null, busy: false, result: null };
+  config: null, search: null, validLink: true, busy: false, result: null };
 const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
@@ -120,6 +124,29 @@ const waterFeed = {
 };
 const inWater = () => $("#force").value === "water";
 
+function setLayersOpen(open, restoreFocus = false) {
+  const toggle = $("#map-layers-toggle");
+  toggle.setAttribute("aria-expanded", String(open));
+  $("#map-layers-panel").hidden = !open;
+  if (restoreFocus) toggle.focus();
+}
+
+function initLayerControl() {
+  const control = $(".map-layers-control");
+  $("#map-layers-toggle").addEventListener("click", () => setLayersOpen($("#map-layers-panel").hidden));
+  $("#map-layers-close").addEventListener("click", () => setLayersOpen(false, true));
+  $("#map-layers-water").addEventListener("click", () => {
+    if (state.busy) return;
+    $("#force").value = "water";
+    $("#force").dispatchEvent(new Event("change"));
+    const firstSwitch = $("#fema-panel").hidden ? $('[data-layer="flood"]') : $("#fema-enabled");
+    firstSwitch.focus();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!control.contains(event.target) && !$("#map-layers-panel").hidden) setLayersOpen(false);
+  });
+}
+
 // Accept a county snapshot independently of the brief and board. A failed
 // refresh passes null. The switches themselves never request data.
 export function updateWaterLayer(id, snapshot) {
@@ -130,6 +157,8 @@ export function updateWaterLayer(id, snapshot) {
 function renderWaterLayers() {
   const panel = $("#water-layers");
   panel.hidden = $("#water-notices").hidden = !inWater();
+  $("#map-layers-prompt").hidden = inWater();
+  text($("#map-layers-county"), countyView().name);
   for (const control of panel.querySelectorAll("[data-layer]")) {
     const id = control.dataset.layer;
     const layer = waterLayers[id];
@@ -208,6 +237,7 @@ function scheduleWarnings() {
 }
 
 function syncWaterFeed() {
+  if (!state.validLink) return;
   if (inWater() && waterFeed.notices.some((notice) => Date.parse(notice.expiresAt) <= Date.now())) {
     applyWarningSnapshot(waterFeed.snapshot);
   }
@@ -216,7 +246,7 @@ function syncWaterFeed() {
 }
 
 async function refreshWarnings() {
-  if (!inWater() || waterFeed.pending) return;
+  if (!state.validLink || !inWater() || waterFeed.pending) return;
   waterFeed.pending = true;
   const generation = waterFeed.generation;
   if (!waterFeed.snapshot) {
@@ -246,6 +276,7 @@ async function refreshWarnings() {
 }
 
 function selectionChanged(move = false) {
+  state.validLink = true;
   const force = $("#force").value;
   $("#progress").hidden = true;
   filterResult();
@@ -270,7 +301,13 @@ function chooseArea(id) {
 }
 
 function selectCounty(county) {
-  if (state.busy || state.county === county || !Object.hasOwn(state.config.counties, county)) return;
+  if (!Object.hasOwn(state.config.counties, county) || (county === state.county && state.validLink)) return;
+  if (state.search) {
+    state.search.abort();
+    state.search = null;
+    Object.values(timers).forEach(clearInterval);
+    setBusy(false);
+  }
   state.county = county;
   markSelectedCounty();
   state.result = null;
@@ -325,6 +362,7 @@ function initMap() {
   MAP.view = view;
   MAP.fema = femaMap(L, view, {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
+    legend: $("#fema-legend"),
     inWater, county: () => state.county, language: () => state.lang,
   });
   renderAreaMarkers();
@@ -477,20 +515,18 @@ function finishSteps(data) {
 
 // ---------------------------------------------------------------- requests
 
-function request(path, query, handlers) {
-  // One stream at a time: a new request replaces the previous one.
-  if (state.source) state.source.close();
+function request(path, query, handlers, signal) {
   return new Promise((resolve, reject) => {
     const source = new EventSource(`${path}?${new URLSearchParams(query)}`);
-    state.source = source;
+    signal.addEventListener("abort", () => { source.close(); resolve(null); }, { once: true });
     for (const [kind, fn] of Object.entries(handlers)) {
-      source.addEventListener(kind, (e) => fn(JSON.parse(e.data)));
+      source.addEventListener(kind, (e) => fn(JSON.parse(e.data)), { signal });
     }
-    source.addEventListener("result", (e) => { source.close(); resolve(JSON.parse(e.data)); });
+    source.addEventListener("result", (e) => { source.close(); resolve(JSON.parse(e.data)); }, { signal });
     source.addEventListener("error", (e) => {
       source.close();
       reject(new Error(e.data ? JSON.parse(e.data).message : "Connection lost."));
-    });
+    }, { signal });
   });
 }
 
@@ -543,28 +579,42 @@ function fail(err) {
   $("#result").classList.add("show");
 }
 
-async function runBrief({ fresh = false } = {}) {
+async function runSearch(kind, query, handlers) {
+  if (!state.validLink) return;
+  state.search?.abort();
+  const search = new AbortController();
+  state.search = search;
   setBusy(true);
-  resetProgress("brief");
-  startStep("search");
+  resetProgress(kind);
+  if (kind === "brief") startStep("search");
   try {
-    const query = { county: state.county, topic: $("#topic").value, area: $("#area").value, lang: state.lang };
-    if (fresh) query.fresh = "1";
-    const res = await request("/api/brief", query, {
-      step: (s) => { startStep(s.step); if (s.hosts.length) showHosts(s.hosts); },
-    });
-    finishSteps(res.data);
+    const res = await request(`/api/${kind}`, query, handlers, search.signal);
+    if (search.signal.aborted) return;
+    if (kind === "brief") finishSteps(res.data);
+    else $("#progress").hidden = true;
     render(res);
     return res;
   } catch (err) {
-    fail(err);
+    if (!search.signal.aborted) fail(err);
   } finally {
-    setBusy(false);
+    if (state.search === search) {
+      state.search = null;
+      setBusy(false);
+    }
   }
 }
 
-function boardRequest() {
-  return request("/api/board", { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value }, {
+function runBrief({ fresh = false } = {}) {
+  const query = { county: state.county, topic: $("#topic").value, area: $("#area").value, lang: state.lang };
+  if (fresh) query.fresh = "1";
+  return runSearch("brief", query, {
+    step: (s) => { startStep(s.step); if (s.hosts.length) showHosts(s.hosts); },
+  });
+}
+
+function runBoard() {
+  const query = { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value };
+  return runSearch("board", query, {
     topic: (p) => {
       $("#progress .bar span").style.width = `${(100 * p.done) / p.total}%`;
       text($("#progress .count"), `${p.done}/${p.total}`);
@@ -572,24 +622,9 @@ function boardRequest() {
   });
 }
 
-async function runBoard() {
-  setBusy(true);
-  resetProgress("board");
-  try {
-    const res = await boardRequest();
-    $("#progress").hidden = true; // The bar has done its job; the board starts right below the controls.
-    render(res);
-    return res;
-  } catch (err) {
-    fail(err);
-  } finally {
-    setBusy(false);
-  }
-}
-
 function setBusy(busy) {
   state.busy = busy;
-  document.querySelectorAll(".controls button, .controls select, #reset-area, #force, .langs button").forEach((el) => { el.disabled = busy; });
+  document.querySelectorAll(".controls button:not([data-county]), .controls select, #reset-area, #force, #map-layers-water, .langs button").forEach((el) => { el.disabled = busy; });
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -689,7 +724,13 @@ function fetchBoardQuietly() {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" && skip) skip();
-  if (e.key === "Escape") location.search = "";
+  if (e.key !== "Escape") return;
+  if (!$("#map-layers-panel").hidden) {
+    e.preventDefault();
+    setLayersOpen(false, true);
+  } else if (params.get("demo") === "1") {
+    location.search = "";
+  }
 });
 
 // ---------------------------------------------------------------- start
@@ -711,8 +752,10 @@ async function start() {
     selectionChanged();
   }));
   initMap();
+  initLayerControl();
   $("#water-layers").addEventListener("change", (event) => {
     const control = event.target;
+    if (!Object.hasOwn(waterLayers, control.dataset.layer)) return;
     waterLayers[control.dataset.layer].visible = control.checked;
     renderWaterLayers();
   });
@@ -727,12 +770,19 @@ async function start() {
   $("#topic").addEventListener("change", () => selectionChanged());
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
-  syncWaterFeed();
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
-  if (params.has("force") && params.get("force") !== $("#force").value) return;
-  if (params.has("county") && params.get("county") !== state.county) return;
-  if (params.has("area") && params.get("area") !== $("#area").value) return;
-  if (params.get("run") === "brief" && params.has("topic") && params.get("topic") !== $("#topic").value) return;
+  state.validLink = params.get("demo") === "1" || (
+    (!params.has("force") || params.get("force") === $("#force").value) &&
+    (!params.has("county") || params.get("county") === state.county) &&
+    (!params.has("area") || params.get("area") === $("#area").value) &&
+    (!params.has("lang") || Object.hasOwn(UI, params.get("lang"))) &&
+    (params.get("run") !== "brief" || !params.has("topic") || params.get("topic") === $("#topic").value)
+  );
+  if (!state.validLink) {
+    fail(new Error(UI[state.lang].invalidLink));
+    return;
+  }
+  syncWaterFeed();
   if (params.get("demo") === "1") demo();
   else if (params.get("run") === "brief") runBrief();
   else if (params.get("run") === "board") runBoard();

@@ -23,13 +23,13 @@ from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import brief as ff, keys
-    from .counties import COUNTY_BOUNDS, broward_config
+    from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_warning_feed import FloodWarningFeed
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
-    from counties import COUNTY_BOUNDS, broward_config
+    from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_warning_feed import FloodWarningFeed
 
@@ -52,8 +52,8 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
 }
 
-CITY = ff.load_city()
-CITIES = {"miami-dade": CITY, "broward": broward_config(CITY)}
+CITIES = {county: load_county(county) for county in COUNTY_BOUNDS}
+CITY = CITIES[DEFAULT_COUNTY]
 CACHE = ff.FileCache()
 FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
@@ -88,7 +88,7 @@ def searched_hosts(city: dict, topic: str, area: str | None, lang: str) -> list[
 
 
 def county_id(query: dict) -> str:
-    county = query.get("county", "miami-dade")
+    county = query.get("county", DEFAULT_COUNTY)
     if county not in CITIES:
         raise ValueError("Unknown county")
     return county
@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         url = urlsplit(self.path)
-        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        query = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
         if url.path in STATIC:
             name, content_type = STATIC[url.path]
             self.send(200, (WEB / name).read_bytes(), content_type)

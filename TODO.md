@@ -1,12 +1,12 @@
 # FourForces Watch delivery plan
 
-**Phase 3 underway** — Add Broward municipality markers and replace the county dropdown with direct county buttons. A11 and A12 passed in both counties.
+**Phase 3 complete** — Miami-Dade and Broward have municipal publishers and CLI selection. The 28 A13 checks passed.
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-The current app supports 35 Miami-Dade areas and county-wide searches for Miami-Dade and Broward. The upper-right filter changes the topics, board and marker statuses. Water checks NWS for flood and storm surge notices. Its independent FEMA switch loads zone polygons for the selected county and visible extent.
+The app and CLI support 35 Miami-Dade areas, 31 Broward municipalities and whole-county searches. The upper-right filter changes the topics, board and marker statuses. The map's **Layers** panel governs NWS flood and storm surge notices and FEMA zones for the selected county.
 
 | Phase | Deliverable | Effort | Cumulative | Acceptance |
 |---|---|---:|---:|---|
@@ -147,32 +147,27 @@ The original Phase 2 estimate is **6–11 h**, with an **8 h 30 min target**. Ti
 |---|---|---:|---:|---:|
 | M5.1 | **Done** · Scope the map, NWS and county-wide briefs to either county. Completed during Phase 2. | 45–75 | 60 min | 2 min 31 s |
 | M5.2 | **Done** · Replace the county dropdown with keyboard-accessible Miami-Dade and Broward buttons. Keep old links and whole-county reset working. | 30–50 | 40 min | 58 s |
-| M5.3 | **In progress** · Build the Broward municipality marker list from verified geography and test marker selection and local requests. | 75–135 | 105 min | — |
-| M5.4 | Verify municipal publishers and county-specific links by topic. Add fixtures for local sources with sparse coverage. | 90–170 | 130 min | — |
-| M5.5 | Add CLI county selection and audit county and area cache keys. Keep Miami-Dade as the default for existing commands. | 60–110 | 85 min | — |
-| M5.6 | Verify geographic evidence and delayed responses across counties, including similar place names, overlapping notices and provider failures. | 100–180 | 140 min | — |
-| M5.7 | Pass A13 across both counties with shareable links, invalid inputs, keyboard access and desktop and mobile coverage. | 80–120 | 100 min | — |
+| M5.3 | **Done** · Add 31 Broward municipality markers and verify marker selection and local requests. | 75–135 | 105 min | 3 min 35 s recorded |
+| M5.4 | **Done** · Verify municipal publishers and county-specific links by topic. Add fixtures for local sources with sparse coverage. | 90–170 | 130 min | 7 min 59 s |
+| M5.5 | **Done** · Add CLI county selection and verify county and area cache isolation. Existing commands default to Miami-Dade. | 60–110 | 85 min | 1 min 58 s |
+| M5.6 | **Done** · Verify geographic evidence and delayed responses across counties, including similar place names, overlapping notices and provider failures. | 100–180 | 140 min | 9 min 8 s |
+| M5.7 | **Done** · Pass A13 and the full regression suite. Verify the localhost app serves both counties. | 80–120 | 100 min | 3 min 45 s |
 
 ### Phase 3 time tracking
 
-The original M5 target is **11 h** within an **8–14 h** range. M5.1 used **2 min 31 s** of its 60-minute target during Phase 2. The six remaining original targets total **10 h**.
+The original M5 target is **11 h** within an **8–14 h** range. M5.4–M5.7 had a combined target of **7 h 35 min** and recorded **22 min 50 s** across the four steps. Live source checks overlapped implementation and testing. The work elapsed **14 min 11 s** from the start of M5.4 through the final release check.
 
+- **M5.1** · 2 min 31 s against 60 min during Phase 2.
 - **M5.2** · 58 s against 40 min (39 min 02 s under), measured from 21:42:19 to 21:43:17 EST on December 14, 2026. Desktop and mobile Chrome verified button selection, keyboard use, and whole-county reset.
+- **M5.3** · 3 min 35 s recorded against 105 min. This covers the resumed work from 11:45:53 to 11:49:28 EST on December 15, 2026. Earlier source research lacks a reliable timing record. Matched all 31 entries on the [Broward roster](https://www.broward.org/Planning/Documents/10_8_25_LPA_Agenda_Package_Final.pdf#page=78) to representative points in the [2026 Census Gazetteer](https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2026_Gazetteer/2026_gaz_place_12.txt). Verified a Fort Lauderdale deep link, county-scoped brief requests and keyboard selection. All 176 Python tests, six JavaScript tests and both saved replays passed.
+- **M5.4** · 7 min 59 s against 130 min (122 min 1 s under), from 12:26:33 to 12:34:32 EST on December 15. Verified canonical municipal publishers for all 34 Miami-Dade and 31 Broward cities, towns and villages. Replaced a broken beach-monitoring link and verified separate county health, utility and road links. Sparse municipal results remain lookup links when undated. [Miami-Dade municipal roster](https://www.miamidade.gov/global/management/municipalities.page) · [Broward municipal websites](https://www.adrcbroward.org/broward-county-city-links/) · [Broward resident guide](https://www.broward.org/Documents/AtYourServiceResidentGuide2021.pdf#page=66) · [Florida Healthy Beaches](https://www.floridahealth.gov/community-environmental-public-health/environmental-public-health/water-quality/beach-water-quality/)
+- **M5.5** · 1 min 58 s against 85 min (83 min 2 s under), from 12:27:54 to 12:29:52 EST on December 15. Eight CLI and cache checks passed. They cover the default county, both CLI modes, invalid scope and identical area IDs across counties. This step overlapped live source verification.
+- **M5.6** · 9 min 8 s against 140 min (130 min 52 s under), from 12:29:52 to 12:39:00 EST on December 15. Verified shared NWS notices, county-specific feed outages, and rejection of regional results that name only the other county. Desktop and mobile checks confirmed that late results and errors from the prior county stay out of the current view.
+- **M5.7** · 3 min 45 s against 100 min (96 min 15 s under), from 12:36:59 to 12:40:44 EST on December 15. All 28 A13 cases, 204 pytest cases, six JavaScript tests and both saved replays passed. Restarted localhost and verified the API returns both county lists. This check overlapped the end of M5.6.
 
-**Ready when** switching between Broward and Miami-Dade updates the page without leaking results across counties. The estimate includes the interface, layers and regression checks beyond the earlier configuration-only pilot.
+**Release check passed** — Switching counties keeps results, overlay requests and caches scoped to the selected county. Legacy links still resolve to Miami-Dade.
 
-<details>
-<summary>Broward source leads from December 12, 2026</summary>
-
-Recheck these leads before adding them to the allowlist.
-
-- County and transport — `broward.org`, `d4fdot.com`.
-- Cities — `fortlauderdale.gov`, `hollywoodfl.org`, `hallandalebeachfl.gov`, `oaklandparkfl.gov`. Check Pembroke Pines and Coral Springs as well.
-- Shared sources — NWS, FPL, NBC6, Local10, WSVN and CBS Miami.
-- Still unconfirmed — `sheriff.org`, `sun-sentinel.com`, `ppines.com`, `coralsprings.gov`.
-- Open decision — decide which neighboring agencies can supply regional evidence. Require an approved publisher and explicit geographic scope.
-
-</details>
+[Broward publisher and topic configuration](fourforces/broward.json) includes Pembroke Pines, Coral Springs, and the county construction section of FDOT District Four. Municipal sites are searched when their area is selected. Lazy Lake and Sea Ranch Lakes have general municipal sites with sparse hazard coverage. The shared NWS, FPL and regional news sources serve both counties. Sheriff and newspaper domains outside the approved lists require a topic-specific source check before use. [FDOT Broward lane closures](https://d4fdot.com/project-category/broward-county/?project_type=lane-closures)
 
 ## Phase 4
 
@@ -194,6 +189,18 @@ Recheck these leads before adding them to the allowlist.
 ## Other backlog
 
 These items remain separate from the 31–57 hour flood-map estimate.
+
+### On-map Layers control
+
+| Step | Completion check | Range (min) | Target | Actual |
+|---|---|---:|---:|---:|
+| Layers UI | **Done** · Put the FEMA and two NWS switches in an on-map panel. The new Chrome keyboard checks passed for both county views. | 20–40 | 30 min | 4 min 48 s |
+| Layers verification | **Done** · Run existing map checks, review the desktop and mobile layout, and update the guide. | 10–20 | 15 min | 6 min 15 s |
+
+Original estimate **30–60 min**, with a **45 min** target. Total actual time **11 min 3 s** (33 min 57 s under target).
+
+- **Layers UI** · 4 min 48 s against 30 min (25 min 12 s under), measured from 11:51:01 to 11:55:49 EST on December 15, 2026. Verified the Water shortcut, switch focus, dismissal and language change in Miami-Dade and Broward on desktop and mobile.
+- **Layers verification** · 6 min 15 s against 15 min (8 min 45 s under), measured from 11:55:49 to 12:02:04 EST. Checked the layout in the running app, adjusted the mobile panel for longer translated statuses, and updated the guide and demo notes. All 178 pytest cases including A9–A12, six JavaScript tests, and both offline replays passed.
 
 ### Broader interface redesign
 

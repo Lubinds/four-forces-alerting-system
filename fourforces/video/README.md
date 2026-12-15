@@ -39,7 +39,7 @@ The live Claude step takes 15–30 s. The demo waits for it, so the later times 
 
 For a manual walkthrough with the [local server](../README.md#4-web-app) running, open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). Selecting Water loads the NWS county warning feed.
 
-1. Show the Water layer switches and the NWS notice list. Use **Tab** and **Space** to toggle a layer. If a boundary is visible, open it and show the official source link. Select **coastal flooding** or **storm** and press **Get brief** for a source-linked summary.
+1. Open **Layers** in the bottom-left of the map and show the NWS switches. Use **Tab** and **Space** to toggle a layer. Close the panel and show the NWS notice list. If a boundary is visible, open it and show the official source link. Select **coastal flooding** or **storm** and press **Get brief** for a source-linked summary.
 2. Show the source, scope and dates if a notice is available. If there is no match or a search fails, show the actual status and explain what remains unknown.
 3. Point out that each dot represents an area's search result. Show the notice list for warnings without drawable boundaries.
 

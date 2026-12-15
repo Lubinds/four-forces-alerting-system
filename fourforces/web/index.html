@@ -22,7 +22,7 @@
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
       <path d="M3 5h18l-7 8v5l-4 2v-7z"/>
     </svg>
-    <select id="force" aria-controls="topic water-layers map result" disabled></select>
+    <select id="force" aria-controls="topic map-layers-panel map result" disabled></select>
   </label>
 </header>
 
@@ -39,60 +39,72 @@
   </section>
 
   <section class="map-panel" aria-label="Map">
-    <div id="water-layers" role="group" aria-labelledby="water-title" aria-describedby="water-help" hidden>
-      <div class="water-intro">
-        <strong id="water-title">
+    <div class="map-frame">
+      <div class="map-layers-control">
+        <button type="button" id="map-layers-toggle" aria-expanded="false" aria-controls="map-layers-panel">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">
             <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
           </svg>
-          <span data-i18n="waterLayers"></span>
-        </strong>
-        <span class="meta" id="water-help" data-i18n="waterHelp"></span>
+          <span data-i18n="mapLayers"></span>
+        </button>
+        <section id="map-layers-panel" aria-labelledby="map-layers-title" hidden>
+          <header class="map-layers-heading">
+            <div>
+              <strong id="map-layers-title" data-i18n="waterLayers"></strong>
+              <p id="map-layers-county" class="meta"></p>
+            </div>
+            <button type="button" id="map-layers-close" data-i18n="closeLayers"></button>
+          </header>
+          <div id="map-layers-prompt">
+            <button type="button" id="map-layers-water" class="secondary" data-i18n="showWaterLayers"></button>
+          </div>
+          <div id="water-layers" role="group" aria-labelledby="map-layers-title" hidden>
+            <label class="water-option" id="fema-panel" hidden>
+              <input id="fema-enabled" type="checkbox" role="switch" aria-labelledby="fema-title" aria-describedby="fema-status">
+              <span>
+                <span id="fema-title" data-i18n="femaZones"></span>
+                <span id="fema-status" class="meta" role="status"></span>
+              </span>
+            </label>
+            <label class="water-option">
+              <input type="checkbox" role="switch" data-layer="flood" aria-labelledby="flood-label" aria-describedby="flood-status">
+              <span>
+                <span id="flood-label" data-i18n="flood"></span>
+                <span id="flood-status" class="meta" role="status"></span>
+              </span>
+            </label>
+            <label class="water-option">
+              <input type="checkbox" role="switch" data-layer="coastal" aria-labelledby="coastal-label" aria-describedby="coastal-status">
+              <span>
+                <span id="coastal-label" data-i18n="coastal"></span>
+                <span id="coastal-status" class="meta" role="status"></span>
+              </span>
+            </label>
+          </div>
+        </section>
       </div>
-      <label class="water-option">
-        <input type="checkbox" role="switch" data-layer="flood" aria-labelledby="flood-label" aria-describedby="flood-status">
-        <span>
-          <span id="flood-label" data-i18n="flood"></span>
-          <span id="flood-status" class="meta" role="status"></span>
-        </span>
-      </label>
-      <label class="water-option">
-        <input type="checkbox" role="switch" data-layer="coastal" aria-labelledby="coastal-label" aria-describedby="coastal-status">
-        <span>
-          <span id="coastal-label" data-i18n="coastal"></span>
-          <span id="coastal-status" class="meta" role="status"></span>
-        </span>
-      </label>
+      <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
     </div>
-    <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
     <div class="map-scope">
       <span id="map-scope" class="meta" role="status"></span>
       <button type="button" id="reset-area" class="secondary" data-i18n="resetArea" hidden></button>
     </div>
     <p id="map-hint" class="meta map-hint" data-i18n="map_hint"></p>
-    <div id="fema-panel" hidden>
-      <label class="water-option">
-        <input id="fema-enabled" type="checkbox" role="switch" aria-labelledby="fema-title" aria-describedby="fema-status">
-        <span>
-          <span id="fema-title" data-i18n="femaZones"></span>
-          <span id="fema-status" class="meta" role="status"></span>
-        </span>
-      </label>
-      <details id="fema-legend" open hidden>
-        <summary></summary>
-        <p class="meta" data-legend="note"></p>
-        <h3 data-legend="risk"></h3>
-        <ul data-legend="zones"></ul>
-        <h3 data-legend="active"></h3>
-        <ul data-legend="warnings"></ul>
-      </details>
-    </div>
+    <details id="fema-legend" open hidden>
+      <summary></summary>
+      <p class="meta" data-legend="note"></p>
+      <h3 data-legend="risk"></h3>
+      <ul data-legend="zones"></ul>
+      <h3 data-legend="active"></h3>
+      <ul data-legend="warnings"></ul>
+    </details>
     <section id="water-notices" aria-labelledby="water-notices-title" hidden>
       <div class="water-notice-heading">
         <h2 id="water-notices-title" data-i18n="waterNotices"></h2>
         <button type="button" id="water-refresh" class="secondary" data-i18n="waterRefresh"></button>
       </div>
       <p id="water-feed-status" class="meta" role="status"></p>
+      <p class="meta water-notice-detail" data-i18n="waterHelp"></p>
       <ul id="water-notice-list"></ul>
     </section>
   </section>

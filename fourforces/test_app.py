@@ -56,6 +56,47 @@ def test_broward_county_brief_and_invalid_area_scope(server, web_clients):
     assert get(server + "/api/flood-warnings?county=unknown")[0] == 400
 
 
+@pytest.mark.parametrize("county", ["unknown", ""])
+def test_a13_invalid_api_county_prevents_provider_calls(server, county, web_clients, no_live_nws):
+    for endpoint in ("brief", "board"):
+        response = events(get(f"{server}/api/{endpoint}?county={county}&topic=storms")[2])
+        assert response == [("error", {"message": "Unknown county"})]
+    assert get(f"{server}/api/flood-warnings?county={county}")[0] == 400
+    assert all(not client.calls for client in web_clients) and not no_live_nws
+
+
+@pytest.mark.parametrize(("failed", "working"), [("miami-dade", "broward"), ("broward", "miami-dade")])
+def test_a13_warning_provider_failure_stays_in_county(server, failed, working, monkeypatch, web_clients):
+    def unavailable():
+        raise TimeoutError("NWS unavailable")
+
+    feed = "FLOOD_WARNINGS" if failed == "miami-dade" else "BROWARD_WARNINGS"
+    monkeypatch.setattr(app, feed, app.FloodWarningFeed(unavailable))
+    assert get(f"{server}/api/flood-warnings?county={failed}")[0] == 503
+    status, _, body = get(f"{server}/api/flood-warnings?county={working}")
+    assert status == 200 and json.loads(body)["status"] == "ok"
+    assert all(not client.calls for client in web_clients)
+
+
+def test_broward_configuration_has_31_unique_municipalities(server):
+    config = json.loads(get(server + "/api/config")[2])
+    points = config["counties"]["broward"]["areas"]
+    assert len(points) == len({p["id"] for p in points}) == len({(p["lat"], p["lon"]) for p in points}) == 31
+    assert {p["id"] for p in points} >= {"fort_lauderdale", "lazy_lake", "hallandale_beach", "west_park"}
+    assert all(25.95 < p["lat"] < 26.36 and -80.88 < p["lon"] < -80.05 for p in points)
+    assert len(config["counties"]["miami-dade"]["areas"]) == 35
+
+
+def test_broward_marker_scopes_search_and_nws_to_selected_municipality(server, web_clients, no_live_nws):
+    result = events(get(server + "/api/brief?county=broward&area=fort_lauderdale&topic=storms&lang=en")[2])
+    assert result[-1][0] == "result" and result[-1][1]["data"]["scope"] == "Fort Lauderdale"
+    assert "Fort Lauderdale Broward County" in web_clients[0].calls[0]["query"]
+    assert no_live_nws == [("fort_lauderdale", "Broward County")]
+    wrong_county = events(get(server + "/api/brief?county=miami-dade&area=fort_lauderdale&topic=storms")[2])
+    assert wrong_county[0][0] == "error" and "Unknown area" in wrong_county[0][1]["message"]
+    assert len(web_clients[0].calls) == 1
+
+
 def test_fema_endpoint_statuses(server, monkeypatch):
     bbox = "bbox=-80.4,25.8,-80.1,26.01"
     assert get(server + "/api/flood-zones?bbox=nan,25,-80,26")[0] == 400

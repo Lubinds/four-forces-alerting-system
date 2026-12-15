@@ -78,6 +78,29 @@ def test_county_matches_official_codes_and_keeps_regional_scope(monkeypatch):
     assert brief.fetch_county_nws_features(CITY["county"]) == keep
 
 
+@pytest.mark.parametrize(("county", "county_code", "coastal_zone", "other_code"), [
+    ("miami-dade", "012086", "FLZ173", "012011"),
+    ("broward", "012011", "FLZ172", "012086"),
+])
+def test_a13_county_briefs_and_warning_feed_keep_shared_notice_scope(
+        county, county_code, coastal_zone, other_code, monkeypatch, real_fetch_nws):
+    regional = feature(1, areaDesc="Coastal Broward County; Coastal Miami-Dade County",
+                       geocode={"SAME": ["012086", "012011"]})
+    local_zone = feature(2, areaDesc="Coastal zone", geocode={"UGC": [coastal_zone]})
+    local = feature(3, areaDesc="Local warning area", geocode={"SAME": [county_code]})
+    remote = feature(4, areaDesc="Neighboring warning area", geocode={"SAME": [other_code]})
+    serve(monkeypatch, {"features": [regional, local_zone, local, remote]})
+    city = brief.load_county(county)
+    scope = brief.resolve_scope(city, "storms", None, "en")
+    raw = real_fetch_nws(scope, city["county"]["name"])
+    assert raw == [item["properties"] for item in (regional, local_zone, local)]
+    sources = brief.nws_sources(city, "storms", raw, now=NOW, first_id=1)
+    snapshot = brief.fetch_county_flood_alerts(city, now=NOW)
+    assert [source.scope for source in sources] == [notice["area"] for notice in snapshot["notices"]]
+    assert sources[0].scope == regional["properties"]["areaDesc"]
+    assert sources[0].url == snapshot["notices"][0]["url"] == regional["id"]
+
+
 @pytest.mark.parametrize("bad", [None, {}, {"features": None}, {"features": [None]}, {"features": [{}]}])
 def test_malformed_feed_is_not_an_empty_success(monkeypatch, bad):
     serve(monkeypatch, bad)

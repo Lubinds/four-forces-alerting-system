@@ -89,21 +89,36 @@ body.ff { min-height: 100vh; }
 
 /* ------------------------------------------------ map */
 .map-panel { margin: 0 0 18px; }
-#water-layers {
-  display: grid; grid-template-columns: 1.05fr 1fr 1fr; align-items: stretch; gap: 10px;
-  padding: 12px; border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0;
-  background: var(--surface-2);
+.map-frame { --map-height: 340px; position: relative; isolation: isolate; }
+.map { isolation: isolate; height: var(--map-height); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.map-layers-control { position: absolute; z-index: 1; inset-inline-start: 12px; inset-block-end: 22px; }
+.map-layers-control button {
+  min-height: 36px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
 }
-#water-layers:not([hidden]) + .map { border-radius: 0 0 12px 12px; }
-.water-intro { display: grid; align-content: center; gap: 3px; padding: 0 6px; }
-#water-title { display: flex; align-items: center; gap: 7px; }
-#water-title svg { width: 18px; height: 18px; color: var(--link); }
+.map-layers-control button:hover, #map-layers-toggle[aria-expanded="true"] { border-color: var(--link); }
+.map-layers-control button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+#map-layers-toggle {
+  display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 7px 11px;
+  font-size: 14px; font-weight: 650; box-shadow: 0 2px 8px #0003;
+}
+#map-layers-toggle svg { width: 20px; height: 20px; color: var(--link); }
+#map-layers-panel {
+  position: absolute; inset-inline-start: calc(100% + 8px); inset-block-end: 0;
+  box-sizing: border-box; width: min(318px, calc(100vw - 64px)); max-height: calc(var(--map-height) - 34px);
+  overflow: auto; overscroll-behavior: contain; padding: 10px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); box-shadow: 0 3px 14px #0003; line-height: 1.35;
+}
+.map-layers-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+#map-layers-county { margin: 1px 0 0; }
+#water-layers { display: grid; gap: 5px; }
 .water-option {
-  display: flex; gap: 12px; align-items: center; padding: 9px 12px; cursor: pointer;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
-  font-size: 14px; font-weight: 600;
+  display: flex; gap: 9px; align-items: center; padding: 5px 8px; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+  font-size: 13px; font-weight: 600;
 }
-.water-option .meta { display: block; margin-top: 2px; font-weight: 400; }
+.water-option .meta { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; }
 .water-option:hover, .water-option:has(:checked) { border-color: var(--series); }
 .water-option input {
   appearance: none; flex: none; margin: 0; width: 38px; height: 22px; border-radius: 12px;
@@ -120,14 +135,6 @@ body.ff { min-height: 100vh; }
   .water-option input { appearance: auto; }
   .water-option input::before { display: none; }
 }
-@media (max-width: 900px) {
-  #water-layers { grid-template-columns: 1fr 1fr; }
-  .water-intro { grid-column: 1 / -1; }
-}
-@media (max-width: 560px) {
-  #water-layers { grid-template-columns: 1fr; padding: 10px; gap: 8px; }
-}
-.map { isolation: isolate; height: 340px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 /* Above tiles (200), below selectable area markers (400). */
 .map .leaflet-water-pane { z-index: 350; pointer-events: none; }
 .map .leaflet-water-pane path.leaflet-interactive { pointer-events: visiblePainted; }
@@ -139,7 +146,6 @@ body.ff { min-height: 100vh; }
   --fema-x: #535260; --fema-d: #6a4b36; --fema-unmapped: #515862; --fema-water: #325e70;
   --fema-unknown: #34383e; --warning-flood: #244ec7; --warning-coastal: #04756f;
 }
-#fema-panel { margin-top: 10px; }
 #fema-legend { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 #fema-legend summary { font-weight: 650; cursor: pointer; }
 #fema-legend p { margin: 5px 0 8px; }
@@ -178,7 +184,13 @@ body.ff { min-height: 100vh; }
   .leaflet-control-attribution a { color: #6fa8ef !important; }
   .leaflet-tooltip { background: #232323; color: #efefef; border-color: #383838; }
 }
-@media (max-width: 760px) { .map { height: 260px; } }
+@media (max-width: 540px) {
+  .map-frame { --map-height: 400px; }
+  #map-layers-panel {
+    inset-inline-start: 0; inset-block-end: calc(100% + 7px);
+    max-height: calc(var(--map-height) - 84px);
+  }
+}
 
 /* ------------------------------------------------ progress */
 .progress { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 0 0 20px; background: var(--surface-2); animation: fadeUp .35s ease-out; }

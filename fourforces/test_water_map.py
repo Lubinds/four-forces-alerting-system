@@ -1,8 +1,9 @@
-"""A9 and A10. Run with Chrome and uv run --group browser pytest -q fourforces/test_water_map.py."""
+"""Map browser checks. Run with Chrome and uv run --group browser pytest -q fourforces/test_water_map.py."""
 
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from threading import Event
 
 import pytest
 
@@ -61,8 +62,74 @@ def view(page):
     ]""")
 
 
+def open_layers(page):
+    page.locator("#map-layers-toggle").click()
+    playwright.expect(page.locator("#map-layers-panel")).to_be_visible()
+
+
+@pytest.mark.parametrize(("page", "county", "county_name"), [
+    ((1280, "light"), "miami-dade", "Miami-Dade County"),
+    ((360, "dark"), "broward", "Broward County"),
+], indirect=["page"])
+def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_clients):
+    page.locator(f'[data-county="{county}"]').click()
+    page.locator("#force").select_option("air")
+    trigger = page.get_by_role("button", name="Layers", exact=True)
+    panel = page.locator(".map-frame #map-layers-panel")
+    assert panel.is_hidden() and trigger.get_attribute("aria-expanded") == "false"
+    page.locator("#board").focus()
+    page.keyboard.press("Tab")
+    playwright.expect(trigger).to_be_focused()
+    page.keyboard.press("Enter")
+    playwright.expect(trigger).to_have_attribute("aria-expanded", "true")
+    playwright.expect(panel.locator("#map-layers-county")).to_have_text(county_name)
+    playwright.expect(panel.get_by_role("switch")).to_have_count(0)
+    assert page.locator("#force").input_value() == "air"
+
+    page.keyboard.press("Tab")
+    playwright.expect(panel.get_by_role("button", name="Close", exact=True)).to_be_focused()
+    page.keyboard.press("Tab")
+    water = panel.get_by_role("button", name="Show Water layers")
+    playwright.expect(water).to_be_focused()
+    page.keyboard.press("Enter")
+    assert page.locator("#force").input_value() == "water"
+    playwright.expect(panel.get_by_role("switch")).to_have_count(3)
+    playwright.expect(panel.get_by_role("switch", name="FEMA flood zones")).to_be_focused()
+    assert panel.evaluate("""el => {
+      const panel = el.getBoundingClientRect();
+      const map = document.querySelector('#map').getBoundingClientRect();
+      return panel.top >= map.top && panel.bottom <= map.bottom &&
+        panel.left >= map.left && panel.right <= map.right;
+    }""")
+
+    page.keyboard.press("Tab")
+    flood = panel.get_by_role("switch", name="Floods and flash floods")
+    playwright.expect(flood).to_be_focused()
+    page.keyboard.press("Space")
+    playwright.expect(flood).to_be_checked()
+    url = page.url
+    page.keyboard.press("Escape")
+    playwright.expect(panel).to_be_hidden()
+    playwright.expect(trigger).to_be_focused()
+    assert trigger.get_attribute("aria-expanded") == "false" and page.url == url
+
+    open_layers(page)
+    playwright.expect(flood).to_be_checked()
+    page.locator('[data-lang="es"]').click()
+    playwright.expect(panel).to_be_hidden()
+    playwright.expect(trigger).to_have_count(0)
+    playwright.expect(page.get_by_role("button", name="Capas", exact=True)).to_be_visible()
+    open_layers(page)
+    playwright.expect(panel.get_by_role("switch", name="Inundaciones y crecidas repentinas")).to_be_checked()
+    assert panel.evaluate("""el => {
+      const lastSwitch = el.querySelector('#coastal-label').getBoundingClientRect();
+      return lastSwitch.bottom <= el.getBoundingClientRect().bottom;
+    }""")
+    assert all(not client.calls for client in web_clients)
+
+
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
-def test_county_buttons_replace_location_dropdowns_and_keep_marker_selection(page):
+def test_a13_county_buttons_replace_location_dropdowns_and_keep_marker_selection(page):
     assert page.locator("select#area, select#county").count() == 0
     broward = page.get_by_role("button", name="Broward County", exact=True)
     miami = page.get_by_role("button", name="Miami-Dade County", exact=True)
@@ -73,12 +140,93 @@ def test_county_buttons_replace_location_dropdowns_and_keep_marker_selection(pag
     playwright.expect(miami).to_have_attribute("aria-pressed", "false")
     assert page.locator("#area").input_value() == ""
     assert page.locator('.leaflet-overlay-pane [aria-label="Doral"]').count() == 0
+    markers = page.locator('.leaflet-overlay-pane [role="button"]')
+    playwright.expect(markers).to_have_count(31)
+    page.locator('.leaflet-overlay-pane [aria-label="Fort Lauderdale"]').press("Enter")
+    playwright.expect(page.locator("#map-scope")).to_contain_text("Fort Lauderdale")
+    assert "county=broward" in page.url and "area=fort_lauderdale" in page.url
+    page.reload()
+    playwright.expect(page.locator("#map-scope")).to_contain_text("Fort Lauderdale")
+    playwright.expect(broward).to_have_attribute("aria-pressed", "true")
     miami.click()
     marker = page.locator('.leaflet-overlay-pane [aria-label="Doral"]')
     marker.press("Enter")
     assert page.locator("#area").input_value() == "doral"
     page.locator("#reset-area").click()
     assert page.locator("#area").input_value() == ""
+
+
+@pytest.mark.parametrize(("page", "old_county", "kind", "new_county", "new_name"), [
+    ((1280, "light"), "miami-dade", "brief", "broward", "Broward County"),
+    ((360, "dark"), "broward", "board", "miami-dade", "Miami-Dade County"),
+], indirect=["page"])
+def test_a13_switch_county_during_delayed_search(page, old_county, kind, new_county, new_name, monkeypatch, web_clients):
+    blocked, release, completed = Event(), Event(), Event()
+    method = getattr(app.Handler, f"run_{kind}")
+
+    def slow(handler, query, emit):
+        if app.county_id(query) != old_county:
+            return method(handler, query, emit)
+        blocked.set()
+        try:
+            assert release.wait(10)
+            if kind == "board":
+                raise RuntimeError("Delayed failure from the previous county")
+            payload = method(handler, query, emit)
+            payload["html"] += '<p id="old-county-result">Delayed result from the previous county</p>'
+            return payload
+        finally:
+            completed.set()
+
+    monkeypatch.setattr(app.Handler, f"run_{kind}", slow)
+    if old_county == "broward":
+        page.locator('[data-county="broward"]').press("Enter")
+    start = page.locator("#board" if kind == "board" else "#go")
+    try:
+        with page.expect_response(lambda response: f"/api/{kind}?" in response.url):
+            start.press("Enter")
+        assert blocked.wait(5)
+        playwright.expect(start).to_be_disabled()
+        target = page.locator(f'[data-county="{new_county}"]')
+        playwright.expect(target).to_be_enabled()
+        target.press("Enter")
+        playwright.expect(target).to_have_attribute("aria-pressed", "true")
+        playwright.expect(page.locator("#map-scope")).to_have_text(new_name)
+        playwright.expect(page.locator("#progress")).to_be_hidden()
+        go = page.locator("#go")
+        playwright.expect(go).to_be_enabled()
+        go.press("Enter")
+        playwright.expect(page.locator("#result")).to_be_visible()
+        assert new_name in web_clients[0].calls[-1]["query"]
+        release.set()
+        assert completed.wait(5)
+        playwright.expect(page.locator("#old-county-result, #result .error")).to_have_count(0)
+        playwright.expect(page.locator("#map-scope")).to_have_text(new_name)
+        assert f"county={new_county}" in page.url
+    finally:
+        release.set()
+
+
+@pytest.mark.parametrize(("page", "invalid_query"), [
+    ((1280, "light"), "county=unknown"),
+    ((360, "dark"), "county=broward&area=doral"),
+], indirect=["page"])
+def test_a13_invalid_link_stops_automatic_county_retrieval(page, invalid_query, web_clients):
+    api_requests = []
+    page.on("request", lambda req: api_requests.append(req.url) if "/api/" in req.url else None)
+    page.goto(page.url.split("?", 1)[0] + f"?force=water&topic=storms&lang=en&run=brief&{invalid_query}")
+    playwright.expect(page.locator("#result .error")).to_contain_text("does not match a supported county")
+    assert api_requests and all(url.endswith("/api/config") for url in api_requests)
+    assert all(not client.calls for client in web_clients)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_a13_legacy_miami_dade_link_opens_matching_brief(page, web_clients):
+    page.goto(page.url.split("?", 1)[0] + "?area=doral&topic=storms&lang=en&run=brief")
+    playwright.expect(page.locator("#result .finding").first).to_be_visible()
+    playwright.expect(page.locator("#map-scope")).to_contain_text("Doral · Miami-Dade County")
+    playwright.expect(page.locator('[data-county="miami-dade"]')).to_have_attribute("aria-pressed", "true")
+    assert "Doral Miami-Dade County" in web_clients[0].calls[0]["query"]
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -108,7 +256,9 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     page.wait_for_function("() => testMap.getZoom() === 12")
     page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
     assert calls == []
+    open_layers(page)
     page.locator("#fema-enabled").check()
+    page.locator("#map-layers-close").click()
     path = page.locator(".leaflet-fema-pane path.fema-zone")
     playwright.expect(path).to_have_count(1)
     assert calls[-1][0] == "miami-dade"
@@ -165,6 +315,7 @@ def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, co
 
     monkeypatch.setattr(app, "flood_zones", zones)
     monkeypatch.setattr(app, "firm_panels", lambda selected, point: {"status": "empty", "panels": []})
+    open_layers(page)
     page.locator("#fema-enabled").check()
     status = page.locator("#fema-status")
     outlines = page.locator(".leaflet-fema-pane path.fema-zone")
@@ -214,9 +365,8 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     update(page, "flood", SAMPLE["flood"])
     update(page, "coastal", SAMPLE["coastal"])
     assert paths.count() == 0
-    page.locator("#board").focus()
-    page.keyboard.press("Tab")
-    page.keyboard.press("Space")
+    open_layers(page)
+    flood.press("Space")
     assert flood.is_checked() and not coastal.is_checked()
     assert page.locator(".water-flood").count() == 1 and paths.count() == 1
     coastal.check()
@@ -237,6 +387,7 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     assert paths.count() == 1 and page.locator(".water-coastal").count() == 1
     page.locator('[data-lang="en"]').click()
     assert view(page) == original and finding.is_visible()
+    open_layers(page)
     coastal.uncheck()
     assert paths.count() == 0
     coastal.check()
@@ -292,8 +443,10 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
 
     fema_switch = page.locator("#fema-enabled")
     flood_switch = page.locator('[data-layer="flood"]')
+    open_layers(page)
     fema_switch.press("Space")
     flood_switch.press("Space")
+    page.locator("#map-layers-close").click()
     legend = page.locator("#fema-legend")
     known_outline = page.locator(".leaflet-fema-pane .fema-zone-a")
     unknown_outline = page.locator(".leaflet-fema-pane .fema-zone-unknown")
@@ -344,6 +497,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     legend.scroll_into_view_if_needed()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
+    open_layers(page)
     fema_switch.press("Space")
     playwright.expect(legend).to_be_hidden()
     playwright.expect(known_outline).to_have_count(0)
@@ -397,9 +551,9 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     playwright.expect(notice).to_have_count(2)
     assert notice.first.get_by_role("link").get_attribute("href") == uri
     assert "no drawable boundary" in notice.last.inner_text()
-    page.locator("#board").focus()
-    page.keyboard.press("Tab")
-    page.keyboard.press("Space")
+    open_layers(page)
+    page.locator('[data-layer="flood"]').press("Space")
+    page.locator("#map-layers-close").click()
     page.wait_for_function("() => testMap.getZoom() === 12")
     outline = page.locator(".water-flood")
     playwright.expect(outline).to_have_count(1)

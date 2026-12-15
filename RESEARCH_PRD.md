@@ -21,7 +21,7 @@ After a storm, a Doral commuter sees a report of water on the road. A flood warn
 
 ## Available today
 
-The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can select Miami-Dade or Broward, and use a map marker to narrow a Miami-Dade search. Water shows live NWS warnings and an independent FEMA overlay with color-coded zones and a bilingual legend. The notice list preserves text and source links when an alert has no drawable boundary.
+The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can switch counties with the Miami-Dade and Broward buttons and narrow a search with a map marker. Water shows live NWS warnings and an independent FEMA overlay with color-coded zones and a bilingual legend. The notice list preserves text and source links when an alert has no drawable boundary.
 
 1. Choose **Miami Beach → Water → coastal flooding**. The upper-right element filter narrows the menu and board. **Storm** also appears under Water and covers flood and flash flood watches and warnings.
 2. Request one brief or the filtered board. FourForces checks approved public agencies and, for configured topics, local news and active NWS alerts. The filter itself starts no paid search.
@@ -42,7 +42,7 @@ The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetM
 
 ## Flood map requirements
 
-**Phase 1 passed A9 and A10.** Phase 2 adds FEMA polygons and advances county selection so the web map, NWS feed and county-wide searches include both counties. Phase 3 retains Broward municipality onboarding and the broader county acceptance case. Each row maps to a [map acceptance case](RESEARCH_SDD.md#map-acceptance-tests).
+**Phases 1–3 passed A9–A13.** The web map, NWS feed and FEMA zones cover both counties. The app and CLI use county-specific municipal publishers and lookup links. The county acceptance checks cover older links, invalid scope, shared notices and delayed results. [Map acceptance cases](RESEARCH_SDD.md#map-acceptance-tests)
 
 | Phase | Item | What residents should be able to do | Case |
 |---|---|---|---|

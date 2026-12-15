@@ -119,7 +119,7 @@ export function femaMap(leaflet, map, controls) {
     pane: "fema", renderer, style: (feature) => zoneStyle(feature.properties),
     onEachFeature: (feature, path) => bindZonePopup(feature, path, controls),
   }).addTo(map);
-  const legend = controls.panel.querySelector("#fema-legend");
+  const { legend } = controls;
   let timer, nextRefresh, request, key, status = "off", legendLanguage;
   let openPopup, movedWithPopup = false;
 
@@ -157,7 +157,7 @@ export function femaMap(leaflet, map, controls) {
 
   function update(refresh = false) {
     controls.panel.hidden = !controls.inWater();
-    legend.hidden = !controls.checkbox.checked;
+    legend.hidden = controls.panel.hidden || !controls.checkbox.checked;
     const language = controls.language();
     if (legendLanguage !== language) {
       renderZoneLegend(legend, language);

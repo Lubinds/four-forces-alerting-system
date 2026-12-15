@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
 
-FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. The web app covers Miami-Dade and Broward, with 35 selectable Miami-Dade areas and county-wide Broward searches. The 10 topics are available in English and Spanish.
+FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. Use the Miami-Dade and Broward buttons to switch counties. The map has 35 selectable Miami-Dade areas and markers for all 31 Broward municipalities. The 10 topics are available in English and Spanish.
 
 [Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md)
 
@@ -17,17 +17,17 @@ uv run fourforces/app.py
 
 Open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). The map and filter work without keys. Live searches use `TAVILY_API_KEY`. Add `ANTHROPIC_API_KEY` for Claude summaries. Keep both in the repo's `.env` and restart the server after changes.
 
-The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Water loads active Miami-Dade flood and storm surge notices from the National Weather Service. The two [layer switches](fourforces/README.md#checking-flood-notices-today) show boundaries where available. The notice list includes text-only alerts and official source links.
+The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Open **Layers** in the bottom-left of the map for the FEMA and two National Weather Service switches in Miami-Dade or Broward. Use **Show Water layers** if another element is selected. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today)
 
 ## Flood map roadmap
 
-**Phase 2 is complete.** Open Water and enable **FEMA flood zones** in Miami-Dade or Broward. Zoom in to see color-coded zones and use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source.
+**Phase 2 is complete.** Enable **FEMA flood zones** in **Layers** and zoom in to see color-coded zones. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source.
 
 | Phase | What it adds |
 |---|---|
 | [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
 | [2 · Complete](TODO.md#phase-2) | FEMA zone polygons and a bilingual legend in Miami-Dade and Broward |
-| [3 · County coverage](TODO.md#phase-3) | Broward alongside Miami-Dade on the same page |
+| [3 · Complete](TODO.md#phase-3) | County-specific municipal publishers, map searches, and CLI briefs and boards for Miami-Dade and Broward |
 | [4 · Street reports](TODO.md#phase-4) | Dated flooding observations at verified locations, separate from road closure notices |
 
 See the [ranked work items](TODO.md#quick-win-ranking) for complexity, estimates and quick-win coefficients. The [dependency diagram](TODO.md#dependencies) shows why the legend follows the FEMA layer.

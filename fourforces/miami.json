@@ -576,14 +576,20 @@
       ],
       "query_terms": "precautionary boil water notice water main break rescinded",
       "official_domains": [
-        "floridahealth.gov",
+        "miamidade.floridahealth.gov",
         "northmiamifl.gov",
         "citynmb.com"
       ],
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "month",
-      "freshness_hours": 168
+      "freshness_hours": 168,
+      "lookup_links": [
+        {
+          "title": "Miami-Dade Water and Sewer Department",
+          "url": "https://miamidade.gov/global/water/contact-water-sewer.page"
+        }
+      ]
     },
     "beach_water_quality": {
       "forces": [
@@ -591,9 +597,17 @@
       ],
       "query_terms": "beach water quality health advisory enterococcus swim advisory sargassum",
       "official_domains": [
-        "floridahealth.gov"
+        "miamidade.floridahealth.gov"
       ],
       "lookup_links": [
+        {
+          "title": "DOH Miami-Dade health alerts",
+          "url": "https://miamidade.floridahealth.gov/category/health-alert"
+        },
+        {
+          "title": "Florida Healthy Beaches sampling data",
+          "url": "https://www.floridahealth.gov/community-environmental-public-health/environmental-public-health/water-quality/beach-water-quality/"
+        },
         {
           "title": "Miami-Dade County sargassum updates",
           "url": "https://www.miamidade.gov/global/recreation/sargassum.page"

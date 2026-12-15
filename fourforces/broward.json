@@ -1,0 +1,431 @@
+{
+  "_meta": {
+    "city_id": "broward",
+    "marker_source": "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2026_Gazetteer/2026_gaz_place_12.txt",
+    "roster_source": "https://www.broward.org/Planning/Documents/10_8_25_LPA_Agenda_Package_Final.pdf#page=78",
+    "notes": [
+      "Coordinates are Census representative points for incorporated municipalities.",
+      "Municipal domains are included when the corresponding city is selected. Some small municipalities publish general information with few dated hazard notices."
+    ],
+    "sources_checked": "2026-12-15",
+    "municipal_directory": "https://www.adrcbroward.org/broward-county-city-links/"
+  },
+  "county": {
+    "name": "Broward County",
+    "state": "FL",
+    "aliases": [
+      "Broward"
+    ],
+    "official_domains": [
+      "broward.org"
+    ],
+    "nws_same_code": "012011",
+    "nws_county_zone": "FLC011",
+    "nws_forecast_zones": ["FLZ172"]
+  },
+  "neighborhoods": [
+    {
+      "id": "coconut_creek",
+      "name": "Coconut Creek",
+      "jurisdiction": "City of Coconut Creek",
+      "census_geoid": "1213275",
+      "official_domains": [
+        "coconutcreek.net"
+      ],
+      "lat": 26.280943,
+      "lon": -80.184718
+    },
+    {
+      "id": "cooper_city",
+      "name": "Cooper City",
+      "jurisdiction": "City of Cooper City",
+      "census_geoid": "1214125",
+      "official_domains": [
+        "coopercity.gov"
+      ],
+      "lat": 26.048085,
+      "lon": -80.284879
+    },
+    {
+      "id": "coral_springs",
+      "name": "Coral Springs",
+      "jurisdiction": "City of Coral Springs",
+      "census_geoid": "1214400",
+      "official_domains": [
+        "coralsprings.gov"
+      ],
+      "lat": 26.270722,
+      "lon": -80.259301
+    },
+    {
+      "id": "dania_beach",
+      "name": "Dania Beach",
+      "jurisdiction": "City of Dania Beach",
+      "census_geoid": "1216335",
+      "official_domains": [
+        "daniabeachfl.gov"
+      ],
+      "lat": 26.054313,
+      "lon": -80.164674
+    },
+    {
+      "id": "davie",
+      "name": "Davie",
+      "jurisdiction": "Town of Davie",
+      "census_geoid": "1216475",
+      "official_domains": [
+        "davie-fl.gov"
+      ],
+      "lat": 26.079169,
+      "lon": -80.283013
+    },
+    {
+      "id": "deerfield_beach",
+      "name": "Deerfield Beach",
+      "jurisdiction": "City of Deerfield Beach",
+      "census_geoid": "1216725",
+      "official_domains": [
+        "deerfield-beach.com"
+      ],
+      "lat": 26.311716,
+      "lon": -80.125378
+    },
+    {
+      "id": "fort_lauderdale",
+      "name": "Fort Lauderdale",
+      "jurisdiction": "City of Fort Lauderdale",
+      "census_geoid": "1224000",
+      "official_domains": [
+        "fortlauderdale.gov"
+      ],
+      "lat": 26.141227,
+      "lon": -80.146731
+    },
+    {
+      "id": "hallandale_beach",
+      "name": "Hallandale Beach",
+      "jurisdiction": "City of Hallandale Beach",
+      "census_geoid": "1228452",
+      "official_domains": [
+        "hallandalebeachfl.gov"
+      ],
+      "lat": 25.983955,
+      "lon": -80.140766
+    },
+    {
+      "id": "hillsboro_beach",
+      "name": "Hillsboro Beach",
+      "jurisdiction": "Town of Hillsboro Beach",
+      "census_geoid": "1230850",
+      "official_domains": [
+        "townofhillsborobeach.com"
+      ],
+      "lat": 26.277875,
+      "lon": -80.079585
+    },
+    {
+      "id": "hollywood",
+      "name": "Hollywood",
+      "jurisdiction": "City of Hollywood",
+      "census_geoid": "1232000",
+      "official_domains": [
+        "hollywoodfl.org"
+      ],
+      "lat": 26.030967,
+      "lon": -80.164609
+    },
+    {
+      "id": "lauderdale_by_the_sea",
+      "name": "Lauderdale-by-the-Sea",
+      "jurisdiction": "Town of Lauderdale-by-the-Sea",
+      "census_geoid": "1239475",
+      "official_domains": [
+        "lauderdalebythesea-fl.gov"
+      ],
+      "lat": 26.191337,
+      "lon": -80.09946
+    },
+    {
+      "id": "lauderdale_lakes",
+      "name": "Lauderdale Lakes",
+      "jurisdiction": "City of Lauderdale Lakes",
+      "census_geoid": "1239525",
+      "official_domains": [
+        "lauderdalelakes.org"
+      ],
+      "lat": 26.166932,
+      "lon": -80.200826
+    },
+    {
+      "id": "lauderhill",
+      "name": "Lauderhill",
+      "jurisdiction": "City of Lauderhill",
+      "census_geoid": "1239550",
+      "official_domains": [
+        "lauderhill-fl.gov"
+      ],
+      "lat": 26.161619,
+      "lon": -80.225054
+    },
+    {
+      "id": "lazy_lake",
+      "name": "Lazy Lake",
+      "jurisdiction": "Village of Lazy Lake",
+      "census_geoid": "1239750",
+      "official_domains": [
+        "lazylakefl.us"
+      ],
+      "lat": 26.156345,
+      "lon": -80.145203
+    },
+    {
+      "id": "lighthouse_point",
+      "name": "Lighthouse Point",
+      "jurisdiction": "City of Lighthouse Point",
+      "census_geoid": "1240450",
+      "official_domains": [
+        "lighthousepointfl.gov"
+      ],
+      "lat": 26.278564,
+      "lon": -80.085705
+    },
+    {
+      "id": "margate",
+      "name": "Margate",
+      "jurisdiction": "City of Margate",
+      "census_geoid": "1243125",
+      "official_domains": [
+        "margatefl.com"
+      ],
+      "lat": 26.248037,
+      "lon": -80.211169
+    },
+    {
+      "id": "miramar",
+      "name": "Miramar",
+      "jurisdiction": "City of Miramar",
+      "census_geoid": "1245975",
+      "official_domains": [
+        "miramarfl.gov"
+      ],
+      "lat": 25.972583,
+      "lon": -80.338523
+    },
+    {
+      "id": "north_lauderdale",
+      "name": "North Lauderdale",
+      "jurisdiction": "City of North Lauderdale",
+      "census_geoid": "1249425",
+      "official_domains": [
+        "nlauderdale.org"
+      ],
+      "lat": 26.21245,
+      "lon": -80.221392
+    },
+    {
+      "id": "oakland_park",
+      "name": "Oakland Park",
+      "jurisdiction": "City of Oakland Park",
+      "census_geoid": "1250575",
+      "official_domains": [
+        "oaklandparkfl.org"
+      ],
+      "lat": 26.178747,
+      "lon": -80.152633
+    },
+    {
+      "id": "parkland",
+      "name": "Parkland",
+      "jurisdiction": "City of Parkland",
+      "census_geoid": "1255125",
+      "official_domains": [
+        "cityofparkland.org"
+      ],
+      "lat": 26.31725,
+      "lon": -80.258614
+    },
+    {
+      "id": "pembroke_park",
+      "name": "Pembroke Park",
+      "jurisdiction": "Town of Pembroke Park",
+      "census_geoid": "1255750",
+      "official_domains": [
+        "tppfl.gov"
+      ],
+      "lat": 25.988534,
+      "lon": -80.179957
+    },
+    {
+      "id": "pembroke_pines",
+      "name": "Pembroke Pines",
+      "jurisdiction": "City of Pembroke Pines",
+      "census_geoid": "1255775",
+      "official_domains": [
+        "ppines.com"
+      ],
+      "lat": 26.014703,
+      "lon": -80.340162
+    },
+    {
+      "id": "plantation",
+      "name": "Plantation",
+      "jurisdiction": "City of Plantation",
+      "census_geoid": "1257425",
+      "official_domains": [
+        "plantation.org"
+      ],
+      "lat": 26.125573,
+      "lon": -80.261818
+    },
+    {
+      "id": "pompano_beach",
+      "name": "Pompano Beach",
+      "jurisdiction": "City of Pompano Beach",
+      "census_geoid": "1258050",
+      "official_domains": [
+        "pompanobeachfl.gov"
+      ],
+      "lat": 26.241622,
+      "lon": -80.133851
+    },
+    {
+      "id": "sea_ranch_lakes",
+      "name": "Sea Ranch Lakes",
+      "jurisdiction": "Village of Sea Ranch Lakes",
+      "census_geoid": "1264725",
+      "official_domains": [
+        "searanchlakesfl.org"
+      ],
+      "lat": 26.19987,
+      "lon": -80.098403
+    },
+    {
+      "id": "southwest_ranches",
+      "name": "Southwest Ranches",
+      "jurisdiction": "Town of Southwest Ranches",
+      "census_geoid": "1268135",
+      "official_domains": [
+        "southwestranches.org"
+      ],
+      "lat": 26.049254,
+      "lon": -80.373822
+    },
+    {
+      "id": "sunrise",
+      "name": "Sunrise",
+      "jurisdiction": "City of Sunrise",
+      "census_geoid": "1269700",
+      "official_domains": [
+        "sunrisefl.gov"
+      ],
+      "lat": 26.171601,
+      "lon": -80.261633
+    },
+    {
+      "id": "tamarac",
+      "name": "Tamarac",
+      "jurisdiction": "City of Tamarac",
+      "census_geoid": "1270675",
+      "official_domains": [
+        "tamarac.org"
+      ],
+      "lat": 26.203298,
+      "lon": -80.256032
+    },
+    {
+      "id": "weston",
+      "name": "Weston",
+      "jurisdiction": "City of Weston",
+      "census_geoid": "1276582",
+      "official_domains": [
+        "westonfl.org"
+      ],
+      "lat": 26.100076,
+      "lon": -80.401266
+    },
+    {
+      "id": "west_park",
+      "name": "West Park",
+      "jurisdiction": "City of West Park",
+      "census_geoid": "1276658",
+      "official_domains": [
+        "cityofwestpark.org"
+      ],
+      "lat": 25.978672,
+      "lon": -80.18101
+    },
+    {
+      "id": "wilton_manors",
+      "name": "Wilton Manors",
+      "jurisdiction": "City of Wilton Manors",
+      "census_geoid": "1278000",
+      "official_domains": [
+        "wiltonmanors.gov"
+      ],
+      "lat": 26.159318,
+      "lon": -80.13935
+    }
+  ],
+  "topic_overrides": {
+    "road_closures": {
+      "official_domains": [
+        "fdot.gov",
+        "d4fdot.com/bcfdot",
+        "d4fdot.com/project-category/broward-county",
+        "flhsmv.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "FL511 live traffic and closures",
+          "url": "https://fl511.com"
+        },
+        {
+          "title": "FDOT Broward construction lane closures",
+          "url": "https://d4fdot.com/project-category/broward-county/?project_type=lane-closures"
+        }
+      ]
+    },
+    "coastal_flooding": {
+      "lookup_links": [
+        {
+          "title": "Fort Lauderdale king tides and high tides",
+          "url": "https://www.fortlauderdale.gov/Government/Departments/Strategic-Communications/King-Tides-and-High-Tides"
+        }
+      ]
+    },
+    "boil_water": {
+      "official_domains": [
+        "broward.floridahealth.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "Broward County Water and Wastewater Services",
+          "url": "https://www.broward.org/WATERSERVICES"
+        }
+      ]
+    },
+    "beach_water_quality": {
+      "official_domains": [
+        "broward.floridahealth.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "DOH Broward news and advisories",
+          "url": "https://broward.floridahealth.gov/news"
+        },
+        {
+          "title": "Florida Healthy Beaches sampling data",
+          "url": "https://www.floridahealth.gov/community-environmental-public-health/environmental-public-health/water-quality/beach-water-quality/"
+        }
+      ]
+    },
+    "rip_currents": {
+      "lookup_links": [
+        {
+          "title": "NWS Miami surf zone forecast (rip current risk by beach)",
+          "url": "https://forecast.weather.gov/product.php?site=MFL&issuedby=MFL&product=SRF"
+        }
+      ]
+    }
+  }
+}

@@ -11,6 +11,7 @@ filtering, scope labels, citation validation, expiry, fallback, search states an
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 from pathlib import Path
@@ -358,6 +359,119 @@ def test_a7_other_language_reuses_search_but_asks_claude_again(tmp_path):
     cached_run(cache, "es", tav=tav, claude=claude)
 
     assert len(tav.calls) == 1 and len(claude.calls) == 2
+
+
+@pytest.mark.parametrize(("args", "scope"), [
+    (["--topic", "coastal_flooding", "--area", "doral"], "Doral"),
+    (["--county", "miami-dade", "--board"], "Miami-Dade County"),
+    (["--county", "broward", "--topic", "coastal_flooding"], "Broward County"),
+    (["--county", "broward", "--board", "--area", "fort_lauderdale"], "Fort Lauderdale"),
+])
+def test_a13_cli_county_selection(args, scope, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["brief.py", *args, "--no-web", "--no-claude", "--no-cache", "--json"])
+    ff.main()
+    data = json.loads(capsys.readouterr().out)
+    assert data["scope"] == scope
+    assert ("briefs" in data) == ("--board" in args)
+
+
+@pytest.mark.parametrize(("args", "error"), [
+    (["--county", "unknown"], "invalid choice"),
+    (["--county", "broward", "--area", "doral"], "Unknown area"),
+    (["--county", "miami-dade", "--area", "fort_lauderdale"], "Unknown area"),
+])
+def test_a13_cli_rejects_scope_before_retrieval(args, error, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["brief.py", "--topic", "storms", *args])
+    monkeypatch.setattr(ff, "check_env", lambda **kw: pytest.fail("Invalid CLI scope reached provider setup"))
+    with pytest.raises(SystemExit) as exc:
+        ff.main()
+    assert exc.value.code == 2
+    assert error in capsys.readouterr().err
+
+
+def test_a13_cache_keeps_identical_area_ids_and_county_totals_separate(tmp_path):
+    cache = ff.FileCache(tmp_path / "cache.json")
+    cities = [ff.load_county(key) for key in ("miami-dade", "broward")]
+    calls = []
+
+    def nws(scope, county):
+        calls.append((county, scope["id"]))
+        return []
+
+    tavily = FakeTavily()
+    for city in cities:
+        city["neighborhoods"] = [
+            {"id": "shared", "name": "Shared", "jurisdiction": "Shared", "lat": 26, "lon": -80, "official_domains": []}
+        ]
+        for area in (None, "shared"):
+            opts = {"city": city, "cache": cache, "tavily_client": tavily, "nws_client": nws, "with_claude": False}
+            assert not ff.brief("storms", area, **opts)["cached"]
+            assert ff.brief("storms", area, **opts)["cached"]
+    assert len(tavily.calls) == 4
+    assert calls == [(city["county"]["name"], area) for city in cities for area in (None, "shared")]
+    scopes = [ff.resolve_scope(city, "storms", "shared", "en") for city in cities]
+    result = ff.Brief(scope="Shared", topic="storms", language="en", generated_at="2026-12-15T00:00:00Z",
+                      searched_at=None, cached=False, search_state="matched")
+    assert ff.synthesis_cache_key(result, scopes[0], ff.DEFAULT_MODEL) != ff.synthesis_cache_key(result, scopes[1], ff.DEFAULT_MODEL)
+
+
+@pytest.mark.parametrize(("county", "area", "host", "other_host", "county_health"), [
+    ("miami-dade", "doral", "cityofdoral.com", "lazylakefl.us", "miamidade.floridahealth.gov"),
+    ("broward", "lazy_lake", "lazylakefl.us", "cityofdoral.com", "broward.floridahealth.gov"),
+])
+def test_a13_sparse_municipal_source_stays_a_lookup(county, area, host, other_host, county_health):
+    city = ff.load_county(county)
+    now = datetime.now(timezone.utc)
+    results = [
+        {"url": f"https://{host}/", "title": "Municipal homepage"},
+        {"url": f"https://{other_host}/notice", "title": "Notice in the other county", "published_date": now.isoformat()},
+    ]
+    client = FakeTavily(results)
+    data = ff.brief("boil_water", area, city=city, tavily_client=client, with_claude=False)
+    assert data["search_state"] == "no_match"
+    assert all(item["kind"] == "lookup" for item in data["sources"])
+    assert any(item["url"] == f"https://{host}/" for item in data["sources"])
+    assert {host, county_health} <= set(client.calls[0]["include_domains"])
+    assert other_host not in client.calls[0]["include_domains"]
+
+
+def test_a13_all_municipalities_have_publisher_domains():
+    for county, total in [("miami-dade", 34), ("broward", 31)]:
+        areas = [item for item in ff.load_county(county)["neighborhoods"] if item["id"] != "kendall"]
+        assert len(areas) == total
+        assert all(item["official_domains"] for item in areas)
+
+
+def test_a13_broward_uses_broward_road_and_health_links():
+    city = ff.load_county("broward")
+    roads = city["topics"]["road_closures"]
+    assert ff.match_domain("https://www.d4fdot.com/bcfdot/BC-SW_Closures.asp", roads["official_domains"])
+    assert not ff.match_domain("https://d4fdot.com/project-category/palm-beach-county/", roads["official_domains"])
+    assert any("d4fdot.com" in item["url"] for item in roads["lookup_links"])
+    assert city["topics"]["beach_water_quality"]["official_domains"] == ["broward.floridahealth.gov"]
+    assert all("miamidade" not in link["url"] and "miamibeach" not in link["url"]
+               for topic in city["topics"].values() for link in topic.get("lookup_links", []))
+
+
+@pytest.mark.parametrize(("county", "local", "other"), [
+    ("miami-dade", "Miami-Dade County", "Broward County"),
+    ("broward", "Broward County", "Miami-Dade County"),
+])
+def test_a13_regional_publisher_keeps_shared_notice_and_rejects_opposite_county(county, local, other):
+    now = datetime.now(timezone.utc)
+    items = [
+        {"url": "https://www.local10.com/news/reused-place-name", "title": f"West Park closure in {other}"},
+        {"url": "https://www.local10.com/news/regional-update", "title": f"Road notice for {local} and {other}"},
+    ]
+    for item in items:
+        item["published_date"] = now.isoformat()
+    city = ff.load_county(county)
+    scope = ff.resolve_scope(city, "road_closures", None, "en")
+    sources, report = ff.search_evidence(city, "road_closures", scope, FakeTavily(items), now=now)
+    assert [source.url for source in sources] == [items[1]["url"]]
+    assert sources[0].scope is None  # The article's regional scope is conveyed by the source title.
+    assert local in sources[0].title and other in sources[0].title
+    assert report["rejected_county"] == 1
 
 
 def test_a7_cache_hit_rechecks_notice_expiry(tmp_path):
