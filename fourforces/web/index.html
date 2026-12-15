@@ -28,7 +28,10 @@
 
 <main class="wide">
   <section class="controls" aria-label="Search">
-    <label><span data-i18n="countyLabel"></span><select id="county"></select></label>
+    <div class="county-control">
+      <span id="county-label" data-i18n="countyLabel"></span>
+      <div id="counties" role="group" aria-labelledby="county-label"></div>
+    </div>
     <input type="hidden" id="area" value="">
     <label><span data-i18n="topic"></span><select id="topic"></select></label>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
@@ -75,6 +78,14 @@
           <span id="fema-status" class="meta" role="status"></span>
         </span>
       </label>
+      <details id="fema-legend" open hidden>
+        <summary></summary>
+        <p class="meta" data-legend="note"></p>
+        <h3 data-legend="risk"></h3>
+        <ul data-legend="zones"></ul>
+        <h3 data-legend="active"></h3>
+        <ul data-legend="warnings"></ul>
+      </details>
     </div>
     <section id="water-notices" aria-labelledby="water-notices-title" hidden>
       <div class="water-notice-heading">

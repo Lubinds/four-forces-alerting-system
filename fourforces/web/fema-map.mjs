@@ -1,43 +1,127 @@
+import { addZonePatterns, renderZoneLegend, zoneLabel, zoneStyle } from "./fema-legend.mjs";
+
 const messages = {
   en: {
     off: "Effective FEMA maps show flood risk.", loading: "Loading FEMA zones…",
     zoom_in: "Zoom in to load flood-zone boundaries.", ok: "Effective FEMA flood zones for the selected county.",
     empty: "FEMA returned no zones in this view. Coverage may be missing.",
-    partial: "Only some FEMA zones are shown. Zoom in for a smaller view.",
+    partial: "FEMA coverage is incomplete in this view. Zoom in to check a smaller area.",
     unavailable: "FEMA zones are unavailable. Move the map or switch the layer off and on to retry.",
     zone: "FEMA zone", unknown: "Unknown", source: "FEMA Map Service Center",
+    panel: "FIRM panel at the selected point", effective: "Panel effective date",
+    panelLoading: "Checking the panel date…", panelEmpty: "FEMA returned no panel at this point.",
+    panelUnavailable: "The FEMA panel lookup is unavailable.", panelPartial: "FEMA returned a partial list of panels.",
   },
   es: {
     off: "Los mapas vigentes de FEMA muestran el riesgo de inundación.", loading: "Cargando zonas de FEMA…",
     zoom_in: "Acerca el mapa para cargar los límites de las zonas.", ok: "Zonas de inundación vigentes de FEMA para el condado seleccionado.",
     empty: "FEMA no devolvió zonas en esta vista. Puede faltar cobertura.",
-    partial: "Solo se muestran algunas zonas de FEMA. Acerca el mapa para ver una zona más pequeña.",
+    partial: "La cobertura de FEMA está incompleta. Acerca el mapa para consultar una zona más pequeña.",
     unavailable: "Las zonas de FEMA no están disponibles. Mueve el mapa o reactiva la capa para reintentar.",
     zone: "Zona FEMA", unknown: "Desconocida", source: "Centro de Mapas de FEMA",
+    panel: "Panel FIRM en el punto seleccionado", effective: "Fecha de vigencia del panel",
+    panelLoading: "Consultando la fecha del panel…", panelEmpty: "FEMA no devolvió un panel en este punto.",
+    panelUnavailable: "La consulta del panel de FEMA no está disponible.", panelPartial: "FEMA devolvió una lista parcial de paneles.",
   },
 };
 
+async function showFirmPanels(output, point, county, language, signal) {
+  const t = messages[language];
+  const query = new URLSearchParams({
+    county, point: `${point.lng.toFixed(7)},${point.lat.toFixed(7)}`,
+  });
+  try {
+    const response = await fetch(`/api/flood-panels?${query}`, { signal });
+    if (!response.ok) throw new Error("FEMA panel request failed");
+    const result = await response.json();
+    if (signal.aborted) return;
+    output.replaceChildren();
+    if (result.status === "partial") output.textContent = t.panelPartial;
+    else if (!result.panels.length) output.textContent = t.panelEmpty;
+    for (const panel of result.panels) {
+      const row = document.createElement("p");
+      const date = document.createElement("time");
+      date.dateTime = panel.effectiveDate || "";
+      date.textContent = panel.effectiveDate
+        ? new Date(`${panel.effectiveDate}T00:00:00Z`).toLocaleDateString(language === "es" ? "es-US" : "en-US", {
+          year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+        })
+        : t.unknown;
+      row.append(`${t.panel} · ${panel.id}`, document.createElement("br"), `${t.effective} · `, date);
+      output.append(row);
+    }
+  } catch {
+    if (!signal.aborted) output.textContent = t.panelUnavailable;
+  }
+}
+
+function bindZonePopup(feature, path, controls) {
+  const props = feature.properties;
+  const panels = document.createElement("div");
+  panels.className = "fema-panel-dates";
+  panels.setAttribute("role", "status");
+  path.bindPopup(() => {
+    const t = messages[controls.language()];
+    const detail = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = `${t.zone} ${props.zone || t.unknown}`;
+    const subtype = document.createElement("p");
+    subtype.textContent = props.subtype || "";
+    const category = document.createElement("p");
+    category.className = "fema-zone-category";
+    category.textContent = zoneLabel(props, controls.language());
+    const link = document.createElement("a");
+    link.href = "https://msc.fema.gov/portal/home";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = t.source;
+    detail.append(name, category);
+    if (subtype.textContent) detail.append(subtype);
+    detail.append(panels, link);
+    return detail;
+  }, { className: "fema-detail" });
+
+  let request;
+  path.on("popupopen", ({popup}) => {
+    request?.abort();
+    request = new AbortController();
+    const language = controls.language();
+    panels.textContent = messages[language].panelLoading;
+    const { signal } = request;
+    void showFirmPanels(panels, popup.getLatLng(), controls.county(), language, signal).then(() => {
+      if (!signal.aborted) popup.update();
+    });
+  });
+  path.on("popupclose", () => request?.abort());
+
+  if (!Array.isArray(props.point)) return;
+  path.on("add", () => {
+    const target = path.getElement();
+    if (!target) return;
+    target.setAttribute("tabindex", "0");
+    target.setAttribute("role", "button");
+    target.setAttribute("aria-label", `${messages[controls.language()].zone} ${props.zone || ""}`);
+    target.addEventListener("keydown", (event) => {
+      if (!["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const [lon, lat] = props.point;
+      path.openPopup([lat, lon]);
+    });
+  });
+}
+
 export function femaMap(leaflet, map, controls) {
-  map.createPane("fema");
+  const pane = map.createPane("fema");
+  const renderer = leaflet.svg({ pane: "fema" }).addTo(map);
+  addZonePatterns(pane.querySelector("svg"), "map");
   const group = leaflet.geoJSON(null, {
-    pane: "fema", className: "fema-zone", color: "#70419e", weight: 2, fillOpacity: 0.16,
-    onEachFeature: (feature, path) => path.bindPopup(() => {
-      const t = messages[controls.language()];
-      const detail = document.createElement("div");
-      const name = document.createElement("strong");
-      name.textContent = `${t.zone} ${feature.properties.zone || t.unknown}`;
-      const subtype = document.createElement("p");
-      subtype.textContent = feature.properties.subtype || "";
-      const link = document.createElement("a");
-      link.href = "https://msc.fema.gov/portal/home";
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = t.source;
-      detail.append(name, subtype, link);
-      return detail;
-    }, { autoPan: false }),
+    pane: "fema", renderer, style: (feature) => zoneStyle(feature.properties),
+    onEachFeature: (feature, path) => bindZonePopup(feature, path, controls),
   }).addTo(map);
-  let timer, request, key, status = "off";
+  const legend = controls.panel.querySelector("#fema-legend");
+  let timer, nextRefresh, request, key, status = "off", legendLanguage;
+  let openPopup, movedWithPopup = false;
 
   function show(next) {
     status = next;
@@ -46,6 +130,7 @@ export function femaMap(leaflet, map, controls) {
 
   function clear() {
     clearTimeout(timer);
+    clearTimeout(nextRefresh);
     request?.abort();
     request = null;
     key = null;
@@ -57,17 +142,35 @@ export function femaMap(leaflet, map, controls) {
       const response = await fetch(`/api/flood-zones?${query}`, { signal: controller.signal });
       const data = await response.json();
       if (controller.signal.aborted) return;
+      group.clearLayers();
       if (!response.ok) { show("unavailable"); return; }
       group.addData(data.features);
       show(data.status);
+      if (data.status !== "zoom_in") {
+        const delay = Math.max(1000, Math.min(300000, data.refreshAfterMs || 300000));
+        nextRefresh = setTimeout(() => update(true), delay);
+      }
     } catch {
       if (!controller.signal.aborted) { group.clearLayers(); show("unavailable"); }
     }
   }
 
-  function update() {
+  function update(refresh = false) {
     controls.panel.hidden = !controls.inWater();
+    legend.hidden = !controls.checkbox.checked;
+    const language = controls.language();
+    if (legendLanguage !== language) {
+      renderZoneLegend(legend, language);
+      legendLanguage = language;
+    }
     show(status); // Refresh the localized status even when the viewport is unchanged.
+    group.eachLayer((path) => {
+      const target = path.getElement();
+      if (target?.getAttribute("role") === "button") {
+        const t = messages[controls.language()];
+        target.setAttribute("aria-label", `${t.zone} ${path.feature.properties.zone || t.unknown}`);
+      }
+    });
     if (controls.panel.hidden || !controls.checkbox.checked) {
       clear();
       show("off");
@@ -81,7 +184,7 @@ export function femaMap(leaflet, map, controls) {
       return;
     }
     const query = new URLSearchParams({ county: controls.county(), bbox: bbox.join(",") }).toString();
-    if (query === key) return;
+    if (query === key && !refresh) return;
     clear();
     key = query;
     show("loading");
@@ -90,8 +193,21 @@ export function femaMap(leaflet, map, controls) {
     timer = setTimeout(() => load(query, controller), 250);
   }
 
-  controls.checkbox.addEventListener("change", update);
-  map.on("moveend", update);
+  controls.checkbox.addEventListener("change", () => update());
+  map.on("popupopen", ({ popup }) => {
+    if (popup.options.className === "fema-detail") openPopup = popup;
+  });
+  map.on("popupclose", ({ popup }) => {
+    if (openPopup !== popup) return;
+    openPopup = null;
+    // Autopan may change the viewport. Keep the open popup and its zone until the user closes it.
+    if (movedWithPopup) setTimeout(update, 0);
+    movedWithPopup = false;
+  });
+  map.on("moveend", () => {
+    if (openPopup) movedWithPopup = true;
+    else update();
+  });
   update();
   return { update, clear };
 }

@@ -121,8 +121,8 @@ def _valid_polygon(rings) -> bool:
     )
 
 
-def warning_geometry(geometry) -> dict | None:
-    """Keep the original rings of a valid GeoJSON polygon or multipolygon."""
+def validated_polygon(geometry):
+    """Check GeoJSON rings and return the geometry and parsed polygon."""
     if not isinstance(geometry, dict):
         return None
     kind, coordinates = geometry.get("type"), geometry.get("coordinates")
@@ -137,10 +137,16 @@ def warning_geometry(geometry) -> dict | None:
         candidate = {"type": kind, "coordinates": coordinates}
         polygon = shape(candidate)
         if not polygon.is_empty and polygon.is_valid:
-            return candidate
+            return candidate, polygon
     except (GEOSException, TypeError, ValueError, OverflowError):
         return None
     return None
+
+
+def warning_geometry(geometry) -> dict | None:
+    """Keep the original rings of a valid GeoJSON polygon or multipolygon."""
+    validated = validated_polygon(geometry)
+    return validated[0] if validated else None
 
 
 def flood_snapshot(features: list[dict], topics: dict, *, now: datetime) -> dict:

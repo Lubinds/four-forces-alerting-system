@@ -36,11 +36,11 @@ jobs:
       - name: Install dependencies including browser tests (from uv.lock)
         run: uv sync --locked --group browser
 
-      - name: Offline acceptance tests (A1–A10, security, cache)
+      - name: Offline acceptance tests (A1–A12, security, cache)
         run: uv run --locked --group browser pytest -q fourforces
 
-      - name: Offline Water layer tests
-        run: node --test fourforces/test_water_layer.mjs
+      - name: Offline Water layer and FEMA legend tests
+        run: node --test fourforces/test_*.mjs
 
       - name: Demo replay smoke test (no API calls)
         run: uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html

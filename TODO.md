@@ -1,6 +1,6 @@
 # FourForces Watch delivery plan
 
-**In progress · Phase 2** — Build the FEMA flood-zone layer for Miami-Dade and Broward. Move county selection forward from Phase 3 and replace the area dropdown with map selection.
+**Phase 3 underway** — Add Broward municipality markers and replace the county dropdown with direct county buttons. A11 and A12 passed in both counties.
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
@@ -109,38 +109,55 @@ Times measure each coding step through verification. Gaps between steps are excl
 |---|---|---:|---:|---:|
 | M3.1 | **Done** · Verify the official NFHL hazard layer, response fields and live coverage in both counties. | 40–60 | 50 min | 1 min 57 s |
 | M3.2 | **Done** · Serve bounded, validated flood-zone polygons by county and viewport. Cache requests and distinguish partial, empty and unavailable results. | 90–150 | 120 min | 2 min 05 s |
-| M3.3 | **In progress** · The independent FEMA layer shows zone and source details. FIRM panel effective dates still need verification and integration. | 110–190 | 150 min | 3 min 23 s so far |
-| M3.4 | Complete A11 for both counties, including performance and mobile checks. | 60–140 | 100 min | — |
+| M3.3 | **Done** · Show the FIRM panel ID and effective date at the selected point. | 110–190 | 150 min | 7 min 37 s |
+| M3.4 | **Done** · Pass A11 for both counties and measure the live and cached localhost responses. | 60–140 | 100 min | 3 min 26 s |
+
+- [x] **M3 complete** — A11 passed at desktop and mobile widths. The selected point shows the published FIRM panel and its effective date when available.
 
 **M4 · Color-coded zones and legend** · 1–2 h · A12
 
 | Step | Completion check | Range (min) | Target | Actual |
 |---|---|---:|---:|---:|
-| M4.1 | Map supported zone codes to bilingual labels and visual patterns, with explicit unknown and unmapped states. | 30–60 | 45 min | — |
-| M4.2 | Verify the legend and warning overlays together in both themes and languages. | 30–60 | 45 min | — |
+| M4.1 | **Done** · Map supported zone codes to bilingual labels and visual patterns, with explicit unknown and unmapped states. | 30–60 | 45 min | 3 min 28 s |
+| M4.2 | **Done** · Verify the legend and warning overlays together in both counties, themes and languages. | 30–60 | 45 min | 4 min 36 s |
+
+- [x] **M4 complete** — A12 passed with overlapping warning and FEMA geometry, unknown and unmapped zones, localized dates and independent switches.
 
 ### Phase 2 time tracking
 
 The original Phase 2 estimate is **6–11 h**, with an **8 h 30 min target**. Time county selection under M5 because that work moved forward from Phase 3.
 
-- **M3.1** · 1 min 57 s against 50 min. The [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28) returned a record for each county. The panel date query needs separate verification in M3.3.
+- **M3.1** · 1 min 57 s against 50 min. The [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28) returned a record for each county.
 - **M5.1** · 2 min 31 s against 60 min. County-scoped searches, warning isolation and keyboard marker navigation passed offline.
 - **M3.2** · 2 min 05 s against 120 min. All 23 endpoint and cache checks passed. Smaller live views returned six polygons near Miami Beach and seven in a partial Fort Lauderdale result.
-- **M3.3** · 3 min 23 s so far against 150 min. The initial overlay passed desktop and mobile tests for both county views. Localhost returned real FEMA polygons for both counties. Panel effective dates remain open.
-- **Checkpoint** · M3 has used **7 min 25 s** of measured work. County navigation added **2 min 31 s** against M5. M3.4 and M4 retain their original targets.
+- **M3.3** · 7 min 37 s against 150 min (142 min 23 s under). Includes 3 min 23 s from the prior session and 4 min 14 s from 19:27:29 to 19:31:43 EST on December 14, 2026. [FEMA panel lookups](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/3) returned 12086C0317L effective September 11, 2009, at the Miami-Dade sample and 12011C0557J effective July 31, 2024, at the Broward sample. Desktop and mobile popups passed.
+- **M3.4** · 3 min 26 s against 100 min (96 min 34 s under), measured from 19:32:01 to 19:35:27 EST. A11 passed in both counties. All 169 Python tests, four JavaScript tests and both offline replays passed. In one localhost sample per county, viewport responses took 0.457 s in Miami-Dade and 2.285 s in Broward. Panel lookups took 0.451 s and 0.207 s respectively. Immediate repeats took 0.001–0.004 s. The Broward viewport reported partial coverage.
+- **M3 total** · **15 min 05 s** against the **7 h** target. County navigation used a separate **2 min 31 s** against M5.
+- **M4.1** · 3 min 28 s against 45 min (41 min 32 s under), measured from 21:23:27 to 21:26:55 EST on December 14, 2026. Paired [FEMA zone definitions](https://www.fema.gov/about/glossary/flood-zones) with bilingual labels and matching map and legend patterns. Zone X classifications use the published subtype. Both unit cases and two popup browser checks passed.
+- **M4.2** · 4 min 36 s against 45 min (40 min 24 s under), measured from 21:27:24 to 21:32:00 EST. A12 passed in four Chrome cases spanning both counties, sizes, themes and languages. Visually checked the desktop and mobile legend. All 173 Python tests, six JavaScript tests and both replays passed.
+- **M4 total** · **8 min 04 s** against the **90 min** target. **Phase 2 total** · **23 min 09 s** against **8 h 30 min**, with county navigation accounted for under M5.
 
-**Ready when** a resident can identify a mapped risk zone, inspect its effective date and independently turn off the warning layer. A risk zone alone never implies current flooding.
+**Release check passed** — A resident can identify a mapped risk zone, inspect the FIRM panel date and independently turn off the warning layer. A risk zone alone never implies current flooding.
 
 ## Phase 3
 
 **M5 · Broward County coverage** · 8–14 h · A13
 
-- [x] **M5.1 · Moved into Phase 2** — Replaced the area dropdown with county selection and selectable Miami-Dade map markers. Scoped the web map, NWS and county-wide briefs to Miami-Dade or Broward. Measured **2 min 31 s** against **60 min** within M5.
+| Step | Completion check | Range (min) | Target | Actual |
+|---|---|---:|---:|---:|
+| M5.1 | **Done** · Scope the map, NWS and county-wide briefs to either county. Completed during Phase 2. | 45–75 | 60 min | 2 min 31 s |
+| M5.2 | **Done** · Replace the county dropdown with keyboard-accessible Miami-Dade and Broward buttons. Keep old links and whole-county reset working. | 30–50 | 40 min | 58 s |
+| M5.3 | **In progress** · Build the Broward municipality marker list from verified geography and test marker selection and local requests. | 75–135 | 105 min | — |
+| M5.4 | Verify municipal publishers and county-specific links by topic. Add fixtures for local sources with sparse coverage. | 90–170 | 130 min | — |
+| M5.5 | Add CLI county selection and audit county and area cache keys. Keep Miami-Dade as the default for existing commands. | 60–110 | 85 min | — |
+| M5.6 | Verify geographic evidence and delayed responses across counties, including similar place names, overlapping notices and provider failures. | 100–180 | 140 min | — |
+| M5.7 | Pass A13 across both counties with shareable links, invalid inputs, keyboard access and desktop and mobile coverage. | 80–120 | 100 min | — |
 
-- [ ] Add verified Broward municipalities, coordinates, approved domains, and county-specific lookup links.
-- [ ] Add CLI county selection. Keep Miami-Dade as the default for existing links and commands.
-- [ ] Verify geographic evidence checks across both counties, including similar place names and cross-county sources.
-- [ ] Test county-wide and local searches, same-named roads, invalid selections and a regional notice that explicitly covers both counties.
+### Phase 3 time tracking
+
+The original M5 target is **11 h** within an **8–14 h** range. M5.1 used **2 min 31 s** of its 60-minute target during Phase 2. The six remaining original targets total **10 h**.
+
+- **M5.2** · 58 s against 40 min (39 min 02 s under), measured from 21:42:19 to 21:43:17 EST on December 14, 2026. Desktop and mobile Chrome verified button selection, keyboard use, and whole-county reset.
 
 **Ready when** switching between Broward and Miami-Dade updates the page without leaking results across counties. The estimate includes the interface, layers and regression checks beyond the earlier configuration-only pilot.
 
@@ -170,7 +187,7 @@ Recheck these leads before adding them to the allowlist.
 
 ## Checks for every phase
 
-- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_water_layer.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A10 and both saved replays working.
+- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_*.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A12 and both saved replays working.
 - [ ] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures.
 - [ ] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) when a phase ships. Only then mark its tasks complete.
 

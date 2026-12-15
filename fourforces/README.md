@@ -19,11 +19,13 @@ Water checks NWS when opened and refreshes about once a minute while selected. E
 
 | Available today | Planned addition |
 |---|---|
-| Water filters the menu, results and board. Its switches control live NWS warning boundaries over OpenStreetMap. | [Phase 2](../TODO.md#phase-2) adds FEMA flood-risk zones, source dates and a bilingual legend. |
+| Water includes live NWS warning boundaries and FEMA flood-risk zones. Its bilingual legend shows the zone colors and patterns. | [Phase 4](../TODO.md#phase-4) adds mapped street flood observations. |
 | Miami-Dade markers and county-wide briefs for Miami-Dade and Broward | [Phase 3](../TODO.md#phase-3) adds verified Broward municipalities and CLI county selection. |
 | Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
 
-Use the **County** selector to switch between Miami-Dade and Broward. Select a map marker to narrow Miami-Dade searches, or use **Show whole county** to clear it. Broward searches use county-wide scope. Under Water, enable **FEMA flood zones** and zoom in. The FEMA layer uses the current viewport and county, and reports empty, partial, or unavailable coverage. It provides the zone code and a link to the FEMA Map Service Center.
+Use the **County** selector to switch between Miami-Dade and Broward. Select a map marker to narrow Miami-Dade searches, or use **Show whole county** to clear it. Broward searches use county-wide scope. Under Water, enable **FEMA flood zones** and zoom in. Click a polygon to see its zone code and the FIRM panel ID and effective date at that point, with a link to the FEMA Map Service Center. Use **Tab** and **Enter** on a polygon to look up its panel at a point inside the shape. The overlay reports empty, partial, or unavailable coverage.
+
+The **Flood map legend** appears when FEMA is enabled. It pairs colors and patterns with bilingual zone labels, including unknown codes and areas outside coverage. The same classification appears in each zone popup. Solid and dashed NWS lines identify active notices. The FEMA and warning switches operate independently.
 
 Mapped risk, active warnings, observed flooding and road closures answer [different questions](../RESEARCH_PRD.md#resident-problem). A missing report leaves current conditions unknown.
 
@@ -174,13 +176,13 @@ everything = board("doral", "es")                        # all topics, grouped b
 
 ```bash
 uv run pytest -q fourforces                     # core tests, no external services
-uv run --group browser pytest -q fourforces     # include A9 and A10 with Google Chrome installed
+uv run --group browser pytest -q fourforces     # include A9–A12 with Google Chrome installed
 uv run pytest -q fourforces/test_examples.py    # only the guide examples below
 uv run pytest -q fourforces -k timeline         # tests whose name matches
-node --test fourforces/test_water_layer.mjs     # Water layer tests with Node.js, no npm install
+node --test fourforces/test_*.mjs              # Water layer and FEMA legend tests, no npm install
 ```
 
-[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9 and A10. Run just the browser cases with `uv run --group browser pytest -q fourforces/test_water_map.py`. They use Chrome, synthetic geometry and an offline NWS fixture to check layer controls, source links, expiry and refresh failures at desktop and mobile widths. [A11–A14](../RESEARCH_SDD.md#map-acceptance-tests) remain planned.
+[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9–A12. Run just the browser cases with `uv run --group browser pytest -q fourforces/test_water_map.py`. Offline NWS and FEMA fixtures exercise controls, dates, refresh failures and the bilingual legend at desktop and mobile widths. [A13 and A14](../RESEARCH_SDD.md#map-acceptance-tests) remain planned.
 
 ### Writing a test
 

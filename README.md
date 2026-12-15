@@ -21,12 +21,12 @@ The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All e
 
 ## Flood map roadmap
 
-**Phase 2 is underway.** Open Water and enable **FEMA flood zones**. Zoom in on the selected county to load its effective FEMA polygons and select a boundary to see its zone code and official source. The complete legend and map panel dates are tracked in the [Phase 2 plan](TODO.md#phase-2).
+**Phase 2 is complete.** Open Water and enable **FEMA flood zones** in Miami-Dade or Broward. Zoom in to see color-coded zones and use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source.
 
 | Phase | What it adds |
 |---|---|
 | [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
-| [2 · Flood-risk map](TODO.md#phase-2) | FEMA zone polygons with a bilingual, color-coded legend |
+| [2 · Complete](TODO.md#phase-2) | FEMA zone polygons and a bilingual legend in Miami-Dade and Broward |
 | [3 · County coverage](TODO.md#phase-3) | Broward alongside Miami-Dade on the same page |
 | [4 · Street reports](TODO.md#phase-4) | Dated flooding observations at verified locations, separate from road closure notices |
 

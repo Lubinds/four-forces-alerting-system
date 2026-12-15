@@ -58,6 +58,20 @@ body.ff { min-height: 100vh; }
 /* ------------------------------------------------ controls */
 .controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 18px; }
 .controls label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.county-control { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+#counties { display: flex; flex-wrap: wrap; gap: 5px; }
+#counties button {
+  padding: 8px 12px; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--text); font-weight: 600; white-space: normal;
+}
+#counties button[aria-pressed="true"] {
+  border-color: var(--link); box-shadow: inset 0 -2px var(--link); background: var(--surface);
+}
+#counties button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+@media (max-width: 540px) {
+  .county-control { flex-basis: 100%; }
+  #counties button { flex: 1 1 auto; min-width: 0; }
+}
 .controls select {
   min-width: 220px; padding: 9px 12px; font: inherit; font-size: 15px; color: var(--text);
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
@@ -119,7 +133,21 @@ body.ff { min-height: 100vh; }
 .map .leaflet-water-pane path.leaflet-interactive { pointer-events: visiblePainted; }
 .map .leaflet-fema-pane { z-index: 325; pointer-events: none; }
 .map .leaflet-fema-pane path.leaflet-interactive { pointer-events: visiblePainted; }
+.map .leaflet-fema-pane path[role="button"]:focus-visible { stroke: var(--text); stroke-width: 3; outline: none; }
+.ff {
+  --fema-a: #9f204a; --fema-v: #662398; --fema-moderate: #965000; --fema-minimal: #405678;
+  --fema-x: #535260; --fema-d: #6a4b36; --fema-unmapped: #515862; --fema-water: #325e70;
+  --fema-unknown: #34383e; --warning-flood: #244ec7; --warning-coastal: #04756f;
+}
 #fema-panel { margin-top: 10px; }
+#fema-legend { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+#fema-legend summary { font-weight: 650; cursor: pointer; }
+#fema-legend p { margin: 5px 0 8px; }
+#fema-legend h3 { font-size: 13px; margin: 11px 0 6px; }
+#fema-legend ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 7px 12px; }
+#fema-legend li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.legend-swatch { flex: 0 0 28px; width: 28px; height: 18px; }
+.fema-zone-category { font-weight: 600; }
 #water-notices {
   margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
 }
@@ -138,10 +166,14 @@ body.ff { min-height: 100vh; }
 .leaflet-container { font: inherit; }
 .leaflet-tooltip { font-size: 13px; font-weight: 600; }
 @media (prefers-color-scheme: dark) {
+  .ff {
+    --fema-a: #ff8bad; --fema-v: #d5a6ff; --fema-moderate: #ffbf69; --fema-minimal: #9ab5d7;
+    --fema-x: #b4acc4; --fema-d: #dfbd93; --fema-unmapped: #a8b0be; --fema-water: #a9d5de;
+    --fema-unknown: #e0e4eb; --warning-flood: #8db4ff; --warning-coastal: #60e1cc;
+  }
   .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
-  .map .water-flood { stroke: #8db4ff; fill: #8db4ff; }
-  .map .water-coastal { stroke: #60e1cc; fill: #60e1cc; }
-  .map .fema-zone { stroke: #d2a8ff; fill: #d2a8ff; }
+  .map .water-flood { stroke: var(--warning-flood); fill: var(--warning-flood); }
+  .map .water-coastal { stroke: var(--warning-coastal); fill: var(--warning-coastal); }
   .leaflet-control-attribution, .leaflet-bar a { background: #232323 !important; color: #c9c9c9 !important; }
   .leaflet-control-attribution a { color: #6fa8ef !important; }
   .leaflet-tooltip { background: #232323; color: #efefef; border-color: #383838; }

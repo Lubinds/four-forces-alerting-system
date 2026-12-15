@@ -86,8 +86,6 @@ function option(value, label) {
 function fillMenus() {
   const force = $("#force");
   const keepForce = force.options.length ? force.value : params.get("force");
-  $("#county").replaceChildren(...Object.entries(state.config.counties).map(([id, county]) => option(id, county.name)));
-  $("#county").value = state.county;
   force.replaceChildren(option("", UI[state.lang].all), ...state.config.forces.map((f) => option(f, forceName(f))));
   if (state.config.forces.includes(keepForce)) force.value = keepForce;
   fillTopics();
@@ -272,7 +270,9 @@ function chooseArea(id) {
 }
 
 function selectCounty(county) {
+  if (state.busy || state.county === county || !Object.hasOwn(state.config.counties, county)) return;
   state.county = county;
+  markSelectedCounty();
   state.result = null;
   MAP.fema?.clear();
   $("#area").value = "";
@@ -289,6 +289,24 @@ function selectCounty(county) {
   renderWarningList();
   selectionChanged(true);
   syncWaterFeed();
+}
+
+function markSelectedCounty() {
+  for (const button of $("#counties").querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.county === state.county));
+  }
+}
+
+function initCountyButtons() {
+  for (const [id, county] of Object.entries(state.config.counties)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.county = id;
+    text(button, county.name);
+    button.addEventListener("click", () => selectCounty(id));
+    $("#counties").append(button);
+  }
+  markSelectedCounty();
 }
 
 function initMap() {
@@ -683,6 +701,7 @@ async function start() {
   }
   const area = params.get("area");
   $("#area").value = countyView().areas.some((item) => item.id === area) ? area : "";
+  initCountyButtons();
   applyLanguage();
   $("#force").disabled = false;
   document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {
@@ -704,7 +723,6 @@ async function start() {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) syncWaterFeed();
   });
-  $("#county").addEventListener("change", () => selectCounty($("#county").value));
   $("#reset-area").addEventListener("click", () => chooseArea(""));
   $("#topic").addEventListener("change", () => selectionChanged());
   $("#go").addEventListener("click", () => runBrief());

@@ -78,6 +78,27 @@ def test_fema_endpoint_statuses(server, monkeypatch):
     assert status == 503 and json.loads(body)["status"] == "unavailable"
 
 
+def test_fema_panel_endpoint_validates_point_and_reports_outages(server, monkeypatch):
+    assert get(server + "/api/flood-panels?point=nan,26")[0] == 400
+    assert get(server + "/api/flood-panels?point=-80.15,26.1&county=unknown")[0] == 400
+
+    def lookup(county, point):
+        assert county == "broward" and point == (-80.15, 26.1)
+        return {"status": "ok", "panels": [{"id": "12011C0557J", "effectiveDate": "2024-07-31"}]}
+
+    monkeypatch.setattr(app, "firm_panels", lookup)
+    url = server + "/api/flood-panels?point=-80.15,26.1&county=broward"
+    status, _, body = get(url)
+    assert status == 200 and json.loads(body)["panels"][0]["effectiveDate"] == "2024-07-31"
+
+    def down(county, point):
+        raise TimeoutError()
+
+    monkeypatch.setattr(app, "firm_panels", down)
+    status, _, body = get(url)
+    assert status == 503 and json.loads(body) == {"status": "unavailable", "panels": []}
+
+
 def test_flood_warnings_endpoint_is_keyless_and_distinguishes_empty_from_failure(server, monkeypatch, web_clients):
     monkeypatch.delenv("TAVILY_API_KEY")
     monkeypatch.delenv("ANTHROPIC_API_KEY")

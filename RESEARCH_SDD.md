@@ -36,6 +36,7 @@ Run `uv run fourforces/app.py` from the repo root. The standard-library HTTP ser
 | `GET /api/config` | County name, areas with point coordinates, topic memberships, labels, symbols and provider presence flags. |
 | `GET /api/flood-warnings` | County NWS notices, drawable inland and coastal features, and feed status. |
 | `GET /api/flood-zones?county=broward&bbox=west,south,east,north` | Bounded FEMA NFHL GeoJSON for the chosen county and viewport. |
+| `GET /api/flood-panels?county=broward&point=-80.141,26.121` | Effective FEMA FIRM panels intersecting the selected point in the chosen county. |
 | `GET /api/brief?topic=storms&area=doral&lang=en` | One brief. The server streams `step` events followed by `result` or `error`. The demo can bypass the cache with `fresh=1`. |
 | `GET /api/board?area=doral&lang=es&force=water` | Search only the selected element's topics. Stream `topic` progress with a filtered total, then `result` or `error`. Omit `force` for all topics. |
 
@@ -157,7 +158,11 @@ The result contains two feature collections under `layers` and a `notices` list 
 
 Water polls the local endpoint while selected and removes expired notices between refreshes. The switches control inland and coastal shapes separately, and both popups and the text list link to the official NWS notice. The endpoint uses NWS independently of the Tavily and Claude search routes.
 
-**M3–M4 · Risk zones and legend.** The initial implementation queries FEMA's effective NFHL hazard layer 28 by county FIPS and viewport, validates geometry, and retains the zone code, flood area ID, and study identifier. Requests cache rounded extents for up to five minutes. The 350-feature and 8 MiB limits can produce a partial result or a zoom prompt. Simplified shapes are for map display. Effective dates come from FIRM panels, which are tracked separately in M3.3. M4 covers zone colors and the legend. [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28)
+**M3 · Risk zones.** The map queries FEMA's effective NFHL hazard layer 28 by county FIPS and viewport. It validates geometry and keeps the zone code, flood area ID, and study identifier. A visible FEMA overlay refreshes when the five-minute viewport cache expires. The 350-feature and 8 MiB limits can produce a partial result or a zoom prompt. Simplified shapes are for map display. [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28)
+
+Opening a zone popup queries the FIRM panel layer at the clicked point. Keyboard selection uses a point inside the polygon. The popup displays the published `FIRM_PAN` and `EFF_DATE` for each matching panel. Dates are rendered without a time-zone shift. Empty, unknown and unavailable panel data have distinct messages. [FEMA FIRM panel layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/3) · [FIRM database reference](https://www.fema.gov/sites/default/files/documents/fema_rm-firm-database-technical-reference-nov-2024.pdf#page=51)
+
+**M4 · Zone colors and legend.** Both counties use the same bilingual labels and theme-specific colors. The map, legend and popups share one zone classification. Shaded and unshaded Zone X are identified by the published subtype, with a separate label for other Zone X values. Unmapped areas and unrecognized codes have distinct patterns. FEMA polygons are patterned below the independently controlled NWS warning outlines. [FEMA zone definitions](https://www.fema.gov/about/glossary/flood-zones)
 
 **M5 · County selection.** Start with Miami-Dade and add Broward in Phase 3. Resolve county identifiers through a server-side registry of approved configurations. Default existing links and CLI commands to Miami-Dade. Use the selected county for prompt context, publishers, search terms, point lookup, county-wide alerts, layer requests and all caches. Clear old markers and results on a county change and ignore late responses from earlier selections. Only retain regional evidence when the approved source explicitly covers the requested geography.
 
@@ -176,13 +181,13 @@ Keep provider credentials behind the existing server boundary. Use only approved
 
 ### Map acceptance tests
 
-[A9 and A10](fourforces/test_water_map.py) run in headless Chrome at 1280 px in light mode and 360 px in dark mode. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A11–A14 remain planned.
+[A9–A12](fourforces/test_water_map.py) run in headless Chrome at desktop and mobile widths. A11 has [FEMA API fixtures](fourforces/test_fema_zones.py). A12 exercises the legend in both counties, languages and themes. The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A13 and A14 remain planned.
 
 | Case | Fixture or action | Expected result |
 |---|---|---|
 | A9 · M1 | Toggle a Water layer, change language, simulate one layer failure and leave Water | The view and area persist. A failed layer leaves other layers and briefs usable. Leaving Water hides its overlays. Paid provider call counts stay unchanged. |
 | A10 · M2 | Supply an active flood polygon twice, a valid text-only notice, a cancellation, an expired cached event and a failed refresh | One current polygon appears with source and expiry. Text-only evidence stays visible. Cancellation and expiry remove active shapes. Failure is distinguishable from an empty response. |
-| A11 · M3 | Load multipart zones, a hole, malformed coordinates, a new dataset version and missing coverage | Valid shapes and codes survive. The new version replaces stale data. Invalid or absent coverage never implies low risk. |
+| A11 · M3 | For both counties, load multipart zones, a hole, malformed coordinates, a later upstream revision, panel dates and missing coverage | Valid shapes and codes survive. Refresh replaces the earlier version. Popups show panel dates from the selected point. Partial coverage, empty results and outages have distinct states. |
 | A12 · M4 | Overlap a warning and a mapped zone, include an unknown code and toggle each overlay | The legend, popup and text alternatives identify each layer and its dates. Unknown codes remain explicit. Toggling one layer preserves the other. |
 | A13 · M5 | Switch counties during a request, reuse an area name, open an old link, supply an invalid county and a regional notice | No cross-county results or cache collisions. Old links retain Miami-Dade. Invalid scope stops before retrieval. Regional evidence retains the publisher's scope. |
 | A14 · M6 | Submit the same report twice, an ambiguous road, a stale report, an undated report and a separate closure notice | Only the fresh, located report maps once. A closure appears only for the matching official segment, direction and time. |

@@ -61,14 +61,19 @@ def view(page):
     ]""")
 
 
-@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
-def test_county_picker_replaces_area_dropdown_and_preserves_marker_selection(page):
-    assert page.locator("select#area").count() == 0
-    page.locator("#county").select_option("broward")
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_county_buttons_replace_location_dropdowns_and_keep_marker_selection(page):
+    assert page.locator("select#area, select#county").count() == 0
+    broward = page.get_by_role("button", name="Broward County", exact=True)
+    miami = page.get_by_role("button", name="Miami-Dade County", exact=True)
+    playwright.expect(miami).to_have_attribute("aria-pressed", "true")
+    broward.press("Enter")
     playwright.expect(page.locator("#water-feed-status")).to_contain_text("Broward County")
+    playwright.expect(broward).to_have_attribute("aria-pressed", "true")
+    playwright.expect(miami).to_have_attribute("aria-pressed", "false")
     assert page.locator("#area").input_value() == ""
-    assert page.locator(".leaflet-overlay-pane [role=button]").count() == 0
-    page.locator("#county").select_option("miami-dade")
+    assert page.locator('.leaflet-overlay-pane [aria-label="Doral"]').count() == 0
+    miami.click()
     marker = page.locator('.leaflet-overlay-pane [aria-label="Doral"]')
     marker.press("Enter")
     assert page.locator("#area").input_value() == "doral"
@@ -77,33 +82,105 @@ def test_county_picker_replaces_area_dropdown_and_preserves_marker_selection(pag
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
-def test_fema_toggle_uses_selected_county_and_viewport(page, monkeypatch, web_clients):
+def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, web_clients):
     calls = []
+    panel_calls = []
+    anchor = {"miami-dade": [-80.363, 25.811], "broward": [-80.141, 26.121]}
 
     def zones(county, bounds):
         calls.append((county, bounds))
-        fixture = SAMPLE["flood"]["features"][0]
-        return {"status": "ok", "features": [{**fixture, "properties": {"zone": "AE"}}]}
+        lon, lat = anchor[county]
+        ring = [[lon - .002, lat - .002], [lon + .002, lat - .002],
+                [lon + .002, lat + .002], [lon - .002, lat + .002], [lon - .002, lat - .002]]
+        return {"status": "ok", "features": [{
+            "type": "Feature", "geometry": {"type": "Polygon", "coordinates": [ring]},
+            "properties": {"zone": "AE", "point": anchor[county]},
+        }]}
+
+    def panels(county, point):
+        panel_calls.append((county, point))
+        dates = {"miami-dade": ("12086C0317L", "2009-09-11"), "broward": ("12011C0557J", "2024-07-31")}
+        name, effective = dates[county]
+        return {"status": "ok", "panels": [{"id": name, "effectiveDate": effective}]}
 
     monkeypatch.setattr(app, "flood_zones", zones)
+    monkeypatch.setattr(app, "firm_panels", panels)
     page.wait_for_function("() => testMap.getZoom() === 12")
     page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
     assert calls == []
     page.locator("#fema-enabled").check()
-    path = page.locator(".leaflet-fema-pane path")
+    path = page.locator(".leaflet-fema-pane path.fema-zone")
     playwright.expect(path).to_have_count(1)
     assert calls[-1][0] == "miami-dade"
     assert calls[-1][1][0] < -80.3553 < calls[-1][1][2]
-    page.locator("#county").select_option("broward")
+    path.press("Enter")
+    popup = page.locator(".leaflet-popup-content")
+    playwright.expect(popup.locator("time")).to_have_attribute("datetime", "2009-09-11")
+    playwright.expect(popup).to_contain_text("12086C0317L")
+    playwright.expect(popup).to_contain_text("Sep 11, 2009")
+    assert panel_calls[-1] == ("miami-dade", tuple(anchor["miami-dade"]))
+    page.locator('[data-county="broward"]').click()
     playwright.expect(path).to_have_count(0)
     page.wait_for_function("() => testMap.getCenter().lat > 26.10 && testMap.getZoom() < 11")
     page.evaluate("() => testMap.setView([26.121, -80.143], 14, {animate:false})")
     playwright.expect(path).to_have_count(1)
     assert calls[-1][0] == "broward"
     assert calls[-1][1][1] < 26.121 < calls[-1][1][3]
+    page.locator('[data-lang="es"]').click()
+    path.press("Space")
+    playwright.expect(popup.locator("time")).to_have_attribute("datetime", "2024-07-31")
+    playwright.expect(popup).to_contain_text("12011C0557J")
+    playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
+    assert panel_calls[-1] == ("broward", tuple(anchor["broward"]))
     page.locator("#force").select_option("air")
     playwright.expect(path).to_have_count(0)
     assert page.locator("#fema-panel").is_hidden()
+    assert all(not client.calls for client in web_clients)
+
+
+@pytest.mark.parametrize(("page", "county", "lon", "lat"), [
+    ((1280, "light"), "miami-dade", -80.13, 25.79), ((360, "dark"), "broward", -80.14, 26.12),
+], indirect=["page"])
+def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, county, lon, lat, monkeypatch, web_clients):
+    if county == "broward":
+        page.locator(f'[data-county="{county}"]').click()
+        page.wait_for_function("() => testMap.getCenter().lat > 26.10 && testMap.getZoom() < 11")
+    page.evaluate("([lat, lon]) => testMap.setView([lat, lon], 14, {animate:false})", [lat, lon])
+    page.clock.install()
+    responses = iter([("partial", "AE"), ("ok", "VE"), ("empty", None), ("unavailable", None)])
+    requests = []
+
+    def zones(selected, bounds):
+        requests.append(selected)
+        status, zone = next(responses)
+        if status == "unavailable":
+            raise TimeoutError()
+        geometry = {"type": "Polygon", "coordinates": [[
+            [lon-.002, lat-.002], [lon+.002, lat-.002], [lon+.002, lat+.002], [lon-.002, lat-.002],
+        ]]}
+        features = [{"type": "Feature", "geometry": geometry, "properties": {
+            "zone": zone, "point": [lon, lat],
+        }}] if zone else []
+        return {"status": status, "features": features, "refreshAfterMs": 30_000}
+
+    monkeypatch.setattr(app, "flood_zones", zones)
+    monkeypatch.setattr(app, "firm_panels", lambda selected, point: {"status": "empty", "panels": []})
+    page.locator("#fema-enabled").check()
+    status = page.locator("#fema-status")
+    outlines = page.locator(".leaflet-fema-pane path.fema-zone")
+    playwright.expect(status).to_contain_text("coverage is incomplete")
+    playwright.expect(outlines).to_have_attribute("aria-label", "FEMA zone AE")
+    outlines.press("Enter")
+    playwright.expect(page.locator(".leaflet-popup-content")).to_contain_text("FEMA returned no panel at this point")
+    page.clock.fast_forward(30_000)
+    playwright.expect(outlines).to_have_attribute("aria-label", "FEMA zone VE")
+    playwright.expect(status).to_contain_text("Effective FEMA flood zones")
+    page.clock.fast_forward(30_000)
+    playwright.expect(status).to_contain_text("Coverage may be missing")
+    playwright.expect(outlines).to_have_count(0)
+    page.clock.fast_forward(30_000)
+    playwright.expect(status).to_contain_text("FEMA zones are unavailable")
+    assert outlines.count() == 0 and requests == [county] * 4
     assert all(not client.calls for client in web_clients)
 
 
@@ -173,6 +250,110 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     assert paths.count() == 2 and flood.is_checked() and coastal.is_checked()
     assert view(page) == original and finding.is_visible()
     assert not requests and not tavily.calls and not claude.calls and not no_live_nws
+
+
+@pytest.mark.parametrize(("page", "county"), [
+    ((1280, "light"), "miami-dade"), ((360, "dark"), "miami-dade"),
+    ((1280, "dark"), "broward"), ((360, "light"), "broward"),
+], indirect=["page"])
+def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web_clients):
+    lon, lat = (-80.365, 25.811) if county == "miami-dade" else (-80.141, 26.121)
+    if county == "broward":
+        page.locator(f'[data-county="{county}"]').click()
+        page.wait_for_function("() => testMap.getCenter().lat > 26.10 && testMap.getZoom() < 11")
+    page.evaluate("([lat, lon]) => testMap.setView([lat, lon], 14, {animate:false})", [lat, lon])
+
+    def zone(code, x, y):
+        box = [[x-.0015, y-.0015], [x+.0015, y-.0015], [x+.0015, y+.0015], [x-.0015, y+.0015], [x-.0015, y-.0015]]
+        return {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [box]},
+                "properties": {"zone": code, "point": [x, y]}}
+
+    known = zone("AE", lon, lat)
+    zones = [known, zone("Z9", lon + .0035, lat), zone("AREA NOT INCLUDED", lon, lat + .0035)]
+    monkeypatch.setattr(app, "flood_zones", lambda selected, bounds: {"status": "ok", "features": zones})
+    panel = "12086C0317L" if county == "miami-dade" else "12011C0557J"
+    effective = "2009-09-11" if county == "miami-dade" else "2024-07-31"
+    monkeypatch.setattr(app, "firm_panels", lambda selected, point: {
+        "status": "ok", "panels": [{"id": panel, "effectiveDate": effective}],
+    })
+    now = datetime.now(timezone.utc)
+    source = "https://api.weather.gov/alerts/urn:oid:fixture.a12"
+    props = {"event": "Flash Flood Warning", "area": app.CITIES[county]["county"]["name"], "layer": "flood",
+             "url": source, "endsAt": (now + timedelta(hours=2)).isoformat(),
+             "expiresAt": (now + timedelta(hours=2)).isoformat()}
+    warning = {"type": "Feature", "id": "fixture.a12", "geometry": known["geometry"], "properties": props}
+    snapshot = {"layers": {
+        "flood": {"type": "FeatureCollection", "updatedAt": now.isoformat(), "features": [warning]},
+        "coastal": {"type": "FeatureCollection", "updatedAt": now.isoformat(), "features": []},
+    }, "notices": [{"id": warning["id"], "hasGeometry": True, **props}]}
+    monkeypatch.setattr(app, "BROWARD_WARNINGS" if county == "broward" else "FLOOD_WARNINGS",
+                        app.FloodWarningFeed(lambda: snapshot))
+    page.locator("#water-refresh").click()
+
+    fema_switch = page.locator("#fema-enabled")
+    flood_switch = page.locator('[data-layer="flood"]')
+    fema_switch.press("Space")
+    flood_switch.press("Space")
+    legend = page.locator("#fema-legend")
+    known_outline = page.locator(".leaflet-fema-pane .fema-zone-a")
+    unknown_outline = page.locator(".leaflet-fema-pane .fema-zone-unknown")
+    unmapped_outline = page.locator(".leaflet-fema-pane .fema-zone-unmapped")
+    flood_outline = page.locator(".leaflet-water-pane .water-flood")
+    playwright.expect(legend.locator("summary")).to_have_text("Flood map legend")
+    playwright.expect(legend).to_contain_text("Unknown or unrecognized zone")
+    playwright.expect(legend).to_contain_text("Unmapped")
+    assert legend.locator("[data-legend=zones] li").count() == 9
+    assert legend.locator("[data-legend=warnings] li").count() == 2
+    playwright.expect(known_outline).to_have_attribute("fill", "url(#fema-map-a)")
+    playwright.expect(unknown_outline).to_have_attribute("fill", "url(#fema-map-unknown)")
+    playwright.expect(unmapped_outline).to_have_attribute("fill", "url(#fema-map-unmapped)")
+    assert legend.locator('rect[fill="url(#fema-legend-a)"]').count() == 1
+    same_color = known_outline.evaluate("""path => getComputedStyle(path).stroke ===
+        getComputedStyle(document.querySelector('#fema-legend rect[fill="url(#fema-legend-a)"]')).stroke""")
+    assert same_color
+    playwright.expect(flood_outline).to_have_count(1)
+    assert known_outline.get_attribute("d") == flood_outline.get_attribute("d")
+    assert int(flood_outline.evaluate("el => getComputedStyle(el.closest('.leaflet-pane')).zIndex")) > int(
+        known_outline.evaluate("el => getComputedStyle(el.closest('.leaflet-pane')).zIndex"))
+
+    popup = page.locator(".leaflet-popup-content").filter(has_text="Flash Flood Warning")
+    flood_outline.click()
+    playwright.expect(popup).to_contain_text("Flash Flood Warning")
+    playwright.expect(popup).to_contain_text("Expected end")
+    assert popup.get_by_role("link").get_attribute("href") == source
+    known_outline.press("Enter")
+    # Leaflet leaves an outgoing popup in the DOM during its fade-out.
+    playwright.expect(page.locator(".leaflet-popup")).to_have_count(1)
+    popup = page.locator(".leaflet-popup-content").filter(has_text="FEMA zone AE")
+    playwright.expect(popup).to_contain_text("A family · Special flood hazard")
+    playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
+    playwright.expect(popup).to_contain_text(panel)
+
+    page.locator('[data-lang="es"]').click()
+    playwright.expect(legend.locator("summary")).to_have_text("Leyenda del mapa de inundaciones")
+    playwright.expect(legend).to_contain_text("Avisos vigentes del NWS")
+    playwright.expect(legend).to_contain_text("Zona desconocida o no reconocida")
+    playwright.expect(legend).to_contain_text("Sin cartografiar")
+    unknown_outline.press("Enter")
+    popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA Z9")
+    playwright.expect(popup).to_contain_text("Zona FEMA Z9")
+    playwright.expect(popup).to_contain_text("Zona desconocida o no reconocida")
+    playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
+    playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
+    page.locator(".leaflet-popup").filter(has_text="Zona FEMA Z9").locator(".leaflet-popup-close-button").click()
+    legend.scroll_into_view_if_needed()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    fema_switch.press("Space")
+    playwright.expect(legend).to_be_hidden()
+    playwright.expect(known_outline).to_have_count(0)
+    playwright.expect(flood_outline).to_have_count(1)
+    fema_switch.press("Space")
+    playwright.expect(known_outline).to_have_count(1)
+    flood_switch.press("Space")
+    playwright.expect(flood_outline).to_have_count(0)
+    playwright.expect(known_outline).to_have_count(1)
+    assert all(not client.calls for client in web_clients)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)

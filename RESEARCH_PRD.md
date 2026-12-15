@@ -21,7 +21,7 @@ After a storm, a Doral commuter sees a report of water on the road. A flood warn
 
 ## Available today
 
-The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can select Miami-Dade or Broward, and use a map marker to narrow a Miami-Dade search. Water shows live NWS warning layers and an independent FEMA flood-zone overlay. The notice list preserves text and source links when an alert has no drawable boundary.
+The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can select Miami-Dade or Broward, and use a map marker to narrow a Miami-Dade search. Water shows live NWS warnings and an independent FEMA overlay with color-coded zones and a bilingual legend. The notice list preserves text and source links when an alert has no drawable boundary.
 
 1. Choose **Miami Beach → Water → coastal flooding**. The upper-right element filter narrows the menu and board. **Storm** also appears under Water and covers flood and flash flood watches and warnings.
 2. Request one brief or the filtered board. FourForces checks approved public agencies and, for configured topics, local news and active NWS alerts. The filter itself starts no paid search.
@@ -48,7 +48,7 @@ The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetM
 |---|---|---|---|
 | 1 | M1 · Water controls | Select Water and toggle individual layers without losing the area, map position or existing brief. Read each layer's availability and last update. | A9 |
 | 1 | M2 · Active warnings | Select a warning boundary to see the event, affected area, expiry and official notice. Still read a valid notice when its boundary is missing. | A10 |
-| 2 | M3 · FEMA flood zones | Inspect a mapped zone's code, source and effective date independently of active warnings. Identify areas where coverage is missing. | A11 |
+| 2 | M3 · FEMA flood zones | Inspect a mapped zone's code and the FIRM panel's effective date at the selected point independently of active warnings. Identify missing zone or panel coverage. | A11 |
 | 2 | M4 · Legend | Distinguish risk zones, current warnings and area search results by text and visual cues in either language and theme. | A12 |
 | 3 | M5 · Broward County | Switch between Broward and Miami-Dade. The selected county governs the places, map, sources, results and links. Existing Miami-Dade links keep working. | A13 |
 | 4 | M6 · Street reports | Open a dated report at a verified street location, see who reported it and check any closure separately. Ambiguous reports retain their stated scope in text. | A14 |

@@ -24,13 +24,13 @@ from urllib.parse import parse_qs, urlsplit
 if __package__:
     from . import brief as ff, keys
     from .counties import COUNTY_BOUNDS, broward_config
-    from .fema_zones import flood_zones, viewport
+    from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_warning_feed import FloodWarningFeed
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
     from counties import COUNTY_BOUNDS, broward_config
-    from fema_zones import flood_zones, viewport
+    from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_warning_feed import FloodWarningFeed
 
 WEB = Path(__file__).with_name("web")
@@ -39,6 +39,7 @@ STATIC = {  # Only these files are served.
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/water-layer.mjs": ("water-layer.mjs", "text/javascript; charset=utf-8"),
     "/fema-map.mjs": ("fema-map.mjs", "text/javascript; charset=utf-8"),
+    "/fema-legend.mjs": ("fema-legend.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
     "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),
@@ -131,8 +132,8 @@ class Handler(BaseHTTPRequestHandler):
             warnings = (BROWARD_WARNINGS if county == "broward" else FLOOD_WARNINGS).get()
             status = 503 if warnings["status"] == "unavailable" else 200
             self.send(status, json.dumps(warnings, ensure_ascii=False).encode(), "application/json; charset=utf-8")
-        elif url.path == "/api/flood-zones":
-            self.serve_flood_zones(query)
+        elif url.path in ("/api/flood-zones", "/api/flood-panels"):
+            self.serve_fema(query, panels=url.path == "/api/flood-panels")
         elif url.path == "/api/brief":
             self.stream(lambda emit: self.run_brief(query, emit))
         elif url.path == "/api/board":
@@ -140,18 +141,19 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(404, b"Not found", "text/plain; charset=utf-8")
 
-    def serve_flood_zones(self, query: dict) -> None:
+    def serve_fema(self, query: dict, *, panels: bool) -> None:
+        key = "panels" if panels else "features"
         try:
             county = county_id(query)
-            bounds = viewport(query.get("bbox", ""))
+            location = map_point(query.get("point", "")) if panels else viewport(query.get("bbox", ""))
         except ValueError:
-            status, data = 400, {"status": "invalid", "features": []}
+            status, data = 400, {"status": "invalid", key: []}
         else:
             try:
-                data = flood_zones(county, bounds)
+                data = firm_panels(county, location) if panels else flood_zones(county, location)
                 status = 200
             except (OSError, HTTPException, ValueError):
-                status, data = 503, {"status": "unavailable", "features": []}
+                status, data = 503, {"status": "unavailable", key: []}
         self.send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     @staticmethod

@@ -3,21 +3,25 @@
 import json
 import math
 import time
+from datetime import datetime, timezone
 from functools import lru_cache
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 if __package__:
     from .counties import COUNTY_FIPS
-    from .flood_alerts import warning_geometry
+    from .flood_alerts import validated_polygon
 else:
     from counties import COUNTY_FIPS
-    from flood_alerts import warning_geometry
+    from flood_alerts import validated_polygon
 
-SOURCE = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28"
+NFHL = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer"
+SOURCE = f"{NFHL}/28"
+PANEL_SOURCE = f"{NFHL}/3"
 MAX_SPAN = 0.45  # Degrees. Large county views prompt the user to zoom in.
 PAGE_SIZE = 350
 MAX_PAYLOAD = 8 * 1024 * 1024
+CACHE_SECONDS = 300
 
 
 def viewport(raw: str) -> tuple[float, float, float, float]:
@@ -62,18 +66,21 @@ def _fetch_polygons(fips: str, bounds: tuple[float, ...], time_bucket: int) -> d
         if not isinstance(row, dict):
             partial = True
             continue
-        geometry = warning_geometry(row.get("geometry"))
+        validated = validated_polygon(row.get("geometry"))
         properties = row.get("properties")
         dfirm = properties.get("DFIRM_ID") if isinstance(properties, dict) else None
-        if geometry is None or not isinstance(dfirm, str) or not dfirm.startswith(fips):
+        if validated is None or not isinstance(dfirm, str) or not dfirm.startswith(fips):
             partial = True
             continue
+        geometry, polygon = validated
+        anchor = polygon.representative_point()
         features.append({"type": "Feature", "geometry": geometry, "properties": {
             "id": properties.get("FLD_AR_ID"),
             "zone": properties.get("FLD_ZONE"),
             "subtype": properties.get("ZONE_SUBTY"),
             "dfirm": dfirm,
             "sfha": properties.get("SFHA_TF"),
+            "point": [anchor.x, anchor.y],
         }})
     return {"status": "partial" if partial else "ok" if features else "empty", "features": features}
 
@@ -82,4 +89,63 @@ def flood_zones(county: str, bounds: tuple[float, ...]) -> dict:
     west, south, east, north = bounds
     if east - west > MAX_SPAN or north - south > MAX_SPAN:
         return {"status": "zoom_in", "features": []}
-    return _fetch_polygons(COUNTY_FIPS[county], bounds, int(time.time()) // 300)
+    now = time.time()
+    bucket = int(now) // CACHE_SECONDS
+    data = _fetch_polygons(COUNTY_FIPS[county], bounds, bucket)
+    return {**data, "refreshAfterMs": max(1000, math.ceil(((bucket + 1) * CACHE_SECONDS - now) * 1000))}
+
+
+def map_point(raw: str) -> tuple[float, float]:
+    """Read a longitude and latitude in WGS84 for a FIRM panel lookup."""
+    lon, lat = map(float, raw.split(","))
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+        raise ValueError("Expected longitude,latitude")
+    return lon, lat
+
+
+def _effective_date(value) -> str | None:
+    # ArcGIS date fields are epoch milliseconds. A panel date has no local time component.
+    if type(value) not in (float, int):
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=timezone.utc).date().isoformat()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+@lru_cache(maxsize=128)
+def _fetch_panels(fips: str, point: tuple[float, float], time_bucket: int) -> dict:
+    query = urlencode({
+        "where": f"DFIRM_ID LIKE '{fips}%'",
+        "geometry": ",".join(map(str, point)),
+        "geometryType": "esriGeometryPoint", "inSR": 4326,
+        "spatialRel": "esriSpatialRelIntersects", "returnGeometry": "false",
+        "outFields": "DFIRM_ID,FIRM_PAN,EFF_DATE", "resultRecordCount": 10, "f": "json",
+    })
+    with urlopen(f"{PANEL_SOURCE}/query?{query}", timeout=10) as response:
+        body = response.read(32769)
+    if len(body) > 32768:
+        raise ValueError("FEMA panel response exceeded its size limit")
+    data = json.loads(body)
+    if not isinstance(data, dict) or "error" in data or not isinstance(data.get("features"), list):
+        raise ValueError("FEMA returned an invalid panel response")
+    panels = []
+    seen = set()
+    for row in data["features"][:10]:
+        attrs = row.get("attributes") if isinstance(row, dict) else None
+        if not isinstance(attrs, dict):
+            continue
+        panel, study = attrs.get("FIRM_PAN"), attrs.get("DFIRM_ID")
+        if not isinstance(panel, str) or not panel.strip() or not isinstance(study, str) or not study.startswith(fips):
+            continue
+        effective = _effective_date(attrs.get("EFF_DATE"))
+        if (panel, effective) not in seen:
+            panels.append({"id": panel, "effectiveDate": effective})
+            seen.add((panel, effective))
+    status = "partial" if data.get("exceededTransferLimit") or len(data["features"]) > 10 else "ok" if panels else "empty"
+    return {"status": status, "panels": panels, "source": PANEL_SOURCE}
+
+
+def firm_panels(county: str, point: tuple[float, float]) -> dict:
+    """Return published FEMA panel dates at the selected location."""
+    return _fetch_panels(COUNTY_FIPS[county], point, int(time.time()) // CACHE_SECONDS)
