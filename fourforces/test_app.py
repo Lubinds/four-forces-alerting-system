@@ -43,6 +43,39 @@ def test_config_reports_key_presence_never_key_values(server):
     assert status == 200 and data["keys"] == {"tavily": True, "anthropic": True}
     assert "secret-value" not in body
     assert {a["id"] for a in data["areas"]} >= {"doral", "hialeah"} and len(data["topics"]) == len(ff.TOPIC_LABELS)
+    assert set(data["counties"]) == {"miami-dade", "broward"}
+
+
+def test_broward_county_brief_and_invalid_area_scope(server, web_clients):
+    response = events(get(server + "/api/brief?county=broward&topic=storms&lang=en")[2])
+    assert response[-1][0] == "result" and response[-1][1]["data"]["scope"] == "Broward County"
+    assert "Broward County" in web_clients[0].calls[0]["query"]
+    response = events(get(server + "/api/brief?county=broward&area=doral&topic=storms")[2])
+    assert response[0][0] == "error" and "Unknown area" in response[0][1]["message"]
+    assert len(web_clients[0].calls) == 1
+    assert get(server + "/api/flood-warnings?county=unknown")[0] == 400
+
+
+def test_fema_endpoint_statuses(server, monkeypatch):
+    bbox = "bbox=-80.4,25.8,-80.1,26.01"
+    assert get(server + "/api/flood-zones?bbox=nan,25,-80,26")[0] == 400
+    assert get(server + "/api/flood-zones?county=unknown&" + bbox)[0] == 400
+
+    def empty(county, bounds):
+        assert county == "broward"
+        assert bounds == (-80.4, 25.8, -80.1, 26.01)
+        return {"status": "empty", "features": []}
+
+    monkeypatch.setattr(app, "flood_zones", empty)
+    status, _, body = get(server + "/api/flood-zones?county=broward&" + bbox)
+    assert status == 200 and json.loads(body)["status"] == "empty"
+
+    def down(county, bounds):
+        raise TimeoutError
+
+    monkeypatch.setattr(app, "flood_zones", down)
+    status, _, body = get(server + "/api/flood-zones?" + bbox)
+    assert status == 503 and json.loads(body)["status"] == "unavailable"
 
 
 def test_flood_warnings_endpoint_is_keyless_and_distinguishes_empty_from_failure(server, monkeypatch, web_clients):

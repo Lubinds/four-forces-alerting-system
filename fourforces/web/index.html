@@ -28,7 +28,8 @@
 
 <main class="wide">
   <section class="controls" aria-label="Search">
-    <label><span data-i18n="area"></span><select id="area"></select></label>
+    <label><span data-i18n="countyLabel"></span><select id="county"></select></label>
+    <input type="hidden" id="area" value="">
     <label><span data-i18n="topic"></span><select id="topic"></select></label>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
     <button type="button" id="board" class="secondary" data-i18n="board"></button>
@@ -61,7 +62,20 @@
       </label>
     </div>
     <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
+    <div class="map-scope">
+      <span id="map-scope" class="meta" role="status"></span>
+      <button type="button" id="reset-area" class="secondary" data-i18n="resetArea" hidden></button>
+    </div>
     <p id="map-hint" class="meta map-hint" data-i18n="map_hint"></p>
+    <div id="fema-panel" hidden>
+      <label class="water-option">
+        <input id="fema-enabled" type="checkbox" role="switch" aria-labelledby="fema-title" aria-describedby="fema-status">
+        <span>
+          <span id="fema-title" data-i18n="femaZones"></span>
+          <span id="fema-status" class="meta" role="status"></span>
+        </span>
+      </label>
+    </div>
     <section id="water-notices" aria-labelledby="water-notices-title" hidden>
       <div class="water-notice-heading">
         <h2 id="water-notices-title" data-i18n="waterNotices"></h2>

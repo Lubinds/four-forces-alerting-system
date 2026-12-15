@@ -8,16 +8,19 @@
 // ?area=…&topic=…&lang=…&run=brief|board opens a result directly.
 
 import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./water-layer.mjs";
+import { femaMap } from "./fema-map.mjs";
 
 const UI = {
   es: {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
+    countyLabel: "Condado", resetArea: "Ver todo el condado",
+    femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
     waterLayers: "Capas de agua", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
-    waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para el condado de Miami-Dade.",
-    waterEmpty: "El NWS no devolvió avisos vigentes para Miami-Dade. Las condiciones locales siguen siendo inciertas.",
+    waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
+    waterEmpty: "El NWS no devolvió avisos vigentes para {county}. Las condiciones locales siguen siendo inciertas.",
     waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
     waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
     waterEnds: "Fin previsto", waterExpires: "Vigencia del aviso", waterArea: "Zona no especificada",
@@ -25,16 +28,19 @@ const UI = {
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
-    map_hint: "Pulsa un punto para elegir la zona (o usa el menú Zona). Tras una consulta, el punto muestra el resultado.",
+    map_hint: "Elige el condado arriba. Selecciona un punto del mapa para consultar esa zona.",
+    map_county_hint: "Las consultas cubren todo el condado seleccionado.",
   },
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
+    countyLabel: "County", resetArea: "Show whole county",
+    femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
     waterLayers: "Water layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
-    waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for Miami-Dade County.",
-    waterEmpty: "NWS returned no active flood notices for Miami-Dade. Local conditions remain uncertain.",
+    waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
+    waterEmpty: "NWS returned no active flood notices for {county}. Local conditions remain uncertain.",
     waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
     waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
     waterEnds: "Expected end", waterExpires: "Notice valid until", waterArea: "Area unspecified",
@@ -42,13 +48,16 @@ const UI = {
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
-    map_hint: "Click a dot to pick the area (or use the Area menu). After a search, the dot shows the result.",
+    map_hint: "Choose a county above. Select a map marker to search that area.",
+    map_county_hint: "Searches cover the selected county.",
   },
 };
 
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
-const state = { lang: params.get("lang") === "en" ? "en" : "es", config: null, source: null, busy: false, result: null };
+const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
+  config: null, source: null, busy: false, result: null };
+const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
 
@@ -64,6 +73,7 @@ function applyLanguage() {
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
   renderWarningList();
+  MAP.fema?.update();
 }
 
 function option(value, label) {
@@ -74,12 +84,10 @@ function option(value, label) {
 }
 
 function fillMenus() {
-  const area = $("#area"), force = $("#force");
-  const keepArea = area.options.length ? area.value : params.get("area") ?? "doral";
+  const force = $("#force");
   const keepForce = force.options.length ? force.value : params.get("force");
-  area.replaceChildren(option("", `${UI[state.lang].county} (${state.config.county})`),
-    ...[...state.config.areas].sort((a, b) => a.name.localeCompare(b.name)).map((a) => option(a.id, a.name)));
-  if ([...area.options].some((o) => o.value === keepArea)) area.value = keepArea;
+  $("#county").replaceChildren(...Object.entries(state.config.counties).map(([id, county]) => option(id, county.name)));
+  $("#county").value = state.county;
   force.replaceChildren(option("", UI[state.lang].all), ...state.config.forces.map((f) => option(f, forceName(f))));
   if (state.config.forces.includes(keepForce)) force.value = keepForce;
   fillTopics();
@@ -110,7 +118,7 @@ function fillTopics() {
 
 const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
 const waterFeed = {
-  status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null,
+  status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
 
@@ -164,7 +172,7 @@ function warningDetails(notice, textOnly = false) {
 function renderWarningList() {
   const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale",
     ok: waterFeed.notices.length ? "waterOk" : "waterEmpty" };
-  text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]]);
+  text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]].replace("{county}", countyView().name));
   $("#water-refresh").disabled = waterFeed.pending;
   const list = JSON.stringify([state.lang, waterFeed.notices]);
   if (waterFeed.renderedList === list) return;
@@ -212,6 +220,7 @@ function syncWaterFeed() {
 async function refreshWarnings() {
   if (!inWater() || waterFeed.pending) return;
   waterFeed.pending = true;
+  const generation = waterFeed.generation;
   if (!waterFeed.snapshot) {
     for (const layer of Object.values(waterLayers)) layer.startLoading();
     renderWaterLayers();
@@ -219,7 +228,7 @@ async function refreshWarnings() {
   renderWarningList();
   let snapshot;
   try {
-    const response = await fetch("/api/flood-warnings");
+    const response = await fetch(`/api/flood-warnings?county=${state.county}`);
     snapshot = await response.json(); // A cold NWS outage returns a structured 503.
     if (!["ok", "stale", "unavailable"].includes(snapshot.status) || !Array.isArray(snapshot.notices) || !snapshot.layers) {
       throw new Error("Invalid flood warning response");
@@ -230,6 +239,7 @@ async function refreshWarnings() {
     snapshot = Date.now() - updated < 600000
       ? { ...previous, status: "stale" } : { status: "unavailable", layers: {}, notices: [] };
   }
+  if (generation !== waterFeed.generation) return;
   waterFeed.pending = false;
   waterFeed.refreshAt = Date.now() + (snapshot.status === "ok" ? 60000 : 30000);
   waterFeed.snapshot = snapshot;
@@ -244,7 +254,7 @@ function selectionChanged(move = false) {
   refreshMap({ move });
   if (params.get("demo") === "1") return;
   // A shared filter should never re-run a paid search when the page is refreshed.
-  const query = new URLSearchParams({ area: $("#area").value, topic: $("#topic").value, lang: state.lang });
+  const query = new URLSearchParams({ county: state.county, area: $("#area").value, topic: $("#topic").value, lang: state.lang });
   if (force) query.set("force", force);
   history.replaceState(null, "", `?${query}`);
 }
@@ -253,12 +263,38 @@ function selectionChanged(move = false) {
 
 // Same status colors as the reports; the tooltip always says the status in words too.
 const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#dc3c3d", disabled: "#8a8a8a" };
-const MAP = { view: null, markers: {}, status: {}, overlays: {} };
+const MAP = { view: null, markers: {}, status: {}, overlays: {}, fema: null };
+
+function chooseArea(id) {
+  if (state.busy) return;
+  $("#area").value = id;
+  selectionChanged(true);
+}
+
+function selectCounty(county) {
+  state.county = county;
+  state.result = null;
+  MAP.fema?.clear();
+  $("#area").value = "";
+  $("#result").replaceChildren();
+  MAP.status = {};
+  Object.assign(waterFeed, {status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0,
+    generation: waterFeed.generation + 1});
+  for (const layer of Object.values(waterLayers)) {
+    layer.fail(null);
+    layer.startLoading();
+  }
+  renderAreaMarkers();
+  renderWaterLayers();
+  renderWarningList();
+  selectionChanged(true);
+  syncWaterFeed();
+}
 
 function initMap() {
   if (!window.L) return; // Without Leaflet the menus still do everything.
   const view = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.5 });
-  view.fitBounds(state.config.areas.map((x) => [x.lat, x.lon]), { padding: [24, 24] }); // Leaflet needs a view before flyTo.
+  view.fitBounds(countyView().bounds, { padding: [24, 24] });
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
     referrerPolicy: "strict-origin-when-cross-origin", // OSM's tile policy asks for a referrer.
@@ -268,18 +304,37 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
-  for (const area of state.config.areas) {
-    const marker = L.circleMarker([area.lat, area.lon]).addTo(view);
-    marker.on("click", () => {
-      if (state.busy) return;
-      $("#area").value = area.id;
-      $("#area").dispatchEvent(new Event("change"));
-    });
+  MAP.view = view;
+  MAP.fema = femaMap(L, view, {
+    status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
+    inWater, county: () => state.county, language: () => state.lang,
+  });
+  renderAreaMarkers();
+  renderWaterLayers();
+  refreshMap({ move: true, animate: false });
+}
+
+function renderAreaMarkers() {
+  for (const marker of Object.values(MAP.markers)) marker.remove();
+  MAP.markers = {};
+  if (!MAP.view) return;
+  for (const area of countyView().areas) {
+    const marker = L.circleMarker([area.lat, area.lon]).addTo(MAP.view);
+    marker.on("click", () => chooseArea(area.id));
+    const target = marker.getElement();
+    if (target) {
+      target.setAttribute("tabindex", "0");
+      target.setAttribute("role", "button");
+      target.setAttribute("aria-label", area.name);
+      target.addEventListener("keydown", (event) => {
+        if (!["Enter", " "].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        chooseArea(area.id);
+      });
+    }
     MAP.markers[area.id] = marker;
   }
-  MAP.view = view;
-  renderWaterLayers();
-  refreshMap({ move: true });
 }
 
 function tooltip(area, status) {
@@ -290,10 +345,14 @@ function tooltip(area, status) {
   return el;
 }
 
-function refreshMap({ move = false } = {}) {
-  if (!MAP.view) return;
+function refreshMap({ move = false, animate = true } = {}) {
   const selected = $("#area").value, force = $("#force").value;
-  for (const area of state.config.areas) {
+  const area = countyView().areas.find((item) => item.id === selected);
+  text($("#map-scope"), area ? `${area.name} · ${countyView().name}` : countyView().name);
+  text($("#map-hint"), UI[state.lang][countyView().areas.length ? "map_hint" : "map_county_hint"]);
+  $("#reset-area").hidden = !area;
+  if (!MAP.view) return;
+  for (const area of countyView().areas) {
     const marker = MAP.markers[area.id], status = MAP.status[area.id]?.[force], isSel = area.id === selected;
     marker.setStyle({
       radius: isSel ? 11 : status ? 8 : 6,
@@ -306,9 +365,13 @@ function refreshMap({ move = false } = {}) {
     marker.unbindTooltip().bindTooltip(tooltip(area, status), { permanent: isSel, direction: "top", offset: [0, -8] });
   }
   if (!move) return;
-  const area = state.config.areas.find((a) => a.id === selected);
-  if (area) MAP.view.flyTo([area.lat, area.lon], 12, { duration: 0.8 });
-  else MAP.view.flyToBounds(state.config.areas.map((a) => [a.lat, a.lon]), { padding: [24, 24], duration: 0.8 });
+  if (!animate) {
+    if (area) MAP.view.setView([area.lat, area.lon], 12, { animate: false });
+  } else if (area) {
+    MAP.view.flyTo([area.lat, area.lon], 12, { duration: 0.8 });
+  } else {
+    MAP.view.flyToBounds(countyView().bounds, { padding: [24, 24], duration: 0.8 });
+  }
 }
 
 function markResult(area, data) {
@@ -467,7 +530,7 @@ async function runBrief({ fresh = false } = {}) {
   resetProgress("brief");
   startStep("search");
   try {
-    const query = { topic: $("#topic").value, area: $("#area").value, lang: state.lang };
+    const query = { county: state.county, topic: $("#topic").value, area: $("#area").value, lang: state.lang };
     if (fresh) query.fresh = "1";
     const res = await request("/api/brief", query, {
       step: (s) => { startStep(s.step); if (s.hosts.length) showHosts(s.hosts); },
@@ -483,7 +546,7 @@ async function runBrief({ fresh = false } = {}) {
 }
 
 function boardRequest() {
-  return request("/api/board", { area: $("#area").value, lang: state.lang, force: $("#force").value }, {
+  return request("/api/board", { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value }, {
     topic: (p) => {
       $("#progress .bar span").style.width = `${(100 * p.done) / p.total}%`;
       text($("#progress .count"), `${p.done}/${p.total}`);
@@ -508,7 +571,7 @@ async function runBoard() {
 
 function setBusy(busy) {
   state.busy = busy;
-  document.querySelectorAll(".controls button, .controls select, #force, .langs button").forEach((el) => { el.disabled = busy; });
+  document.querySelectorAll(".controls button, .controls select, #reset-area, #force, .langs button").forEach((el) => { el.disabled = busy; });
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -571,7 +634,8 @@ async function demo() {
 
   $("#force").value = "";
   state.lang = "es"; applyLanguage();                        // 0:10 "Let me ask… in Spanish."
-  await pick($("#area"), "doral");
+  chooseArea("doral");
+  await wait(0.7);
   await pick($("#topic"), "road_closures");
   $("#go").classList.add("press");
   await wait(0.4);
@@ -614,6 +678,11 @@ document.addEventListener("keydown", (e) => {
 
 async function start() {
   state.config = await (await fetch("/api/config")).json();
+  if (params.get("demo") !== "1" && Object.hasOwn(state.config.counties, params.get("county"))) {
+    state.county = params.get("county");
+  }
+  const area = params.get("area");
+  $("#area").value = countyView().areas.some((item) => item.id === area) ? area : "";
   applyLanguage();
   $("#force").disabled = false;
   document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {
@@ -628,18 +697,22 @@ async function start() {
     waterLayers[control.dataset.layer].visible = control.checked;
     renderWaterLayers();
   });
-  $("#force").addEventListener("change", () => { fillTopics(); selectionChanged(); syncWaterFeed(); });
+  $("#force").addEventListener("change", () => {
+    fillTopics(); selectionChanged(); syncWaterFeed(); MAP.fema?.update();
+  });
   $("#water-refresh").addEventListener("click", refreshWarnings);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) syncWaterFeed();
   });
-  $("#area").addEventListener("change", () => selectionChanged(true));
+  $("#county").addEventListener("change", () => selectCounty($("#county").value));
+  $("#reset-area").addEventListener("click", () => chooseArea(""));
   $("#topic").addEventListener("change", () => selectionChanged());
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
   syncWaterFeed();
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
   if (params.has("force") && params.get("force") !== $("#force").value) return;
+  if (params.has("county") && params.get("county") !== state.county) return;
   if (params.has("area") && params.get("area") !== $("#area").value) return;
   if (params.get("run") === "brief" && params.has("topic") && params.get("topic") !== $("#topic").value) return;
   if (params.get("demo") === "1") demo();

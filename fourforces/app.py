@@ -16,16 +16,21 @@ import logging
 import queue
 import sys
 import threading
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import brief as ff, keys
+    from .counties import COUNTY_BOUNDS, broward_config
+    from .fema_zones import flood_zones, viewport
     from .flood_warning_feed import FloodWarningFeed
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
+    from counties import COUNTY_BOUNDS, broward_config
+    from fema_zones import flood_zones, viewport
     from flood_warning_feed import FloodWarningFeed
 
 WEB = Path(__file__).with_name("web")
@@ -33,6 +38,7 @@ STATIC = {  # Only these files are served.
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/water-layer.mjs": ("water-layer.mjs", "text/javascript; charset=utf-8"),
+    "/fema-map.mjs": ("fema-map.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
     "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),
@@ -46,15 +52,23 @@ HEADERS = {
 }
 
 CITY = ff.load_city()
+CITIES = {"miami-dade": CITY, "broward": broward_config(CITY)}
 CACHE = ff.FileCache()
 FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
+BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
+
+
+def map_areas(city: dict) -> list[dict]:
+    return [{key: item[key] for key in ("id", "name", "lat", "lon")} for item in city["neighborhoods"]]
 
 
 def config() -> dict:
     """Everything the page needs to build its menus. Key presence only, never key values."""
     return {
         "county": CITY["county"]["name"],
-        "areas": [{"id": n["id"], "name": n["name"], "lat": n["lat"], "lon": n["lon"]} for n in CITY["neighborhoods"]],
+        "areas": map_areas(CITY),
+        "counties": {key: {"name": city["county"]["name"], "areas": map_areas(city), "bounds": COUNTY_BOUNDS[key]}
+                     for key, city in CITIES.items()},
         "topics": [{"id": t, "labels": ff.TOPIC_LABELS[t], "forces": cfg["forces"]} for t, cfg in CITY["topics"].items()],
         "forces": list(ff.FORCES),
         "symbols": ff.FORCE_SYMBOLS,
@@ -64,12 +78,19 @@ def config() -> dict:
     }
 
 
-def searched_hosts(topic: str, area: str | None, lang: str) -> list[str]:
+def searched_hosts(city: dict, topic: str, area: str | None, lang: str) -> list[str]:
     """The approved hosts Tavily is restricted to, shown on the page while it searches."""
-    scope = ff.resolve_scope(CITY, topic, area, lang)
-    domains = ff.allowed_domains(CITY, topic, scope)
+    scope = ff.resolve_scope(city, topic, area, lang)
+    domains = ff.allowed_domains(city, topic, scope)
     hosts = ff.search_hosts(domains["official"] + domains["media"])
-    return hosts + (["api.weather.gov"] if CITY["topics"][topic].get("nws_events") else [])
+    return hosts + (["api.weather.gov"] if city["topics"][topic].get("nws_events") else [])
+
+
+def county_id(query: dict) -> str:
+    county = query.get("county", "miami-dade")
+    if county not in CITIES:
+        raise ValueError("Unknown county")
+    return county
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -102,15 +123,36 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/config":
             self.send(200, json.dumps(config(), ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/flood-warnings":
-            warnings = FLOOD_WARNINGS.get()
+            try:
+                county = county_id(query)
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
+            warnings = (BROWARD_WARNINGS if county == "broward" else FLOOD_WARNINGS).get()
             status = 503 if warnings["status"] == "unavailable" else 200
             self.send(status, json.dumps(warnings, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/flood-zones":
+            self.serve_flood_zones(query)
         elif url.path == "/api/brief":
             self.stream(lambda emit: self.run_brief(query, emit))
         elif url.path == "/api/board":
             self.stream(lambda emit: self.run_board(query, emit))
         else:
             self.send(404, b"Not found", "text/plain; charset=utf-8")
+
+    def serve_flood_zones(self, query: dict) -> None:
+        try:
+            county = county_id(query)
+            bounds = viewport(query.get("bbox", ""))
+        except ValueError:
+            status, data = 400, {"status": "invalid", "features": []}
+        else:
+            try:
+                data = flood_zones(county, bounds)
+                status = 200
+            except (OSError, HTTPException, ValueError):
+                status, data = 503, {"status": "unavailable", "features": []}
+        self.send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     @staticmethod
     def params(query: dict) -> tuple[str | None, str]:
@@ -119,10 +161,11 @@ class Handler(BaseHTTPRequestHandler):
     def run_brief(self, query: dict, emit) -> dict:
         topic = query.get("topic", "")
         area, lang = self.params(query)
-        hosts = searched_hosts(topic, area, lang)  # Also validates topic, area and language.
+        city = CITIES[county_id(query)]
+        hosts = searched_hosts(city, topic, area, lang)  # Also validates topic, area and language.
         fresh = query.get("fresh") == "1"  # The demo always searches live.
         data = ff.brief(
-            topic, area, lang, city=CITY, cache=None if fresh else CACHE,
+            topic, area, lang, city=city, cache=None if fresh else CACHE,
             with_claude=bool(keys.anthropic()),
             on_step=lambda name: emit("step", {"step": name, "hosts": hosts if name == "search" else []}),
         )
@@ -131,11 +174,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def run_board(self, query: dict, emit) -> dict:
         area, lang = self.params(query)
+        city = CITIES[county_id(query)]
         force = query.get("force")
         if force and force not in ff.FORCES:
             raise ValueError(f"Unknown element '{force}'.")
         # Restrict the search itself, including secondary elements, without mutating CITY.
-        topics = {t: cfg for t, cfg in CITY["topics"].items() if not force or force in cfg["forces"]}
+        topics = {t: cfg for t, cfg in city["topics"].items() if not force or force in cfg["forces"]}
         total = len(topics)
         done = []
 
@@ -144,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             emit("topic", {"topic": topic, "state": data["search_state"], "done": len(done), "total": total})
 
         b = ff.board(
-            area, lang, city={**CITY, "topics": topics}, cache=CACHE, on_topic=finished,
+            area, lang, city={**city, "topics": topics}, cache=CACHE, on_topic=finished,
             with_claude=bool(keys.anthropic()),
         )
         parts = [p for p in ff.board_parts(b, selected_force=force) if 'class="label"' not in p]

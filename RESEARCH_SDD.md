@@ -35,12 +35,13 @@ Run `uv run fourforces/app.py` from the repo root. The standard-library HTTP ser
 |---|---|
 | `GET /api/config` | County name, areas with point coordinates, topic memberships, labels, symbols and provider presence flags. |
 | `GET /api/flood-warnings` | County NWS notices, drawable inland and coastal features, and feed status. |
+| `GET /api/flood-zones?county=broward&bbox=west,south,east,north` | Bounded FEMA NFHL GeoJSON for the chosen county and viewport. |
 | `GET /api/brief?topic=storms&area=doral&lang=en` | One brief. The server streams `step` events followed by `result` or `error`. The demo can bypass the cache with `fresh=1`. |
 | `GET /api/board?area=doral&lang=es&force=water` | Search only the selected element's topics. Stream `topic` progress with a filtered total, then `result` or `error`. Omit `force` for all topics. |
 
 The web API uses Server-Sent Events for brief and board requests. A successful result contains structured `data` and escaped `html`. A board contains its scope, area, language, generation time, topic memberships and a `briefs` dictionary keyed by topic. A failed topic can be marked unavailable while the other topics complete.
 
-Page links accept `area`, `topic`, `lang` and `force`. Omit the area in a brief or board call for the whole county. The page defaults to Doral and accepts `area=` for the county. Selecting an element narrows a loaded full board locally. An incomplete board must never be presented as complete. Explicit searches, `run=brief`, `run=board` and the live demo can use Tavily and Claude. Selecting Water checks the NWS feed.
+Page links accept `county`, `area`, `topic`, `lang` and `force`. The default county is `miami-dade`. Omit the area in a brief or board call for the whole selected county. Miami-Dade area links still work and map markers select the local scope. An enabled FEMA layer makes a separate query as the viewport changes. Selecting Water checks the NWS feed.
 
 ### CLI and Python
 
@@ -156,7 +157,7 @@ The result contains two feature collections under `layers` and a `notices` list 
 
 Water polls the local endpoint while selected and removes expired notices between refreshes. The switches control inland and coastal shapes separately, and both popups and the text list link to the official NWS notice. The endpoint uses NWS independently of the Tavily and Claude search routes.
 
-**M3–M4 · Risk zones and legend.** Verify the FEMA dataset, permissions, attribution and coverage before integrating it. Request only the visible geography and cache by dataset version, county and extent or tile. Retain the source zone code and effective date. Render known codes with labels and distinguishable patterns, including in overlapping views. Identify missing coverage and unknown codes explicitly. A zone must never generate an active warning, observation or closure.
+**M3–M4 · Risk zones and legend.** The initial implementation queries FEMA's effective NFHL hazard layer 28 by county FIPS and viewport, validates geometry, and retains the zone code, flood area ID, and study identifier. Requests cache rounded extents for up to five minutes. The 350-feature and 8 MiB limits can produce a partial result or a zoom prompt. Simplified shapes are for map display. Effective dates come from FIRM panels, which are tracked separately in M3.3. M4 covers zone colors and the legend. [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28)
 
 **M5 · County selection.** Start with Miami-Dade and add Broward in Phase 3. Resolve county identifiers through a server-side registry of approved configurations. Default existing links and CLI commands to Miami-Dade. Use the selected county for prompt context, publishers, search terms, point lookup, county-wide alerts, layer requests and all caches. Clear old markers and results on a county change and ignore late responses from earlier selections. Only retain regional evidence when the approved source explicitly covers the requested geography.
 

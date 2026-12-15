@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
 
-FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. The Miami-Dade pilot covers 35 areas and 10 topics in English and Spanish. Residents can check the original sources and see what remains unknown.
+FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. The web app covers Miami-Dade and Broward, with 35 selectable Miami-Dade areas and county-wide Broward searches. The 10 topics are available in English and Spanish.
 
 [Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md)
 
@@ -21,7 +21,7 @@ The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All e
 
 ## Flood map roadmap
 
-**Phase 1 is complete.** The next phase adds FEMA flood zones and a legend. See [measured times and remaining work](TODO.md#phase-1-time-tracking).
+**Phase 2 is underway.** Open Water and enable **FEMA flood zones**. Zoom in on the selected county to load its effective FEMA polygons and select a boundary to see its zone code and official source. The complete legend and map panel dates are tracked in the [Phase 2 plan](TODO.md#phase-2).
 
 | Phase | What it adds |
 |---|---|

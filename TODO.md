@@ -1,12 +1,12 @@
 # FourForces Watch delivery plan
 
-**Phase 1 complete** — Water displays live Miami-Dade flood notices and draws boundaries where the NWS provides them. [A9 and A10 passed](RESEARCH_SDD.md#map-acceptance-tests). The next planned work is the [FEMA flood-zone layer](#phase-2).
+**In progress · Phase 2** — Build the FEMA flood-zone layer for Miami-Dade and Broward. Move county selection forward from Phase 3 and replace the area dropdown with map selection.
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-The current app supports 35 Miami-Dade areas, a county-wide view, 10 topics and English and Spanish. The upper-right filter changes the topics, board and marker statuses. Water checks NWS for flood and storm surge notices and can display their boundaries above the base map. Notices without drawable boundaries remain in the text list.
+The current app supports 35 Miami-Dade areas and county-wide searches for Miami-Dade and Broward. The upper-right filter changes the topics, board and marker statuses. Water checks NWS for flood and storm surge notices. Its independent FEMA switch loads zone polygons for the selected county and visible extent.
 
 | Phase | Deliverable | Effort | Cumulative | Acceptance |
 |---|---|---:|---:|---|
@@ -105,14 +105,29 @@ Times measure each coding step through verification. Gaps between steps are excl
 
 **M3 · FEMA flood-risk polygons** · 5–9 h · A11
 
-- [ ] Verify the Federal Emergency Management Agency (FEMA) source, coverage, zone codes, effective dates, attribution, permitted use and update process for Miami-Dade.
-- [ ] Load polygons for the visible area, validate coordinates and preserve zone identifiers and source metadata. Measure loading and panning on mobile and desktop.
-- [ ] Cache by geography and dataset version. Test partial coverage, malformed features, empty responses and service outages.
+| Step | Completion check | Range (min) | Target | Actual |
+|---|---|---:|---:|---:|
+| M3.1 | **Done** · Verify the official NFHL hazard layer, response fields and live coverage in both counties. | 40–60 | 50 min | 1 min 57 s |
+| M3.2 | **Done** · Serve bounded, validated flood-zone polygons by county and viewport. Cache requests and distinguish partial, empty and unavailable results. | 90–150 | 120 min | 2 min 05 s |
+| M3.3 | **In progress** · The independent FEMA layer shows zone and source details. FIRM panel effective dates still need verification and integration. | 110–190 | 150 min | 3 min 23 s so far |
+| M3.4 | Complete A11 for both counties, including performance and mobile checks. | 60–140 | 100 min | — |
 
 **M4 · Color-coded zones and legend** · 1–2 h · A12
 
-- [ ] Pair each supported zone code with a readable label and visual pattern. Include an explicit unknown or unmapped state.
-- [ ] Check light and dark themes in both languages with risk zones and active warnings visible together. Keep marker search statuses visually distinct.
+| Step | Completion check | Range (min) | Target | Actual |
+|---|---|---:|---:|---:|
+| M4.1 | Map supported zone codes to bilingual labels and visual patterns, with explicit unknown and unmapped states. | 30–60 | 45 min | — |
+| M4.2 | Verify the legend and warning overlays together in both themes and languages. | 30–60 | 45 min | — |
+
+### Phase 2 time tracking
+
+The original Phase 2 estimate is **6–11 h**, with an **8 h 30 min target**. Time county selection under M5 because that work moved forward from Phase 3.
+
+- **M3.1** · 1 min 57 s against 50 min. The [FEMA hazard layer](https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28) returned a record for each county. The panel date query needs separate verification in M3.3.
+- **M5.1** · 2 min 31 s against 60 min. County-scoped searches, warning isolation and keyboard marker navigation passed offline.
+- **M3.2** · 2 min 05 s against 120 min. All 23 endpoint and cache checks passed. Smaller live views returned six polygons near Miami Beach and seven in a partial Fort Lauderdale result.
+- **M3.3** · 3 min 23 s so far against 150 min. The initial overlay passed desktop and mobile tests for both county views. Localhost returned real FEMA polygons for both counties. Panel effective dates remain open.
+- **Checkpoint** · M3 has used **7 min 25 s** of measured work. County navigation added **2 min 31 s** against M5. M3.4 and M4 retain their original targets.
 
 **Ready when** a resident can identify a mapped risk zone, inspect its effective date and independently turn off the warning layer. A risk zone alone never implies current flooding.
 
@@ -120,9 +135,11 @@ Times measure each coding step through verification. Gaps between steps are excl
 
 **M5 · Broward County coverage** · 8–14 h · A13
 
-- [ ] Add `fourforces/broward.json` with verified areas, coordinates, approved domains, lookup links and topic settings. Verify NWS and FEMA coverage for both counties.
-- [ ] Add a county selector, shareable county parameter and CLI selection. Keep Miami-Dade as the default for existing links and commands. Remove fixed county names from prompts and request handling.
-- [ ] Carry the county through the board, evidence checks, cache keys, map extent, markers and overlays. Discard responses from the previous county after a switch.
+- [x] **M5.1 · Moved into Phase 2** — Replaced the area dropdown with county selection and selectable Miami-Dade map markers. Scoped the web map, NWS and county-wide briefs to Miami-Dade or Broward. Measured **2 min 31 s** against **60 min** within M5.
+
+- [ ] Add verified Broward municipalities, coordinates, approved domains, and county-specific lookup links.
+- [ ] Add CLI county selection. Keep Miami-Dade as the default for existing links and commands.
+- [ ] Verify geographic evidence checks across both counties, including similar place names and cross-county sources.
 - [ ] Test county-wide and local searches, same-named roads, invalid selections and a regional notice that explicitly covers both counties.
 
 **Ready when** switching between Broward and Miami-Dade updates the page without leaking results across counties. The estimate includes the interface, layers and regression checks beyond the earlier configuration-only pilot.

@@ -1,6 +1,6 @@
 # FourForces Watch (Miami-Dade)
 
-Use the [single-page app](#4-web-app) or the CLI to check public reports for a Miami-Dade area or the whole county. English and Spanish briefs link findings to their sources. FourForces Watch is informational and never issues official alerts.
+Use the [single-page app](#4-web-app) to check public reports for Miami-Dade or Broward. The CLI currently covers Miami-Dade. English and Spanish briefs link findings to their sources. FourForces Watch is informational and never issues official alerts.
 
 [Setup](#setup) · [Water filter](#checking-flood-notices-today) · [Map roadmap](../TODO.md#flood-map-roadmap) · [Requirements](../RESEARCH_PRD.md) · [Specification](../RESEARCH_SDD.md)
 
@@ -20,8 +20,10 @@ Water checks NWS when opened and refreshes about once a minute while selected. E
 | Available today | Planned addition |
 |---|---|
 | Water filters the menu, results and board. Its switches control live NWS warning boundaries over OpenStreetMap. | [Phase 2](../TODO.md#phase-2) adds FEMA flood-risk zones, source dates and a bilingual legend. |
-| Miami-Dade areas and county-wide briefs | [Phase 3](../TODO.md#phase-3) adds Broward and a county selector. |
+| Miami-Dade markers and county-wide briefs for Miami-Dade and Broward | [Phase 3](../TODO.md#phase-3) adds verified Broward municipalities and CLI county selection. |
 | Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
+
+Use the **County** selector to switch between Miami-Dade and Broward. Select a map marker to narrow Miami-Dade searches, or use **Show whole county** to clear it. Broward searches use county-wide scope. Under Water, enable **FEMA flood zones** and zoom in. The FEMA layer uses the current viewport and county, and reports empty, partial, or unavailable coverage. It provides the zone code and a link to the FEMA Map Service Center.
 
 Mapped risk, active warnings, observed flooding and road closures answer [different questions](../RESEARCH_PRD.md#resident-problem). A missing report leaves current conditions unknown.
 
@@ -115,7 +117,7 @@ The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits unca
 uv run fourforces/app.py            # http://127.0.0.1:8000
 ```
 
-Pick an area using the menu or a map marker. In the upper-right **All elements** menu, choose **Air**, **Water**, **Fire** or **Land**. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
+Choose a county above the map. In Miami-Dade, select a map marker to narrow the search or return to the whole county with **Show whole county**. In the upper-right **All elements** menu, choose **Air**, **Water**, **Fire** or **Land**. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
 
 **Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. All 35 area markers stay selectable.
 

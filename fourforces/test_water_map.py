@@ -61,6 +61,52 @@ def view(page):
     ]""")
 
 
+@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
+def test_county_picker_replaces_area_dropdown_and_preserves_marker_selection(page):
+    assert page.locator("select#area").count() == 0
+    page.locator("#county").select_option("broward")
+    playwright.expect(page.locator("#water-feed-status")).to_contain_text("Broward County")
+    assert page.locator("#area").input_value() == ""
+    assert page.locator(".leaflet-overlay-pane [role=button]").count() == 0
+    page.locator("#county").select_option("miami-dade")
+    marker = page.locator('.leaflet-overlay-pane [aria-label="Doral"]')
+    marker.press("Enter")
+    assert page.locator("#area").input_value() == "doral"
+    page.locator("#reset-area").click()
+    assert page.locator("#area").input_value() == ""
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_fema_toggle_uses_selected_county_and_viewport(page, monkeypatch, web_clients):
+    calls = []
+
+    def zones(county, bounds):
+        calls.append((county, bounds))
+        fixture = SAMPLE["flood"]["features"][0]
+        return {"status": "ok", "features": [{**fixture, "properties": {"zone": "AE"}}]}
+
+    monkeypatch.setattr(app, "flood_zones", zones)
+    page.wait_for_function("() => testMap.getZoom() === 12")
+    page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
+    assert calls == []
+    page.locator("#fema-enabled").check()
+    path = page.locator(".leaflet-fema-pane path")
+    playwright.expect(path).to_have_count(1)
+    assert calls[-1][0] == "miami-dade"
+    assert calls[-1][1][0] < -80.3553 < calls[-1][1][2]
+    page.locator("#county").select_option("broward")
+    playwright.expect(path).to_have_count(0)
+    page.wait_for_function("() => testMap.getCenter().lat > 26.10 && testMap.getZoom() < 11")
+    page.evaluate("() => testMap.setView([26.121, -80.143], 14, {animate:false})")
+    playwright.expect(path).to_have_count(1)
+    assert calls[-1][0] == "broward"
+    assert calls[-1][1][1] < 26.121 < calls[-1][1][3]
+    page.locator("#force").select_option("air")
+    playwright.expect(path).to_have_count(0)
+    assert page.locator("#fema-panel").is_hidden()
+    assert all(not client.calls for client in web_clients)
+
+
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     tavily, claude = web_clients

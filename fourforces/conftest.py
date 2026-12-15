@@ -57,6 +57,9 @@ def server(monkeypatch, web_clients):
     monkeypatch.setattr(app.ff, "brief", fake_brief)
     monkeypatch.setattr(app, "CACHE", None)
     monkeypatch.setattr(app, "FLOOD_WARNINGS", app.FloodWarningFeed(lambda: app.ff.fetch_county_flood_alerts(app.CITY)))
+    monkeypatch.setattr(app, "BROWARD_WARNINGS", app.FloodWarningFeed(
+        lambda: app.ff.fetch_county_flood_alerts(app.CITIES["broward"]),
+    ))
     with ThreadingHTTPServer(("127.0.0.1", 0), app.Handler) as httpd:
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
