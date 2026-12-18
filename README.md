@@ -4,7 +4,7 @@
 
 FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. Use the Miami-Dade and Broward buttons to switch counties. The map has 35 selectable Miami-Dade areas and markers for all 31 Broward municipalities. The 10 topics are available in English and Spanish.
 
-[Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md)
+[Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md) · [Codex model guide](SEVERITY.md)
 
 ## Run FourForces locally
 
@@ -69,6 +69,7 @@ No Claude credits yet? One working key per team is enough: pair with a teammate 
 | [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
 | [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
 | [`fourforces/`](fourforces/) | English and Spanish hazard briefs, four-element board and interactive map | [Run the app, replay a saved brief or write a test](fourforces/README.md) |
+| [`SEVERITY.md`](SEVERITY.md) | Codex model and reasoning effort for each kind of FourForces task, S1 to S8, with the exact config values | Choosing a model and effort before asking Codex for project work |
 | [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
 
 More to try once `.env` is ready:
