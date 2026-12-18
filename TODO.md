@@ -180,7 +180,7 @@ See the [source verification notes](RESEARCH_STREET_FLOOD_SOURCES.md) for checke
 | M6.1 | **Done** · Identify shared and county-specific data sources and record what each measures. | 60–120 | 90 min | 2 min 30 s |
 | M6.2 | **In progress** · Verify sample records, reuse and access terms, observation and update times, location precision, corrections and expiry behavior. | 60–150 | 105 min | 4 min 25 s recorded |
 | M6.3 | **Done** · Ingest NWS Local Storm Reports and preserve the publisher, source ID, observation time, retrieval time and source link. Handle refresh and outages. | 150–300 | 225 min | 5 min |
-| M6.4 | Validate coordinates and resolve unambiguous roads or intersections within the selected county. Deduplicate reports and retain ambiguous ones in text. | 120–240 | 180 min | — |
+| M6.4 | **In progress** · Validate coordinates and resolve unambiguous roads or intersections within the selected county. Deduplicate reports and retain ambiguous ones in text. | 120–240 | 180 min | Started 02:12:37 EST on December 17 |
 | M6.5 | Add a bilingual street-observation switch to **Layers**. Show when and where flooding was reported, and handle aged data and coverage gaps. | 150–300 | 225 min | — |
 | M6.6 | Verify roadway closures independently against current official notices for the same segment, direction and time. Keep conflicting evidence attributed. | 90–180 | 135 min | — |
 | M6.7 | Pass A14 in both counties. Run regression checks and update the user guide and demo. | 90–150 | 120 min | — |

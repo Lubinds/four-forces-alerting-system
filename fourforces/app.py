@@ -27,6 +27,7 @@ if __package__:
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_warning_feed import FloodWarningFeed
     from .storm_report_feed import StormReportFeed
+    from .storm_report_locations import locate_reports
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
@@ -34,6 +35,7 @@ else:  # uv run fourforces/app.py
     from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_warning_feed import FloodWarningFeed
     from storm_report_feed import StormReportFeed
+    from storm_report_locations import locate_reports
 
 WEB = Path(__file__).with_name("web")
 STATIC = {  # Only these files are served.
@@ -138,7 +140,20 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path in ("/api/flood-zones", "/api/flood-panels"):
             self.serve_fema(query, panels=url.path == "/api/flood-panels")
         elif url.path == "/api/storm-reports":
+            try:
+                county = county_id(query) if "county" in query else None
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
             reports = STORM_REPORTS.get()
+            if county is not None:
+                try:
+                    located = locate_reports(reports["reports"], county)
+                except (OSError, HTTPException, ValueError):
+                    located = {"reports": [], "unassigned": reports["reports"], "locationStatus": "unavailable"}
+                else:
+                    located["locationStatus"] = "ok"
+                reports = {**reports, **located, "county": county}
             status = 503 if reports["status"] == "unavailable" else 200
             self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/brief":
