@@ -43,7 +43,7 @@
         <section id="map-layers-panel" aria-labelledby="map-layers-title" hidden>
           <header class="map-layers-heading">
             <div>
-              <strong id="map-layers-title" data-i18n="mapLayers"></strong>
+              <strong id="map-layers-title" data-i18n="mapDetails"></strong>
               <p id="map-layers-county" class="meta"></p>
             </div>
             <button type="button" id="map-layers-close" data-i18n="closeLayers"></button>
@@ -53,14 +53,14 @@
             <select id="force" hidden aria-controls="topic map-layers-panel map result" disabled></select>
             <span id="layer-forces" role="group" data-i18n-label="element"></span>
           </div>
-          <!-- Known high-risk flood zones show by default under every element. -->
-          <label class="water-option" id="fema-panel">
-            <input id="fema-enabled" type="checkbox" role="switch" checked aria-labelledby="fema-title" aria-describedby="fema-status">
-            <span>
-              <span id="fema-title" data-i18n="femaZones"></span>
-              <span id="fema-status" class="meta" role="status"></span>
-            </span>
-          </label>
+          <section id="layer-topics" aria-labelledby="layer-topics-title" hidden>
+            <h3 id="layer-topics-title" data-i18n="topic"></h3>
+            <div id="layer-topic-choices" role="group" aria-labelledby="layer-topics-title"></div>
+          </section>
+          <div id="fema-panel" class="fema-internal" aria-hidden="true">
+            <input id="fema-enabled" type="checkbox" checked tabindex="-1">
+            <span id="fema-status"></span>
+          </div>
           <div id="map-layers-prompt">
             <button type="button" id="map-layers-water" class="secondary" data-i18n="showWaterLayers"></button>
           </div>

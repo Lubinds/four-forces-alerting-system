@@ -327,12 +327,11 @@ def test_bad_requests_and_missing_keys_become_error_events(server, monkeypatch):
     assert kind == "error" and "TAVILY_API_KEY" in payload["message"]
 
 
-def test_board_stream_reports_each_topic(server):
+def test_board_requires_an_element(server, web_clients):
     stream = events(get(server + "/api/board?area=doral&lang=en")[2])
-    topics = [p for k, p in stream if k == "topic"]
-
-    assert len(topics) == len(ff.TOPIC_LABELS) and topics[-1]["done"] == topics[-1]["total"]
-    assert stream[-1][0] == "result" and 'class="grid"' in stream[-1][1]["html"]
+    assert len(stream) == 1 and stream[0][0] == "error"
+    assert "Choose an element" in stream[0][1]["message"]
+    assert all(not client.calls for client in web_clients)
 
 
 @pytest.mark.parametrize(("force", "topics"), [

@@ -228,10 +228,12 @@ class Handler(BaseHTTPRequestHandler):
         area, lang = self.params(query)
         city = CITIES[county_id(query)]
         force = query.get("force")
-        if force and force not in ff.FORCES:
+        if not force:
+            raise ValueError("Choose an element for the board.")
+        if force not in ff.FORCES:
             raise ValueError(f"Unknown element '{force}'.")
         # Restrict the search itself, including secondary elements, without mutating CITY.
-        topics = {t: cfg for t, cfg in city["topics"].items() if not force or force in cfg["forces"]}
+        topics = {t: cfg for t, cfg in city["topics"].items() if force in cfg["forces"]}
         total = len(topics)
         done = []
 

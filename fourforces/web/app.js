@@ -21,8 +21,8 @@ const UI = {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
     resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
-    element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
-    mapLayers: "Capas", moreLayers: "Más", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
+    element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para ver el tablero.", filteredBoard: "Ver tablero", topics: "temas",
+    mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
     waterLayers: "Capas de inundación", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
@@ -49,8 +49,8 @@ const UI = {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
     resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
-    element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
-    mapLayers: "Layers", moreLayers: "More", closeLayers: "Close", showWaterLayers: "Show Water layers",
+    element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to view the board.", filteredBoard: "View board", topics: "topics",
+    mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close", showWaterLayers: "Show Water layers",
     waterLayers: "Flood layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
@@ -112,12 +112,20 @@ function fillMenus() {
   if (state.config.forces.includes(keepForce)) force.value = keepForce;
   const choices = $("#layer-forces");
   choices.setAttribute("aria-label", UI[state.lang].element);
-  choices.replaceChildren(...["", ...state.config.forces].map((value) => {
+  choices.replaceChildren(...state.config.forces.map((value) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = value ? forceName(value) : UI[state.lang].all;
+    const icon = document.createElement("span");
+    icon.className = "force-tile-icon";
+    icon.textContent = state.config.symbols[value];
+    icon.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = state.config.labels[state.lang][value];
+    button.append(icon, label);
+    button.className = `force-tile force-tile-${value}`;
     button.setAttribute("aria-pressed", String(force.value === value));
     button.addEventListener("click", () => {
+      if (value) hideFemaZones();
       force.value = value;
       force.dispatchEvent(new Event("change"));
     });
@@ -148,7 +156,7 @@ function fillTopics() {
   const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
   updateLayerPreview();
   [...$("#layer-forces").children].forEach((button, index) => {
-    button.setAttribute("aria-pressed", String((index ? state.config.forces[index - 1] : "") === selected));
+    button.setAttribute("aria-pressed", String(state.config.forces[index] === selected));
   });
   const keepTopic = topic.options.length ? topic.value : params.get("topic") || "road_closures";
   const forces = selected ? [selected] : state.config.forces;
@@ -162,7 +170,24 @@ function fillTopics() {
     return group;
   }));
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
-  text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.board);
+  const topicPanel = $("#layer-topics");
+  topicPanel.hidden = !selected;
+  $("#layer-topic-choices").replaceChildren(...(selected ? [...topic.options] : []).map((item) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.topic = item.value;
+    const label = item.value === "storms" && state.lang === "en" ? "storms" : item.textContent;
+    button.textContent = label.charAt(0).toLocaleUpperCase(state.lang) + label.slice(1);
+    button.setAttribute("aria-pressed", String(item.value === topic.value));
+    button.addEventListener("click", () => {
+      topic.value = item.value;
+      topic.dispatchEvent(new Event("change"));
+    });
+    return button;
+  }));
+  text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.chooseElement);
+  $("#board").disabled = state.busy || !selected;
+  $("#board").title = selected ? "" : t.chooseElement;
   renderWaterLayers();
 }
 
@@ -184,6 +209,14 @@ function setLayersOpen(open, restoreFocus = false) {
   if (restoreFocus) toggle.focus();
 }
 
+function hideFemaZones() {
+  const checkbox = $("#fema-enabled");
+  if (checkbox.checked) {
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event("change"));
+  }
+}
+
 function initLayerControl() {
   const control = $(".map-layers-control");
   const preview = $("#map-layers-preview");
@@ -197,19 +230,25 @@ function initLayerControl() {
     if (!control.contains(event.relatedTarget) && !control.matches(":hover")) preview.hidden = true;
   });
   $("#map-layers-more").addEventListener("click", () => {
+    hideFemaZones();
     setLayersOpen(true);
     $("#map-layers-close").focus();
   });
   preview.addEventListener("click", (event) => {
     const id = event.target.closest("[data-preview]")?.dataset.preview;
     if (!id || state.busy) return;
-    $("#force").value = $("#force").value === id ? "" : id;
+    hideFemaZones();
+    $("#force").value = id;
     $("#force").dispatchEvent(new Event("change"));
   });
-  $("#map-layers-toggle").addEventListener("click", () => setLayersOpen($("#map-layers-panel").hidden));
+  $("#map-layers-toggle").addEventListener("click", () => {
+    hideFemaZones();
+    setLayersOpen($("#map-layers-panel").hidden);
+  });
   $("#map-layers-close").addEventListener("click", () => setLayersOpen(false, true));
   $("#map-layers-water").addEventListener("click", () => {
     if (state.busy) return;
+    hideFemaZones();
     $("#force").value = "water";
     $("#force").dispatchEvent(new Event("change"));
     $('[data-layer="flood"]').focus(); // The first switch the Water choice revealed.
@@ -751,6 +790,7 @@ function runBrief({ fresh = false } = {}) {
 }
 
 function runBoard() {
+  if (!$("#force").value) return;
   const query = { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value };
   return runSearch("board", query, {
     topic: (p) => {
@@ -763,6 +803,7 @@ function runBoard() {
 function setBusy(busy) {
   state.busy = busy;
   document.querySelectorAll(".controls button:not([data-county]), .controls select, #reset-area, #force, #map-layers-water, .langs button").forEach((el) => { el.disabled = busy; });
+  $("#board").disabled = busy || !$("#force").value;
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -853,7 +894,7 @@ async function demo() {
 function fetchBoardQuietly() {
   // Plain EventSource without touching the progress panel or the shared stream.
   return new Promise((resolve, reject) => {
-    const query = new URLSearchParams({ area: "doral", lang: "es" });
+    const query = new URLSearchParams({ area: "doral", lang: "es", force: "land" });
     const source = new EventSource(`/api/board?${query}`);
     source.addEventListener("result", (e) => { source.close(); resolve(JSON.parse(e.data)); });
     source.addEventListener("error", () => { source.close(); reject(new Error("board")); });
@@ -923,7 +964,12 @@ async function start() {
     if (!document.hidden) syncWaterFeed();
   });
   $("#reset-area").addEventListener("click", () => chooseArea(""));
-  $("#topic").addEventListener("change", () => selectionChanged());
+  $("#topic").addEventListener("change", () => {
+    for (const button of document.querySelectorAll("#layer-topic-choices button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.topic === $("#topic").value));
+    }
+    selectionChanged();
+  });
   $("#go").addEventListener("click", () => runBrief());
   $("#board").addEventListener("click", () => runBoard());
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
