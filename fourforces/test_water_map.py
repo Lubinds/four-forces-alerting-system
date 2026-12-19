@@ -332,7 +332,7 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_known_high_risk_flood_zones_show_by_default_under_every_element(page, server, web_clients):
-    """Simplified A and V zones cover both counties on the wide view; zooming in gives the exact zones."""
+    """The largest A and V zones cover both counties on the wide view; zooming in gives every zone."""
     tavily, claude = web_clients
     overview = page.locator(".leaflet-fema-pane .fema-overview")
     status = page.locator("#fema-status")
@@ -340,7 +340,7 @@ def test_known_high_risk_flood_zones_show_by_default_under_every_element(page, s
     page.wait_for_function("() => !document.querySelector('#force').disabled")
     playwright.expect(overview).to_have_count(4)  # Two fixture zones in each county.
     assert page.locator(".leaflet-fema-pane .fema-overview.fema-zone-v").count() == 2
-    playwright.expect(status).to_contain_text("simplified")
+    playwright.expect(status).to_contain_text("largest high-risk")
     playwright.expect(page.locator("#fema-legend")).to_be_visible()
     assert page.evaluate("() => getComputedStyle(document.querySelector('.fema-overview')).pointerEvents") == "none"
 
@@ -351,7 +351,7 @@ def test_known_high_risk_flood_zones_show_by_default_under_every_element(page, s
     # Zoomed in, the overview gives way to the detailed layer and its own status.
     page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
     playwright.expect(overview).to_have_count(0)
-    playwright.expect(status).not_to_contain_text("simplified")
+    playwright.expect(status).not_to_contain_text("largest high-risk")
     page.evaluate("() => testMap.setView([25.75, -80.4], 9, {animate:false})")
     playwright.expect(overview).to_have_count(4)
 
@@ -361,7 +361,7 @@ def test_known_high_risk_flood_zones_show_by_default_under_every_element(page, s
     page.locator("#fema-enabled").check()
     playwright.expect(overview).to_have_count(4)
     page.locator('[data-lang="es"]').click()
-    playwright.expect(status).to_contain_text("simplificadas")
+    playwright.expect(status).to_contain_text("mayores zonas")
     assert not tavily.calls and not claude.calls
 
 

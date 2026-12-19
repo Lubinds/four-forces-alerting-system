@@ -120,6 +120,9 @@ body.ff { min-height: 100vh; }
 #fema-legend ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 7px 12px; }
 #fema-legend li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
 .legend-swatch { flex: 0 0 28px; width: 28px; height: 18px; }
+/* The county-view overview fills, as drawn over the light map (see fema-map.mjs). */
+.legend-swatch.overview-a { background: color-mix(in srgb, #6baed6 45%, #eceeec); }
+.legend-swatch.overview-v { background: color-mix(in srgb, #2171b5 55%, #eceeec); }
 .fema-zone-category { font-weight: 600; }
 #water-notices {
   margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;

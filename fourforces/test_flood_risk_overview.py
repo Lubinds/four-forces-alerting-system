@@ -42,7 +42,7 @@ def test_build_pages_until_fema_stops_and_keeps_only_valid_county_zones(monkeypa
             feature("a"), feature("v", zone="VE", geometry=square(-80.1, 26.2)), feature("other", fips="12086")]},
         3: {"type": "FeatureCollection", "properties": {"exceededTransferLimit": True}, "features": [
             feature("tiny", geometry=square(-80.2, 26.1, half=0.0001)), feature("bowtie", geometry=bowtie),
-            feature("a")]},  # The same zone again is not repeated.
+            feature("a"), feature("mid", geometry=square(-80.4, 26.3, half=0.004))]},  # "a" again is not repeated.
         6: {"type": "FeatureCollection", "features": [feature("broken", geometry={"type": "Point", "coordinates": [0, 0]})]},
     }
     offsets = []
@@ -53,10 +53,14 @@ def test_build_pages_until_fema_stops_and_keeps_only_valid_county_zones(monkeypa
 
     result = fro.build("broward", fetch)
     assert offsets == [0, 3, 6]
-    zones = [f["properties"] for f in result["features"]]
-    # The bowtie that simplification can produce is repaired, not lost.
-    assert zones == [{"zone": "A"}, {"zone": "V"}, {"zone": "A"}]
+    # Each family becomes one merged shape, with V last so it draws on top.
+    assert [f["properties"] for f in result["features"]] == [{"zone": "A"}, {"zone": "V"}]
     assert result["droppedSmall"] == 3  # Another county, a sliver and a non-polygon.
+    # The bowtie that simplification can produce is repaired and shown; the zone under 1 km² is not.
+    assert (result["zonesShown"], result["zonesTotal"]) == (3, 4) and 0.9 < result["areaShown"] < 1
+    a_family = fro.shape(result["features"][0]["geometry"])
+    assert a_family.contains(fro.shape(square(-80.2, 26.1, half=0.019)))
+    assert not a_family.intersects(fro.shape(square(-80.4, 26.3, half=0.003)))
 
 
 @pytest.mark.parametrize("payload", [{"error": {"code": 400}}, {"type": "FeatureCollection"}, []])
@@ -119,6 +123,14 @@ def test_no_snapshot_reports_loading_while_building_then_unavailable_on_failure(
     waiting = fro.FloodRiskOverview(flood_risk_page, path=None, background=False)
     waiting._building.add("broward")  # A background build is in progress.
     assert waiting.get("broward") == {"status": "loading", "features": []}
+
+
+def test_a_snapshot_saved_in_an_older_shape_is_rebuilt(tmp_path):
+    path = tmp_path / "overview.json"
+    path.write_text(json.dumps({"broward": {"features": [], "builtAt": 1_800_000_000}}))
+    overview = fro.FloodRiskOverview(flood_risk_page, clock=Clock(), path=path, background=False)
+    answer = overview.get("broward")
+    assert len(answer["features"]) == 2 and answer["zonesShown"] == answer["zonesTotal"] == 2
 
 
 def test_a_damaged_snapshot_file_is_ignored(tmp_path):

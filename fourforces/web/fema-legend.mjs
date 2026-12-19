@@ -65,11 +65,15 @@ const copy = {
     title: "Flood map legend", risk: "FEMA mapped flood hazard",
     notes: "The FEMA layer shows mapped hazard. Active notices come from the National Weather Service.",
     active: "NWS active notices", flood: "Flood and flash flood", coastal: "Coastal flooding and storm surge",
+    overview: "County view · largest high-risk areas", overviewA: "A zones · Special flood hazard",
+    overviewV: "V zones · Coastal high hazard", detail: "Zoomed in · every FEMA zone",
   },
   es: {
     title: "Leyenda del mapa de inundaciones", risk: "Peligro de inundación cartografiado por FEMA",
     notes: "La capa de FEMA muestra el peligro cartografiado. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
     active: "Avisos vigentes del NWS", flood: "Inundación y crecida repentina", coastal: "Inundación costera y marejada ciclónica",
+    overview: "Vista del condado · mayores zonas de alto riesgo", overviewA: "Zonas A · Peligro especial de inundación",
+    overviewV: "Zonas V · Peligro costero alto", detail: "Al acercar · todas las zonas de FEMA",
   },
 };
 
@@ -83,7 +87,14 @@ export function renderZoneLegend(legend, language) {
   const t = copy[language];
   legend.querySelector("summary").textContent = t.title;
   legend.querySelector("[data-legend=note]").textContent = t.notes;
-  legend.querySelector("[data-legend=risk]").textContent = t.risk;
+  legend.querySelector("[data-legend=risk]").textContent = `${t.detail} · ${t.risk}`;
+  legend.querySelector("[data-legend=overview]").textContent = t.overview;
+  legend.querySelector("[data-legend=overview-zones]").replaceChildren(...["a", "v"].map((family) => {
+    const swatch = document.createElement("span");
+    swatch.className = `legend-swatch overview-swatch overview-${family}`;
+    swatch.setAttribute("aria-hidden", "true");
+    return item(swatch, family === "a" ? t.overviewA : t.overviewV);
+  }));
   const entries = Object.entries(zones).map(([family, labels]) => {
     const swatch = svg("svg", { viewBox: "0 0 28 18", "aria-hidden": "true", class: "legend-swatch" });
     addZonePatterns(swatch, "legend", [family]);

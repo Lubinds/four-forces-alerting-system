@@ -1,8 +1,8 @@
-"""Simplified high-risk FEMA flood zones (A and V) for a whole county, for the default map view.
+"""The largest high-risk FEMA flood zones (A and V) of a county, merged for the default map view.
 
-FEMA draws its flood hazard layer only at street scale, so the county view uses this snapshot:
-the special flood hazard areas, simplified to about 150 m, saved to disk and rebuilt weekly.
-Zoomed in, the map switches to the detailed zones from fema_zones.py.
+FEMA draws its flood hazard layer only at street scale, so the county view uses this snapshot.
+It keeps zones of about 1 km² or more, merges each family into one smoothed shape, saves it to
+disk and rebuilds it weekly. Zoomed in, the map switches to every zone from fema_zones.py.
 """
 
 import json
@@ -14,6 +14,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from shapely.geometry import mapping, shape
+from shapely.ops import unary_union
 
 if __package__:
     from .counties import COUNTY_BOUNDS, COUNTY_FIPS
@@ -30,6 +31,9 @@ PAGE_SIZE = 1000       # FEMA allows up to 2,000 records a page.
 MAX_PAGES = 40         # Per tile, a guard against a source that never stops paging.
 SIMPLIFY = 0.0015      # Degrees, about 150 m: enough for a county-wide view.
 MIN_AREA = 2e-6        # Square degrees, about 2 ha. Smaller slivers vanish at county scale.
+LARGE_AREA = 1e-4      # Square degrees, about 1 km²: the zones the county view shows.
+SMOOTH = 0.002         # Degrees, about 200 m: closes narrow gaps between neighboring zones.
+VERSION = 2            # Snapshots saved in another shape are rebuilt.
 MAX_PAYLOAD = 16 * 1024 * 1024
 REFRESH_S = 7 * 86400  # FEMA maps change rarely.
 RETRY_S = 3600
@@ -88,7 +92,7 @@ def repaired(geometry):
 def build(county: str, fetch=fetch_page) -> dict:
     """Collect, validate and simplify the county's high-risk zones. Raises if any page fails."""
     fips = COUNTY_FIPS[county]
-    seen, features, dropped = set(), [], 0
+    seen, zones, dropped = set(), {"A": [], "V": []}, 0
     for bounds in tiles(county):
         for page in range(MAX_PAGES):
             payload = fetch(fips, bounds, page * PAGE_SIZE)
@@ -111,15 +115,33 @@ def build(county: str, fetch=fetch_page) -> dict:
                     continue
                 seen.add(key)
                 zone = str(properties.get("FLD_ZONE") or "A").upper()
-                features.append({"type": "Feature", "geometry": validated[0],
-                                 "properties": {"zone": "V" if zone.startswith("V") else "A"}})
+                zones["V" if zone.startswith("V") else "A"].append(validated[1])
             more = payload.get("exceededTransferLimit") is True or (
                 isinstance(payload.get("properties"), dict) and payload["properties"].get("exceededTransferLimit") is True)
             if not more and len(rows) < PAGE_SIZE:
                 break
         else:
             raise ValueError("FEMA kept paging past the overview limit")
-    return {"features": features, "droppedSmall": dropped}
+    return merged(zones, dropped)
+
+
+def merged(zones: dict, dropped: int) -> dict:
+    """One smoothed shape per family from the large zones; V comes last so it draws on top."""
+    features, total, shown = [], 0.0, 0.0
+    for family in ("A", "V"):
+        total += sum(polygon.area for polygon in zones[family])
+        large = [polygon for polygon in zones[family] if polygon.area >= LARGE_AREA]
+        shown += sum(polygon.area for polygon in large)
+        if not large:
+            continue
+        shape_ = unary_union(large).buffer(SMOOTH).buffer(-SMOOTH).simplify(SIMPLIFY / 1.5)
+        validated = validated_polygon(json.loads(json.dumps(mapping(shape_)))) if not shape_.is_empty else None
+        if validated is not None:
+            features.append({"type": "Feature", "geometry": validated[0], "properties": {"zone": family}})
+    return {"features": features, "droppedSmall": dropped,
+            "zonesShown": sum(polygon.area >= LARGE_AREA for family in zones.values() for polygon in family),
+            "zonesTotal": sum(map(len, zones.values())),
+            "areaShown": round(shown / total, 3) if total else 0}
 
 
 class FloodRiskOverview:
@@ -141,7 +163,8 @@ class FloodRiskOverview:
         except (FileNotFoundError, json.JSONDecodeError):
             return {}
         return {county: entry for county, entry in data.items()
-                if county in COUNTY_FIPS and isinstance(entry, dict) and isinstance(entry.get("features"), list)}
+                if county in COUNTY_FIPS and isinstance(entry, dict) and entry.get("version") == VERSION
+                and isinstance(entry.get("features"), list)}
 
     def _save(self) -> None:
         if self.path is None:
@@ -159,7 +182,7 @@ class FloodRiskOverview:
                 self._building.discard(county)
             return
         with self._lock:
-            self._snapshots[county] = {**result, "builtAt": self.clock(), "source": SOURCE}
+            self._snapshots[county] = {**result, "builtAt": self.clock(), "source": SOURCE, "version": VERSION}
             self._failed_at.pop(county, None)
             self._building.discard(county)
             self._save()
@@ -191,5 +214,6 @@ class FloodRiskOverview:
             return {"status": "loading" if building else "unavailable", "features": []}
         old = self.clock() - snapshot["builtAt"] >= REFRESH_S
         return {"status": "stale" if old and failed else "ok", "features": snapshot["features"],
-                "droppedSmall": snapshot.get("droppedSmall", 0),
+                "zonesShown": snapshot["zonesShown"], "zonesTotal": snapshot["zonesTotal"],
+                "areaShown": snapshot["areaShown"],
                 "builtAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(snapshot["builtAt"]))}
