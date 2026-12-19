@@ -234,6 +234,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError(f"Unknown element '{force}'.")
         # Restrict the search itself, including secondary elements, without mutating CITY.
         topics = {t: cfg for t, cfg in city["topics"].items() if force in cfg["forces"]}
+        selected_topic = query.get("topic")
+        if selected_topic:
+            if selected_topic not in topics:
+                raise ValueError("Topic does not belong to the selected element.")
+            topics = {selected_topic: topics[selected_topic]}
         total = len(topics)
         done = []
 

@@ -362,6 +362,14 @@ def test_unknown_element_never_starts_a_search(server):
     assert "Unknown element" in stream[0][1]["message"]
 
 
+def test_board_can_limit_a_force_to_one_topic(server):
+    stream = events(get(server + "/api/board?area=doral&force=air&topic=smoke&lang=en")[2])
+    assert stream[-1][0] == "result"
+    assert set(stream[-1][1]["data"]["briefs"]) == {"smoke"}
+    invalid = events(get(server + "/api/board?force=air&topic=wildfire")[2])
+    assert invalid[0][0] == "error"
+
+
 def test_tavily_only_serves_sources_for_briefs_and_boards(server, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     assert json.loads(get(server + "/api/config")[2])["keys"] == {"tavily": True, "anthropic": False}

@@ -89,10 +89,6 @@ body.ff { min-height: 100vh; }
 .map-layers-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 15px; }
 #map-layers-title { font-size: 17px; }
 #map-layers-county { margin: 1px 0 0; }
-#layer-topics { border-top: 1px solid var(--border); padding-top: 8px; margin: 10px 0; }
-#layer-topics h3 { font-size: 13px; margin: 0 0 6px; }
-#layer-topic-choices { display: flex; flex-wrap: wrap; gap: 6px; }
-#layer-topic-choices button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
 #water-layers { display: grid; gap: 5px; }
 .fema-internal { display: none; }
 .water-option {
@@ -261,6 +257,9 @@ body.ff { min-height: 100vh; }
 .layer-force { display: grid; gap: 5px; margin-bottom: 10px; font-size: 13px; }
 
 #layer-forces { display: grid; grid-template-columns: 1fr; gap: 7px; }
+#layer-forces .force-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#layer-forces .force-topics { display: flex; gap: 5px; overflow-x: auto; min-width: 0; padding: 2px; }
+#layer-forces .force-topic { flex: none; white-space: nowrap; }
 #layer-forces .force-tile { display: flex; align-items: center; gap: 10px; padding: 6px 9px; background: var(--surface-2); font-size: 13px; text-align: start; }
 .force-tile-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; font-size: 20px; background: color-mix(in srgb, var(--link) 14%, var(--surface)); }
 #layer-forces button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }

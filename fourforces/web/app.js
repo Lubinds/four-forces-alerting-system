@@ -78,7 +78,7 @@ const UI = {
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
-  config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null };
+  config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null, selectedTopic: null };
 const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
@@ -113,6 +113,9 @@ function fillMenus() {
   const choices = $("#layer-forces");
   choices.setAttribute("aria-label", UI[state.lang].element);
   choices.replaceChildren(...state.config.forces.map((value) => {
+    const row = document.createElement("div");
+    row.className = "force-row";
+    row.dataset.force = value;
     const button = document.createElement("button");
     button.type = "button";
     const icon = document.createElement("span");
@@ -126,10 +129,39 @@ function fillMenus() {
     button.setAttribute("aria-pressed", String(force.value === value));
     button.addEventListener("click", () => {
       if (value) hideFemaZones();
+      state.selectedTopic = null;
       force.value = value;
       force.dispatchEvent(new Event("change"));
     });
-    return button;
+    const topics = document.createElement("div");
+    topics.className = "force-topics";
+    topics.setAttribute("role", "group");
+    topics.setAttribute("aria-label", state.config.labels[state.lang][value]);
+    const matching = state.config.topics.filter((item) => item.forces[0] === value)
+      .concat(state.config.topics.filter((item) => item.forces.slice(1).includes(value)));
+    for (const item of matching) {
+      const topicButton = document.createElement("button");
+      topicButton.type = "button";
+      topicButton.className = "force-topic";
+      topicButton.dataset.topic = item.id;
+      const text = item.id === "storms" && state.lang === "en" ? "storms" : item.labels[state.lang];
+      topicButton.textContent = text.charAt(0).toLocaleUpperCase(state.lang) + text.slice(1);
+      topicButton.addEventListener("click", () => {
+        hideFemaZones();
+        if (force.value !== value) {
+          state.selectedTopic = null;
+          force.value = value;
+          force.dispatchEvent(new Event("change"));
+        }
+        state.selectedTopic = item.id;
+        $("#topic").value = item.id;
+        $("#topic").dispatchEvent(new Event("change"));
+        updateBoardControl();
+      });
+      topics.append(topicButton);
+    }
+    row.append(button, topics);
+    return row;
   }));
   const preview = $("#preview-forces");
   preview.replaceChildren(...state.config.forces.map((value) => {
@@ -155,8 +187,8 @@ function forceName(force) {
 function fillTopics() {
   const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
   updateLayerPreview();
-  [...$("#layer-forces").children].forEach((button, index) => {
-    button.setAttribute("aria-pressed", String(state.config.forces[index] === selected));
+  [...$("#layer-forces").children].forEach((row) => {
+    row.querySelector(".force-tile").setAttribute("aria-pressed", String(row.dataset.force === selected));
   });
   const keepTopic = topic.options.length ? topic.value : params.get("topic") || "road_closures";
   const forces = selected ? [selected] : state.config.forces;
@@ -170,25 +202,25 @@ function fillTopics() {
     return group;
   }));
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
-  const topicPanel = $("#layer-topics");
-  topicPanel.hidden = !selected;
-  $("#layer-topic-choices").replaceChildren(...(selected ? [...topic.options] : []).map((item) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.topic = item.value;
-    const label = item.value === "storms" && state.lang === "en" ? "storms" : item.textContent;
-    button.textContent = label.charAt(0).toLocaleUpperCase(state.lang) + label.slice(1);
-    button.setAttribute("aria-pressed", String(item.value === topic.value));
-    button.addEventListener("click", () => {
-      topic.value = item.value;
-      topic.dispatchEvent(new Event("change"));
-    });
-    return button;
-  }));
-  text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.chooseElement);
+  updateTopicButtons();
+  updateBoardControl();
+  renderWaterLayers();
+}
+
+function updateTopicButtons() {
+  for (const button of document.querySelectorAll("#layer-forces .force-topic")) {
+    const row = button.closest(".force-row");
+    button.setAttribute("aria-pressed", String(row.dataset.force === $("#force").value &&
+      (!state.selectedTopic || button.dataset.topic === state.selectedTopic)));
+  }
+}
+
+function updateBoardControl() {
+  const selected = $("#force").value, t = UI[state.lang];
+  const count = state.selectedTopic ? 1 : $("#topic").options.length;
+  text($("#board"), selected ? `${t.filteredBoard} · ${count} ${t.topics}` : t.chooseElement);
   $("#board").disabled = state.busy || !selected;
   $("#board").title = selected ? "" : t.chooseElement;
-  renderWaterLayers();
 }
 
 const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
@@ -238,6 +270,7 @@ function initLayerControl() {
     const id = event.target.closest("[data-preview]")?.dataset.preview;
     if (!id || state.busy) return;
     hideFemaZones();
+    state.selectedTopic = null;
     $("#force").value = id;
     $("#force").dispatchEvent(new Event("change"));
   });
@@ -249,6 +282,7 @@ function initLayerControl() {
   $("#map-layers-water").addEventListener("click", () => {
     if (state.busy) return;
     hideFemaZones();
+    state.selectedTopic = null;
     $("#force").value = "water";
     $("#force").dispatchEvent(new Event("change"));
     $('[data-layer="flood"]').focus(); // The first switch the Water choice revealed.
@@ -481,6 +515,7 @@ function selectionChanged(move = false) {
   // A shared filter should never re-run a paid search when the page is refreshed.
   const query = new URLSearchParams({ county: state.county, area: $("#area").value, topic: $("#topic").value, lang: state.lang });
   if (force) query.set("force", force);
+  if (state.selectedTopic) query.set("board_topic", state.selectedTopic);
   history.replaceState(null, "", `?${query}`);
 }
 
@@ -720,7 +755,7 @@ function render({ html, data }) {
 
 function filterResult() {
   const result = $("#result"), last = state.result, force = $("#force").value;
-  const topics = new Set([...$("#topic").options].map((o) => o.value));
+  const topics = new Set(state.selectedTopic ? [state.selectedTopic] : [...$("#topic").options].map((o) => o.value));
   // A full board can be narrowed locally. Don't present a partial board as a complete one.
   const show = last && last.area === $("#area").value && last.data.language === state.lang &&
     (last.data.briefs ? [...topics].every((id) => last.data.briefs[id]) : last.data.topic === $("#topic").value);
@@ -792,6 +827,7 @@ function runBrief({ fresh = false } = {}) {
 function runBoard() {
   if (!$("#force").value) return;
   const query = { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value };
+  if (state.selectedTopic) query.topic = state.selectedTopic;
   return runSearch("board", query, {
     topic: (p) => {
       $("#progress .bar span").style.width = `${(100 * p.done) / p.total}%`;
@@ -928,6 +964,10 @@ document.addEventListener("keydown", (e) => {
 
 async function start() {
   state.config = await (await fetch("/api/config")).json();
+  const boardTopic = params.get("board_topic");
+  if (state.config.topics.some((item) => item.id === boardTopic && item.forces.includes(params.get("force")))) {
+    state.selectedTopic = boardTopic;
+  }
   if (params.get("demo") !== "1" && Object.hasOwn(state.config.counties, params.get("county"))) {
     state.county = params.get("county");
   }
@@ -965,9 +1005,8 @@ async function start() {
   });
   $("#reset-area").addEventListener("click", () => chooseArea(""));
   $("#topic").addEventListener("change", () => {
-    for (const button of document.querySelectorAll("#layer-topic-choices button")) {
-      button.setAttribute("aria-pressed", String(button.dataset.topic === $("#topic").value));
-    }
+    if (state.selectedTopic) state.selectedTopic = $("#topic").value;
+    updateTopicButtons();
     selectionChanged();
   });
   $("#go").addEventListener("click", () => runBrief());
@@ -975,6 +1014,7 @@ async function start() {
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
   state.validLink = params.get("demo") === "1" || (
     (!params.has("force") || params.get("force") === $("#force").value) &&
+    (!params.has("board_topic") || params.get("board_topic") === state.selectedTopic) &&
     (!params.has("county") || params.get("county") === state.county) &&
     (!params.has("area") || params.get("area") === $("#area").value) &&
     (!params.has("lang") || Object.hasOwn(UI, params.get("lang"))) &&

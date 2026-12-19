@@ -74,8 +74,8 @@ def choose_force(page, value):
         open_layers(page)
     index = page.evaluate("v => [...document.querySelectorAll('#force option')].slice(1).map(o => o.value).indexOf(v)", value)
     assert index >= 0, value
-    page.locator("#layer-forces button").nth(index).click()
-    playwright.expect(page.locator("#layer-forces button").nth(index)).to_have_attribute("aria-pressed", "true")
+    page.locator("#layer-forces .force-tile").nth(index).click()
+    playwright.expect(page.locator("#layer-forces .force-tile").nth(index)).to_have_attribute("aria-pressed", "true")
 
 
 # Both counties share one map; choosing an area marker in a county scopes searches to it.
@@ -120,18 +120,15 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     page.keyboard.press("Tab")
     playwright.expect(panel.get_by_role("button", name="Close", exact=True)).to_be_focused()
     # The element buttons come next, in menu order, with the current one pressed.
-    elements = panel.locator("#layer-forces button")
-    names = page.locator("#layer-forces button").all_text_contents()
+    elements = panel.locator("#layer-forces .force-tile")
+    names = page.locator("#layer-forces .force-tile").all_text_contents()
     playwright.expect(elements).to_have_text(names)
-    for index in range(len(names)):
+    for button in panel.locator("#layer-forces button").all():
         page.keyboard.press("Tab")
-        playwright.expect(elements.nth(index)).to_be_focused()
-    pressed = page.evaluate("() => [...document.querySelectorAll('#layer-forces button')].map(b => b.getAttribute('aria-pressed'))")
+        playwright.expect(button).to_be_focused()
+    pressed = page.evaluate("() => [...document.querySelectorAll('#layer-forces .force-tile')].map(b => b.getAttribute('aria-pressed'))")
     values = page.evaluate("() => [...document.querySelectorAll('#force option')].slice(1).map(o => o.value)")
     assert pressed == [str(value == "air").lower() for value in values]
-    for topic_button in panel.locator("#layer-topic-choices button").all():
-        page.keyboard.press("Tab")
-        playwright.expect(topic_button).to_be_focused()
     page.keyboard.press("Tab")
     water = panel.get_by_role("button", name="Show Water layers")
     playwright.expect(water).to_be_focused()
@@ -341,12 +338,20 @@ def test_force_preview_hides_initial_fema_layer(page, force):
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     choose_force(page, "air")
-    choices = page.locator("#layer-topic-choices button")
+    choices = page.locator('[data-force="air"] .force-topic')
     playwright.expect(choices).to_have_text(["Storms", "Smoke"])
+    playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "true")
+    playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
+    assert page.locator('[data-force="fire"] .force-topic').count() == 3
     choices.nth(1).click()
     assert page.locator("#topic").input_value() == "smoke"
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
+    playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "false")
     assert all(not client.calls for client in web_clients)
+    page.locator('[data-force="land"] [data-topic="power_outages"]').click()
+    assert page.locator("#force").input_value() == "land"
+    assert page.locator("#topic").input_value() == "power_outages"
+    choices.nth(1).click()
     page.locator('[data-lang="es"]').click()
     playwright.expect(choices).to_have_text(["Tormentas", "Humo"])
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
@@ -360,7 +365,7 @@ def test_more_opens_map_details_without_fema_switch(page):
     playwright.expect(panel).to_be_visible()
     playwright.expect(panel.locator("#map-layers-title")).to_have_text("Map details")
     assert not panel.get_by_role("switch", name="FEMA flood zones").count()
-    playwright.expect(panel.locator("#layer-forces button")).to_have_count(4)
+    playwright.expect(panel.locator("#layer-forces .force-tile")).to_have_count(4)
     choose_force(page, "water")
     playwright.expect(panel.get_by_role("switch", name="Floods and flash floods")).to_be_visible()
 
