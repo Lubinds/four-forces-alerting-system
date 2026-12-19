@@ -188,7 +188,7 @@ def _intersection(report, origin, bucket):
     point = MultiPoint(points).centroid
     if abs(point.x - origin.x) > WINDOW or abs(point.y - origin.y) > WINDOW:
         return None
-    return point
+    return point, [" ".join(first[1]), " ".join(second[1])]
 
 
 def _remark_words(text):
@@ -306,7 +306,7 @@ def locate_reports(reports, county):
                 report["locationStatus"] = "unavailable"
         else:
             try:
-                point = _intersection(original, origin, bucket)
+                point, roads = _intersection(original, origin, bucket) or (None, None)
             except (OSError, HTTPException, ValueError):
                 roads_down = True
                 report["locationStatus"] = "unavailable"
@@ -317,6 +317,7 @@ def locate_reports(reports, county):
             if len(matched) == 1 and matched[0] in possible:
                 possible = matched
                 report["mappedPoint"] = {"type": "Point", "coordinates": [point.x, point.y]}
+                report["roads"] = roads  # The two named streets, normalized, for closure matching.
                 report["locationStatus"] = "located"
             elif matched and not set(matched) & set(possible):
                 possible = []
