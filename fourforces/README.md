@@ -151,7 +151,7 @@ During a search, markers in the same county wait for it to finish. A marker in t
 - `http://127.0.0.1:8000/?county=broward&area=fort_lauderdale&force=water&lang=en` opens Fort Lauderdale with Water selected.
 - `http://127.0.0.1:8000/?demo=1` plays the 60-second video demo in the same window (see [`video/README.md`](video/README.md)).
 
-The server binds to `127.0.0.1` (local demo, not a deployment), serves only the web files it lists, and sends a strict CSP: scripts only from the server itself (Leaflet is vendored in `web/vendor/leaflet/`, checked against its official hashes), and map tiles from `tile.openstreetmap.org` as images. The static HTML reports keep links to Google Maps instead of an embedded map, so they still load nothing external.
+The server binds to `127.0.0.1` (local demo, not a deployment), serves only the web files it lists, and sends a strict CSP: scripts only from the server itself (Leaflet is vendored in `web/vendor/leaflet/`, checked against its official hashes), and map tiles from `tile.openstreetmap.org` as images. The page mutes the tiles to soft grays with a CSS filter and keeps the map light in dark mode too, so flood layers and pins stand out without a keyed map provider. The static HTML reports keep links to Google Maps instead of an embedded map, so they still load nothing external.
 
 ### 5. Offline demo (no keys, no API calls)
 
