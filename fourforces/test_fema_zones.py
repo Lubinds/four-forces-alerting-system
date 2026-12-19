@@ -17,12 +17,18 @@ def test_zone_query_scopes_caches_and_validates_polygons(monkeypatch):
         query = parse_qs(urlsplit(url).query)
         calls.append(query)
         fips = "12011" if "'12011%'" in query["where"][0] else "12086"
-        valid = {"type": "Feature", "properties": {"DFIRM_ID": f"{fips}C", "FLD_ZONE": "AE"},
+        valid = {"type": "Feature", "properties": {"DFIRM_ID": f"{fips}C", "FLD_ZONE": "AE", "SFHA_TF": "T"},
                  "geometry": {"type": "Polygon", "coordinates": [
                      [[-80.21, 26.10], [-80.18, 26.10], [-80.18, 26.13], [-80.21, 26.10]]
                  ]}}
         foreign = {**valid, "properties": {"DFIRM_ID": "99999C"}}
-        payload = {"type": "FeatureCollection", "features": [valid, {**valid, "geometry": None}, foreign]}
+        # Zone types the map does not show are skipped without marking the view partial.
+        hidden = [{**valid, "properties": {**valid["properties"], "FLD_ZONE": zone, "SFHA_TF": "F"}} for zone in ("X", "D")]
+        water = {**valid, "properties": {**valid["properties"], "FLD_ZONE": "OPEN WATER", "SFHA_TF": "F"}}
+        # A bowtie, as FEMA's simplification sometimes returns, is repaired rather than lost.
+        bowtie = {**valid, "geometry": {"type": "Polygon", "coordinates": [
+            [[-80.21, 26.10], [-80.18, 26.13], [-80.21, 26.13], [-80.18, 26.10], [-80.21, 26.10]]]}}
+        payload = {"type": "FeatureCollection", "features": [valid, {**valid, "geometry": None}, foreign, *hidden, water, bowtie]}
         return io.BytesIO(json.dumps(payload).encode())
 
     monkeypatch.setattr(fema, "urlopen", upstream)
@@ -32,10 +38,10 @@ def test_zone_query_scopes_caches_and_validates_polygons(monkeypatch):
     assert bounds == (-80.221, 26.1, -80.17, 26.136)
     result = fema.flood_zones("broward", bounds)
     assert result["status"] == "partial"
-    assert [f["properties"]["zone"] for f in result["features"]] == ["AE"]
+    assert [f["properties"]["zone"] for f in result["features"]] == ["AE", "OPEN WATER", "AE"]
     assert fema.flood_zones("broward", bounds) == result and len(calls) == 1
     assert fema.flood_zones("miami-dade", bounds)["features"][0]["properties"]["dfirm"] == "12086C"
-    assert calls[-1]["where"] == ["DFIRM_ID LIKE '12086%'"]
+    assert calls[-1]["where"] == ["DFIRM_ID LIKE '12086%' AND (SFHA_TF='T' OR FLD_ZONE='OPEN WATER')"]
     assert fema.flood_zones("broward", (-81, 25, -79, 27))["status"] == "zoom_in"
     assert len(calls) == 2
     fema._fetch_polygons.cache_clear()
@@ -100,7 +106,7 @@ def test_a11_preserves_parts_and_holes_and_refreshes_changed_coverage(monkeypatc
 
     def feature(version, geometry):
         return {"type": "Feature", "properties": {"DFIRM_ID": f"{fips}C",
-            "FLD_AR_ID": f"{fips}C_{version}", "FLD_ZONE": "AE" if version == "first" else "VE"},
+            "FLD_AR_ID": f"{fips}C_{version}", "FLD_ZONE": "AE" if version == "first" else "VE", "SFHA_TF": "T"},
             "geometry": geometry}
 
     revisions = iter([
@@ -111,7 +117,7 @@ def test_a11_preserves_parts_and_holes_and_refreshes_changed_coverage(monkeypatc
 
     def fetch(url, timeout):
         query = parse_qs(urlsplit(url).query)
-        assert query["where"] == [f"DFIRM_ID LIKE '{fips}%'"]
+        assert query["where"] == [f"DFIRM_ID LIKE '{fips}%' AND {fema.ZONE_FILTER}"]
         calls.append(query)
         return io.BytesIO(json.dumps({"type": "FeatureCollection", "features": next(revisions)}).encode())
 

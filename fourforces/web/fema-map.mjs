@@ -1,4 +1,4 @@
-import { addZonePatterns, renderZoneLegend, zoneLabel, zoneStyle } from "./fema-legend.mjs";
+import { addZonePatterns, renderZoneLegend, zoneFamily, zoneLabel, zoneStyle } from "./fema-legend.mjs";
 
 const messages = {
   en: {
@@ -11,7 +11,7 @@ const messages = {
     panel: "FIRM panel at the selected point", effective: "Panel effective date",
     panelLoading: "Checking the panel date…", panelEmpty: "FEMA returned no panel at this point.",
     panelUnavailable: "The FEMA panel lookup is unavailable.", panelPartial: "FEMA returned a partial list of panels.",
-    overview: "Blue shows the largest high-risk FEMA flood areas: light blue A zones, dark blue coastal V zones. This is mapped risk, not current flooding. Zoom in for every zone and panel dates.",
+    overview: "Blue shows the largest high-risk FEMA flood areas: light blue A zones, dark blue coastal V zones. This is mapped risk, not current flooding. Zoom in for exact zones and panel dates.",
     overview_loading: "Preparing the high-risk flood zone overview…",
     overview_stale: "High-risk FEMA flood zones (A and V) from an older copy, because the update failed. Zoom in for exact zones.",
     overview_partial: "The high-risk overview is missing part of the map. Zoom in for exact zones.",
@@ -27,7 +27,7 @@ const messages = {
     panel: "Panel FIRM en el punto seleccionado", effective: "Fecha de vigencia del panel",
     panelLoading: "Consultando la fecha del panel…", panelEmpty: "FEMA no devolvió un panel en este punto.",
     panelUnavailable: "La consulta del panel de FEMA no está disponible.", panelPartial: "FEMA devolvió una lista parcial de paneles.",
-    overview: "El azul muestra las mayores zonas de alto riesgo de inundación de FEMA: azul claro para las zonas A y azul oscuro para las zonas costeras V. Es riesgo cartografiado, no inundación actual. Acerca el mapa para ver todas las zonas y las fechas de los paneles.",
+    overview: "El azul muestra las mayores zonas de alto riesgo de inundación de FEMA: azul claro para las zonas A y azul oscuro para las zonas costeras V. Es riesgo cartografiado, no inundación actual. Acerca el mapa para ver las zonas exactas y las fechas de los paneles.",
     overview_loading: "Preparando la vista general de zonas de alto riesgo…",
     overview_stale: "Zonas de alto riesgo de FEMA (A y V) de una copia anterior, porque la actualización falló. Acerca el mapa para ver las zonas exactas.",
     overview_partial: "A la vista general de alto riesgo le falta parte del mapa. Acerca el mapa para ver las zonas exactas.",
@@ -127,6 +127,7 @@ export function femaMap(leaflet, map, controls) {
   addZonePatterns(pane.querySelector("svg"), "map");
   const group = leaflet.geoJSON(null, {
     pane: "fema", renderer, style: (feature) => zoneStyle(feature.properties),
+    filter: (feature) => zoneFamily(feature.properties) !== null, // Only the zone types in the legend.
     onEachFeature: (feature, path) => bindZonePopup(feature, path, controls),
   }).addTo(map);
   // County-wide views draw a simplified copy of the high-risk zones; it is not clickable.

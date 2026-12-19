@@ -8,6 +8,8 @@ from functools import lru_cache
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
+from shapely.geometry import mapping, shape
+
 if __package__:
     from .counties import COUNTY_FIPS
     from .flood_alerts import validated_polygon
@@ -22,6 +24,32 @@ MAX_SPAN = 0.45  # Degrees. Large county views prompt the user to zoom in.
 PAGE_SIZE = 350
 MAX_PAYLOAD = 8 * 1024 * 1024
 CACHE_SECONDS = 300
+# The map shows high-risk zones (A and V families) and open water only. Moderate, minimal,
+# undetermined, unmapped and unrecognized zones are left out of the data and the legend.
+ZONE_FILTER = "(SFHA_TF='T' OR FLD_ZONE='OPEN WATER')"
+
+
+def repaired(geometry):
+    """Validate a zone; if simplification made it self-intersect, repair it instead of losing the area."""
+    validated = validated_polygon(geometry)
+    if validated is not None:
+        return validated
+    # Repair only crossed edges: a ring that is not closed or too short stays rejected.
+    try:
+        kind, coordinates = geometry["type"], geometry["coordinates"]
+        polygons = [coordinates] if kind == "Polygon" else coordinates if kind == "MultiPolygon" else []
+        rings = [ring for polygon in polygons for ring in polygon]
+        if not rings or any(len(ring) < 4 or ring[0] != ring[-1] for ring in rings):
+            return None
+    except (KeyError, TypeError):
+        return None
+    try:
+        fixed = shape(geometry).buffer(0)
+    except Exception:  # noqa: BLE001  Unreadable geometry is dropped by the caller.
+        return None
+    if fixed.is_empty or fixed.geom_type not in ("Polygon", "MultiPolygon"):
+        return None
+    return validated_polygon(json.loads(json.dumps(mapping(fixed))))
 
 
 def viewport(raw: str) -> tuple[float, float, float, float]:
@@ -38,7 +66,7 @@ def viewport(raw: str) -> tuple[float, float, float, float]:
 def _fetch_polygons(fips: str, bounds: tuple[float, ...], time_bucket: int) -> dict:
     # The time bucket expires cached views even when FEMA updates the source layer in place.
     query = urlencode({
-        "where": f"DFIRM_ID LIKE '{fips}%'",
+        "where": f"DFIRM_ID LIKE '{fips}%' AND {ZONE_FILTER}",
         "geometry": ",".join(map(str, bounds)),
         "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326,
         "spatialRel": "esriSpatialRelIntersects",
@@ -66,12 +94,14 @@ def _fetch_polygons(fips: str, bounds: tuple[float, ...], time_bucket: int) -> d
         if not isinstance(row, dict):
             partial = True
             continue
-        validated = validated_polygon(row.get("geometry"))
+        validated = repaired(row.get("geometry"))
         properties = row.get("properties")
         dfirm = properties.get("DFIRM_ID") if isinstance(properties, dict) else None
         if validated is None or not isinstance(dfirm, str) or not dfirm.startswith(fips):
             partial = True
             continue
+        if properties.get("SFHA_TF") != "T" and properties.get("FLD_ZONE") != "OPEN WATER":
+            continue  # A zone type the map does not show.
         geometry, polygon = validated
         anchor = polygon.representative_point()
         features.append({"type": "Feature", "geometry": geometry, "properties": {

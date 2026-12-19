@@ -13,17 +13,17 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from shapely.geometry import mapping, shape
+from shapely.geometry import mapping
 from shapely.ops import unary_union
 
 if __package__:
     from .counties import COUNTY_BOUNDS, COUNTY_FIPS
     from .flood_alerts import validated_polygon
-    from .fema_zones import SOURCE
+    from .fema_zones import SOURCE, repaired
 else:
     from counties import COUNTY_BOUNDS, COUNTY_FIPS
     from flood_alerts import validated_polygon
-    from fema_zones import SOURCE
+    from fema_zones import SOURCE, repaired
 
 SNAPSHOT_PATH = Path(__file__).with_name(".flood_risk_overview.json")
 TILE = 0.45            # Degrees, the same bound as a detailed FEMA view.
@@ -73,20 +73,6 @@ def tiles(county: str) -> list[tuple[float, float, float, float]]:
     return [(round(west + c * width, 5), round(south + r * height, 5),
              round(west + (c + 1) * width, 5), round(south + (r + 1) * height, 5))
             for r in range(rows) for c in range(columns)]
-
-
-def repaired(geometry):
-    """Validate a zone; if simplification made it self-intersect, repair it instead of losing the area."""
-    validated = validated_polygon(geometry)
-    if validated is not None:
-        return validated
-    try:
-        fixed = shape(geometry).buffer(0)
-    except Exception:  # noqa: BLE001  Unreadable geometry is dropped by the caller.
-        return None
-    if fixed.is_empty or fixed.geom_type not in ("Polygon", "MultiPolygon"):
-        return None
-    return validated_polygon(json.loads(json.dumps(mapping(fixed))))
 
 
 def build(county: str, fetch=fetch_page) -> dict:

@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from shapely.geometry import shape
 
 import flood_risk_overview as fro
 from counties import COUNTY_BOUNDS
@@ -58,9 +59,9 @@ def test_build_pages_until_fema_stops_and_keeps_only_valid_county_zones(monkeypa
     assert result["droppedSmall"] == 3  # Another county, a sliver and a non-polygon.
     # The bowtie that simplification can produce is repaired and shown; the zone under 1 km² is not.
     assert (result["zonesShown"], result["zonesTotal"]) == (3, 4) and 0.9 < result["areaShown"] < 1
-    a_family = fro.shape(result["features"][0]["geometry"])
-    assert a_family.contains(fro.shape(square(-80.2, 26.1, half=0.019)))
-    assert not a_family.intersects(fro.shape(square(-80.4, 26.3, half=0.003)))
+    a_family = shape(result["features"][0]["geometry"])
+    assert a_family.contains(shape(square(-80.2, 26.1, half=0.019)))
+    assert not a_family.intersects(shape(square(-80.4, 26.3, half=0.003)))
 
 
 @pytest.mark.parametrize("payload", [{"error": {"code": 400}}, {"type": "FeatureCollection"}, []])

@@ -49,7 +49,7 @@ You can also open [http://127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1)
 
 ## Flood map roadmap
 
-**Phases 1–3 are complete and Phase 4 is underway.** The map opens with the largest FEMA high-risk flood areas for both counties, shaded blue (light for A zones, dark for coastal V zones), under every element. Zoom in to see every color-coded zone, or turn off **FEMA flood zones** in **Layers**. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Turn on **Street flood reports** to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
+**Phases 1–3 are complete and Phase 4 is underway.** The map opens with the largest FEMA high-risk flood areas for both counties, shaded blue (light for A zones, dark for coastal V zones), under every element. Zoom in to see the exact high-risk zones, or turn off **FEMA flood zones** in **Layers**. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Turn on **Street flood reports** to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
 
 | Phase | What it adds |
 |---|---|

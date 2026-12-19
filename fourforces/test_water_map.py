@@ -500,7 +500,9 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
                 "properties": {"zone": code, "point": [x, y]}}
 
     known = zone("AE", lon, lat)
-    zones = [known, zone("Z9", lon + .0035, lat), zone("AREA NOT INCLUDED", lon, lat + .0035)]
+    water = zone("OPEN WATER", lon + .0035, lat)
+    # Zone types the map no longer shows are skipped even if they arrive.
+    zones = [known, water, zone("Z9", lon, lat + .0035), zone("X", lon - .0035, lat), zone("AREA NOT INCLUDED", lon, lat - .0035)]
     monkeypatch.setattr(app, "flood_zones", lambda selected, bounds: {
         "status": "ok", "features": zones if selected == county else []})
     panel = "12086C0317L" if county == "miami-dade" else "12011C0557J"
@@ -530,17 +532,18 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     page.locator("#map-layers-close").click()
     legend = page.locator("#fema-legend")
     known_outline = page.locator(".leaflet-fema-pane .fema-zone-a")
-    unknown_outline = page.locator(".leaflet-fema-pane .fema-zone-unknown")
-    unmapped_outline = page.locator(".leaflet-fema-pane .fema-zone-unmapped")
+    water_outline = page.locator(".leaflet-fema-pane .fema-zone-water")
     flood_outline = page.locator(".leaflet-water-pane .water-flood")
     playwright.expect(legend.locator("summary")).to_have_text("Flood map legend")
-    playwright.expect(legend).to_contain_text("Unknown or unrecognized zone")
-    playwright.expect(legend).to_contain_text("Unmapped")
-    assert legend.locator("[data-legend=zones] li").count() == 9
+    playwright.expect(legend).to_contain_text("Open water")
+    playwright.expect(legend).not_to_contain_text("Unmapped")
+    playwright.expect(legend).not_to_contain_text("Unknown")
+    playwright.expect(legend).not_to_contain_text("Moderate")
+    assert legend.locator("[data-legend=zones] li").count() == 3
     assert legend.locator("[data-legend=warnings] li").count() == 2
     playwright.expect(known_outline).to_have_attribute("fill", "url(#fema-map-a)")
-    playwright.expect(unknown_outline).to_have_attribute("fill", "url(#fema-map-unknown)")
-    playwright.expect(unmapped_outline).to_have_attribute("fill", "url(#fema-map-unmapped)")
+    playwright.expect(water_outline).to_have_attribute("fill", "url(#fema-map-water)")
+    assert page.locator(".leaflet-fema-pane path.fema-zone").count() == 2
     assert legend.locator('rect[fill="url(#fema-legend-a)"]').count() == 1
     same_color = known_outline.evaluate("""path => getComputedStyle(path).stroke ===
         getComputedStyle(document.querySelector('#fema-legend rect[fill="url(#fema-legend-a)"]')).stroke""")
@@ -566,15 +569,13 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     page.locator('[data-lang="es"]').click()
     playwright.expect(legend.locator("summary")).to_have_text("Leyenda del mapa de inundaciones")
     playwright.expect(legend).to_contain_text("Avisos vigentes del NWS")
-    playwright.expect(legend).to_contain_text("Zona desconocida o no reconocida")
-    playwright.expect(legend).to_contain_text("Sin cartografiar")
-    unknown_outline.press("Enter")
-    popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA Z9")
-    playwright.expect(popup).to_contain_text("Zona FEMA Z9")
-    playwright.expect(popup).to_contain_text("Zona desconocida o no reconocida")
+    playwright.expect(legend).to_contain_text("Agua abierta")
+    water_outline.press("Enter")
+    popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA OPEN WATER")
+    playwright.expect(popup).to_contain_text("Agua abierta · Sin clasificación de zona")
     playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
-    page.locator(".leaflet-popup").filter(has_text="Zona FEMA Z9").locator(".leaflet-popup-close-button").click()
+    page.locator(".leaflet-popup").filter(has_text="Zona FEMA OPEN WATER").locator(".leaflet-popup-close-button").click()
     legend.scroll_into_view_if_needed()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

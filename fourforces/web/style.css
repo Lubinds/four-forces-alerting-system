@@ -109,9 +109,7 @@ body.ff { min-height: 100vh; }
 .map .leaflet-fema-pane path.leaflet-interactive { pointer-events: visiblePainted; }
 .map .leaflet-fema-pane path[role="button"]:focus-visible { stroke: var(--text); stroke-width: 3; outline: none; }
 .ff {
-  --fema-a: #9f204a; --fema-v: #662398; --fema-moderate: #965000; --fema-minimal: #405678;
-  --fema-x: #535260; --fema-d: #6a4b36; --fema-unmapped: #515862; --fema-water: #325e70;
-  --fema-unknown: #34383e; --warning-flood: #244ec7; --warning-coastal: #04756f;
+  --fema-a: #9f204a; --fema-v: #662398; --fema-water: #325e70; --warning-flood: #244ec7; --warning-coastal: #04756f;
 }
 #fema-legend { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 #fema-legend summary { font-weight: 650; cursor: pointer; }
