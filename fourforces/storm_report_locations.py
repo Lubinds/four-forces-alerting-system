@@ -167,9 +167,14 @@ def locate_reports(reports, county):
             report["locationStatus"] = "unavailable"
         if point is not None:
             matched = [code for code, boundary in boundaries.items() if boundary.covers(point)]
-            if len(matched) == 1:
+            # The named crossing may narrow the source point's possible counties,
+            # never move the report into a county the source point rules out.
+            if len(matched) == 1 and matched[0] in possible:
                 possible = matched
                 report["mappedPoint"] = {"type": "Point", "coordinates": [point.x, point.y]}
+            elif matched and not set(matched) & set(possible):
+                possible = []
+                report["locationStatus"] = "conflict"
         if len(possible) != 1:
             report["mappedPoint"] = None
             unassigned.append(report)
