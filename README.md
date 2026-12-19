@@ -2,33 +2,61 @@
 
 [![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
 
-FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. Use the Miami-Dade and Broward buttons to switch counties. The map has 35 selectable Miami-Dade areas and markers for all 31 Broward municipalities. The 10 topics are available in English and Spanish.
+FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. One map shows Miami-Dade and Broward, with 35 selectable Miami-Dade areas and markers for all 31 Broward municipalities. Choosing a marker selects its county. The 10 topics are available in English and Spanish.
 
 [Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md) · [Coding model guide](SEVERITY.md)
 
 ## Run FourForces locally
 
-From an existing checkout with [uv](https://docs.astral.sh/uv/) installed, run the following commands.
+FourForces runs as a local server on your own machine at `http://127.0.0.1:8000`. It is a local demo, not a public deployment. You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later.
+
+**1. Get the code and install** (first time only):
 
 ```bash
+git clone https://github.com/Lubinds/four-forces-alerting-system.git
+cd four-forces-alerting-system
 uv sync
+cp -n .env.example .env
+```
+
+`cp -n` never overwrites an existing `.env`.
+
+**2. Add keys** (optional). The map, flood layers, street reports and offline demo work without keys. For live searches, set `TAVILY_API_KEY` in `.env`. Add `ANTHROPIC_API_KEY` for Claude summaries. Restart the server after changing `.env`.
+
+**3. Start the server** from the repo root:
+
+```bash
 uv run fourforces/app.py
 ```
 
-Open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). The map and filter work without keys. Live searches use `TAVILY_API_KEY`. Add `ANTHROPIC_API_KEY` for Claude summaries. Keep both in the repo's `.env` and restart the server after changes.
+Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). To start on Miami Beach with Water selected, open [this link](http://127.0.0.1:8000/?lang=en&area=miami_beach&force=water). Press **Ctrl+C** in the terminal to stop the server.
 
-The upper-right filter selects **Air**, **Water**, **Fire**, **Land** or **All elements**. Open **Layers** in the bottom-left of the map for the FEMA and two National Weather Service switches in Miami-Dade or Broward. Use **Show Water layers** if another element is selected. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today)
+If port 8000 is busy, choose another:
+
+```bash
+uv run fourforces/app.py --port 8001
+```
+
+**4. Try it without keys or network searches** (optional):
+
+```bash
+uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html && open board.html
+```
+
+You can also open [http://127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1) to play the 60-second demo in the page.
+
+**Using the map:** open **Layers** in the bottom-left of the map. The panel has the element buttons (**All elements**, **Air**, **Water**, **Fire**, **Land**). Under Water it has switches for **FEMA flood zones**, the two National Weather Service notice layers and **Street flood reports**, covering both counties. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-**Phase 2 is complete.** Enable **FEMA flood zones** in **Layers** and zoom in to see color-coded zones. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source.
+**Phases 1–3 are complete and Phase 4 is underway.** Enable **FEMA flood zones** in **Layers** and zoom in to see color-coded zones. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Turn on **Street flood reports** to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
 
 | Phase | What it adds |
 |---|---|
 | [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
 | [2 · Complete](TODO.md#phase-2) | FEMA zone polygons and a bilingual legend in Miami-Dade and Broward |
 | [3 · Complete](TODO.md#phase-3) | County-specific municipal publishers, map searches, and CLI briefs and boards for Miami-Dade and Broward |
-| [4 · Source verification underway](TODO.md#phase-4) | [Dated street flood observations](RESEARCH_STREET_FLOOD_SOURCES.md) and independent road closure evidence |
+| [4 · Underway](TODO.md#phase-4) | [Dated street flood reports](RESEARCH_STREET_FLOOD_SOURCES.md) on the map in both counties, with official closure lookup links (M6.1–M6.6). A14 acceptance is next. |
 
 See the [ranked work items](TODO.md#quick-win-ranking) for complexity, estimates and quick-win coefficients. The [dependency diagram](TODO.md#dependencies) shows why the legend follows the FEMA layer.
 
@@ -109,7 +137,8 @@ For detailed evidence checks and failure handling, see the [brief workflow](four
 uv run fourforces/brief.py --topic road_closures --area doral --lang es              # one brief
 uv run fourforces/brief.py --board --area doral --lang es --html board.html          # all topics, four forces board
 uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html     # offline demo, no keys
-uv run pytest -q fourforces                                                           # offline tests
+uv run --group browser pytest -q fourforces                                           # offline tests, browser cases need Google Chrome
+node --test fourforces/test_*.mjs                                                     # browser module tests
 ```
 
 ## Using Tavily in your coding agent

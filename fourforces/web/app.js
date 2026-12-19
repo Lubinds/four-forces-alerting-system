@@ -1,8 +1,10 @@
 // FourForces Watch web page. Talks to fourforces/app.py:
 //   GET /api/config               menus (areas, topics, labels)
-//   GET /api/flood-warnings       county notices and warning boundaries
-//   GET /api/storm-reports?county  current NWS street flood reports for the county
-//   GET /api/road-closures?county  official closure links, and closure status per pinned report
+//   GET /api/flood-warnings?county  county notices and warning boundaries
+//   GET /api/storm-reports?county   current NWS street flood reports for the county
+//   GET /api/road-closures?county   official closure links, and closure status per pinned report
+//   GET /api/flood-zones?county&bbox  FEMA zones in view (fema-map.mjs)
+// The map shows both counties: each layer asks once per county and county-layers.mjs merges the answers.
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
 //   GET /api/board?area&lang&force   Server-Sent Events: topic… → result | error
 // Brief and board HTML come from the server, already escaped (the same code as the static reports).
@@ -17,7 +19,7 @@ import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, wat
 const UI = {
   es: {
     area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
-    countyLabel: "Condado", resetArea: "Ver todo el condado",
+    resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
     mapLayers: "Capas", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
@@ -45,7 +47,7 @@ const UI = {
   },
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
-    countyLabel: "County", resetArea: "Show whole county",
+    resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
     mapLayers: "Layers", closeLayers: "Close", showWaterLayers: "Show Water layers",

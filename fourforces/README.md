@@ -2,7 +2,18 @@
 
 Use the [single-page app](#4-web-app) or [CLI](#usage) to check public reports for Miami-Dade or Broward. English and Spanish briefs link findings to their sources. FourForces Watch is informational and never issues official alerts.
 
-[Setup](#setup) · [Flood layers](#checking-flood-notices-today) · [Map roadmap](../TODO.md#flood-map-roadmap) · [Requirements](../RESEARCH_PRD.md) · [Specification](../RESEARCH_SDD.md)
+[Run locally](#run-locally) · [Setup](#setup) · [Flood layers](#checking-flood-notices-today) · [Map roadmap](../TODO.md#flood-map-roadmap) · [Requirements](../RESEARCH_PRD.md) · [Specification](../RESEARCH_SDD.md)
+
+## Run locally
+
+From the repo root, after [setup](#setup):
+
+```bash
+uv run fourforces/app.py              # http://127.0.0.1:8000, stop with Ctrl+C
+uv run fourforces/app.py --port 8001  # if port 8000 is busy
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server listens only on this machine. The map, flood layers and street reports need no keys. Searches need `TAVILY_API_KEY` in `.env`. See [Web app](#4-web-app) for links that open a brief directly.
 
 ## Checking flood notices today
 
@@ -11,18 +22,18 @@ Use the [single-page app](#4-web-app) or [CLI](#usage) to check public reports f
 3. Open the cited notice to check its scope and dates. A colored dot shows the latest search outcome for an area. It cannot determine conditions on a particular street.
 4. For road closures, choose **Land → road closure**. Look for a current official notice covering the relevant segment and direction.
 
-Open **Layers** in the bottom-left of the map. The panel shows the selected county and independent switches for **FEMA flood zones**, **Floods and flash floods**, and **Coastal flooding and storm surge**. If another element is selected, choose **Show Water layers**. Use **Tab** to focus a switch and **Space** to toggle it. Press **Escape** or choose **Close** to dismiss the panel and keep your enabled overlays on the map. Toggling keeps the area, map view and current brief in place and starts no search. Leaving Water hides the flood overlays. Returning restores the selected layers. Choices persist until you reload.
+Open **Layers** in the bottom-left of the map. The panel covers both counties. It starts with the element buttons (**All elements**, **Air**, **Water**, **Fire**, **Land**). Under Water it has independent switches for **FEMA flood zones**, **Floods and flash floods**, **Coastal flooding and storm surge** and **Street flood reports**. If another element is selected, choose **Show Water layers**. Use **Tab** to focus a switch and **Space** to toggle it. Press **Escape** or choose **Close** to dismiss the panel and keep your enabled overlays on the map. Toggling keeps the area, map view and current brief in place and starts no search. Leaving Water hides the flood overlays. Returning restores the selected layers. Choices persist until you reload.
 
-Water checks NWS when opened and refreshes about once a minute while selected. Enable a layer and click an outline to see its area, end time and official link. The notice list includes current notices without a drawable boundary and provides the same details by keyboard. **Check notices** checks the local feed again and may use a recent cached result. The map distinguishes an empty response from an unavailable source or a stale result. On a failed refresh, stale text is labeled and its boundaries are hidden. NWS checks use no Tavily or Claude credits.
+Water checks NWS for both counties when opened and refreshes about once a minute while selected. Enable a layer and click an outline to see its area, end time and official link. The notice list includes current notices without a drawable boundary and provides the same details by keyboard. **Check notices** checks the local feed again and may use a recent cached result. The map distinguishes an empty response from an unavailable source or a stale result. On a failed refresh, stale text is labeled and its boundaries are hidden. If only one county refreshes, the list says coverage is incomplete. NWS checks use no Tavily or Claude credits.
 
 ### Planned map features
 
 | Available today | Planned addition |
 |---|---|
-| Water includes live NWS warning boundaries and FEMA flood-risk zones. Its bilingual legend shows the zone colors and patterns. | [Phase 4](../TODO.md#phase-4) starts with [source verification](../RESEARCH_STREET_FLOOD_SOURCES.md) for mapped street flood observations. |
-| Briefs can cite reports of street flooding | [Phase 4](../TODO.md#phase-4) maps dated reports with verifiable locations. |
+| Water includes live NWS warning boundaries and FEMA flood-risk zones. Its bilingual legend shows the zone colors and patterns. | [M6.7](../TODO.md#phase-4) runs the A14 acceptance checks in both counties. |
+| **Street flood reports** pins recent NWS reports at named junctions and lists the rest with a reason. Each report links to official closure sources. | Live road closures need an approved source, such as an FDOT data agreement ([sources](../RESEARCH_STREET_FLOOD_SOURCES.md)). |
 
-Use the **Miami-Dade County** and **Broward County** buttons to switch maps. Select a marker to narrow a search to that area, or use **Show whole county** to clear it. Broward has 31 municipality markers based on Census representative points. An area search includes the municipality's publisher when available, along with county and regional sources. Enable **FEMA flood zones** in **Layers** and zoom in. Click a polygon to see its zone code and the FIRM panel ID and effective date at that point, with a link to the FEMA Map Service Center. Use **Tab** and **Enter** on a polygon to look up its panel at a point inside the shape. The overlay reports empty, partial, or unavailable coverage.
+One map shows both counties. Select a marker to narrow a search to that area and its county, or use **Show whole county** to search the whole county of the last marker chosen. Broward has 31 municipality markers based on Census representative points. An area search includes the municipality's publisher when available, along with county and regional sources. Enable **FEMA flood zones** in **Layers** and zoom in. Click a polygon to see its zone code and the FIRM panel ID and effective date at that point, with a link to the FEMA Map Service Center. Use **Tab** and **Enter** on a polygon to look up its panel at a point inside the shape. The overlay reports empty, partial, or unavailable coverage.
 
 The **Flood map legend** appears when FEMA is enabled. It pairs colors and patterns with bilingual zone labels, including unknown codes and areas outside coverage. The same classification appears in each zone popup. Solid and dashed NWS lines identify active notices. The FEMA and warning switches operate independently.
 
@@ -40,10 +51,12 @@ Mapped risk, active warnings, observed flooding and road closures answer [differ
 | `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
+| `web/county-layers.mjs`, `test_county_layers.mjs` | Loads each map layer for both counties and merges the answers, deduplicating shared alerts and reports and marking partial coverage. |
+| `web/fema-map.mjs`, `web/fema-legend.mjs`, `test_fema_legend.mjs` | FEMA zone overlay, panel lookup and the bilingual legend. |
 | `web/water-layer.mjs`, `test_water_layer.mjs` | Water layer state, localized status and time, and offline tests. Synthetic shapes in `fakes/water_layers.json` are available only to tests. |
 | `web/street-reports.mjs`, `test_street_reports.mjs` | Street report pins, popups, the text list with a reason for each unpinned report, and removal at `expiresAt`. The **Street reports** switch in **Layers** (Water) loads them from `/api/storm-reports`; `test_street_map.py` checks it in headless Chrome. `fakes/storm_archive.py` replays the June 2024 archive for tests. |
 | `closure_match.py`, `road_closure_feed.py`, `test_closure_match.py` | Official closure matching rules and `/api/road-closures?county=`. With no approved closure source it answers `links-only`: FL511 and the county's closure page, never a closure or an opening. `fakes/closure_notices.py` holds synthetic test notices. |
-| [test_water_map.py](test_water_map.py) | A9–A13 browser checks with the local app, real Leaflet and mock providers |
+| [test_water_map.py](test_water_map.py), `conftest.py` | A9–A13 browser checks with the local app, real Leaflet and mock providers. `choose_county` and `choose_force` drive the map as a user would. `conftest.py` starts the test server and blocks live NWS calls. |
 | `miami.json`, `broward.json`, `counties.py` | County and area registry, municipal publishers, topic policies and official lookup links |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |
 | `test_brief.py`, `fixtures.json` | Offline acceptance tests A1–A8, security, cache, HTML, board, timeline |
@@ -127,11 +140,11 @@ The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits unca
 uv run fourforces/app.py            # http://127.0.0.1:8000
 ```
 
-Choose a county above the map. In either county, select a map marker to narrow the search or return to the whole county with **Show whole county**. In the upper-right **All elements** menu, choose **Air**, **Water**, **Fire** or **Land**. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
+The map shows Miami-Dade and Broward together. Select a marker to search that area. Its county becomes the selected county, shown under the map. **Show whole county** returns to the whole selected county. Open **Layers** and choose **Air**, **Water**, **Fire** or **Land** from the element buttons. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose **All elements** to reset the filter.
 
-You can switch counties during a search. The page closes the previous result stream and lets you search the selected county immediately. A server request that already started may finish and populate its own county cache.
+During a search, markers in the same county wait for it to finish. A marker in the other county cancels the search. The page closes the previous result stream and lets you search the new county immediately. A server request that already started may finish and populate its own county cache.
 
-**Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. The selected county's area markers stay selectable.
+**Get brief** searches one topic. The board button searches only topics for the selected element. Changing the filter alone uses no API credits. Area markers in both counties stay selectable.
 
 - [See how to check flood notices](#checking-flood-notices-today) using the map's **Layers** button.
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
@@ -191,10 +204,10 @@ uv run pytest -q fourforces                     # core tests, no external servic
 uv run --group browser pytest -q fourforces     # include A9–A13 with Google Chrome installed
 uv run pytest -q fourforces/test_examples.py    # only the guide examples below
 uv run pytest -q fourforces -k timeline         # tests whose name matches
-node --test fourforces/test_*.mjs              # Water layer and FEMA legend tests, no npm install
+node --test fourforces/test_*.mjs              # browser module tests (layers, legend, street reports), no npm install
 ```
 
-[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9–A13. Run all M5 checks with `uv run --group browser pytest -q fourforces -k a13`. They cover CLI scope, county and area caches, overlapping notices, delayed responses and shared links on desktop and mobile. [A14](../RESEARCH_SDD.md#map-acceptance-tests) remains planned.
+[CI](../.github/workflows/ci.yml) includes the optional `browser` group for A9–A13. Run all M5 checks with `uv run --group browser pytest -q fourforces -k a13`. They cover CLI scope, county and area caches, overlapping notices, a marker in the other county during a delayed search, and shared links on desktop and mobile. Street reports and closures have their own browser checks in `test_street_map.py`. [A14](../RESEARCH_SDD.md#map-acceptance-tests) remains planned.
 
 ### Writing a test
 

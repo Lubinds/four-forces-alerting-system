@@ -1,6 +1,7 @@
 """FourForces Watch web app: one page (fourforces/web/) over the same brief() and board() as the CLI.
 
-    uv run fourforces/app.py                      # http://127.0.0.1:8000
+    uv run fourforces/app.py                      # http://127.0.0.1:8000, Ctrl+C stops it
+    uv run fourforces/app.py --port 8001          # another port
     open "http://127.0.0.1:8000/?demo=1"          # the 60-second demo, in one window
 
 Standard library only (no web framework). Progress is streamed with Server-Sent Events:

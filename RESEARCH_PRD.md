@@ -21,9 +21,9 @@ After a storm, a Doral commuter sees a report of water on the road. A flood warn
 
 ## Available today
 
-The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. Residents can switch counties with the Miami-Dade and Broward buttons and narrow a search with a map marker. Water shows live NWS warnings and an independent FEMA overlay with color-coded zones and a bilingual legend. The notice list preserves text and source links when an alert has no drawable boundary.
+The [local web app](fourforces/README.md#4-web-app) uses Leaflet and OpenStreetMap on a single page. One map shows Miami-Dade and Broward. Residents narrow a search with a map marker, which also selects its county. Water shows live NWS warnings and an independent FEMA overlay with color-coded zones and a bilingual legend. The notice list preserves text and source links when an alert has no drawable boundary.
 
-1. Choose **Miami Beach → Water → coastal flooding**. The upper-right element filter narrows the menu and board. **Storm** also appears under Water and covers flood and flash flood watches and warnings.
+1. Choose **Miami Beach → Water → coastal flooding**. The element buttons in **Layers** narrow the menu and board. **Storm** also appears under Water and covers flood and flash flood watches and warnings.
 2. Request one brief or the filtered board. FourForces checks approved public agencies and, for configured topics, local news and active NWS alerts. The filter itself starts no paid search.
 3. Inspect the scope, dates and source links in English or Spanish. Claude can summarize the evidence. With only Tavily configured, the web app shows source cards.
 4. For a road question, switch to **Land → road closure**. A reported observation of flooding alone leaves the closure status unknown.
@@ -67,7 +67,7 @@ The Miami-Dade pilot includes the CLI, bilingual web app, filtered board, source
 |---|---|
 | Phase 1 · Warning map | Toggle an active boundary, open its official notice and show how the app handles a second notice without geometry. |
 | Phase 2 · First combined map | At one location, compare a FEMA zone with an active warning. Turn each layer off independently and read both sources and dates. |
-| Phase 3 · Two counties | Switch counties and open a shared link. Check that labels, areas and displayed evidence all belong to the selected county. |
+| Phase 3 · Two counties | Choose a marker in each county and open a shared link. Check that labels, areas and displayed evidence all belong to the selected county. |
 | Phase 4 · Street reports | Show a precise report, an ambiguous report and an expired report. Explain why only one appears on the map and which evidence would establish a road closure. |
 
 Use clearly labeled fixtures when a live example is unavailable. Check each walkthrough in English and Spanish on mobile and desktop, with keyboard access and cues that work without color. Track sign-off in the [phase checklists](TODO.md#phase-1).

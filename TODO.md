@@ -6,7 +6,7 @@
 
 ## Flood map roadmap
 
-The app and CLI support 35 Miami-Dade areas, 31 Broward municipalities and whole-county searches. The upper-right filter changes the topics, board and marker statuses. The map's **Layers** panel governs NWS flood and storm surge notices and FEMA zones for the selected county.
+The app and CLI support 35 Miami-Dade areas, 31 Broward municipalities and whole-county searches. One map shows both counties, and a marker selects its county. The element buttons in **Layers** change the topics, board and marker statuses. The same panel governs NWS flood and storm surge notices, FEMA zones and street reports for both counties.
 
 | Phase | Deliverable | Effort | Cumulative | Acceptance |
 |---|---|---:|---:|---|
