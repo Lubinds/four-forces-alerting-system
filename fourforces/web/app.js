@@ -9,6 +9,7 @@
 // ?demo=1 plays the 60-second video demo in this one window: Space starts, → skips ahead, Esc stops.
 // ?area=…&topic=…&lang=…&run=brief|board opens a result directly.
 
+import { countyRequests, combineWarnings, combineStreetReports } from "./county-layers.mjs";
 import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./water-layer.mjs";
 import { femaMap } from "./fema-map.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
@@ -30,6 +31,7 @@ const UI = {
    
    
     waterEmpty: "El NWS no devolvió avisos vigentes para {county}. Las condiciones locales siguen siendo inciertas.",
+    waterPartial: "Cobertura incompleta: no se pudieron actualizar ambos condados.",
     waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
     waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
     waterEnds: "Fin previsto", waterExpires: "Vigencia del aviso", waterArea: "Zona no especificada",
@@ -38,7 +40,7 @@ const UI = {
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
     invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
-    map_hint: "Elige el condado arriba. Selecciona un punto del mapa para consultar esa zona.",
+    map_hint: "Selecciona un punto del mapa para consultar esa zona.",
     map_county_hint: "Las consultas cubren todo el condado seleccionado.",
   },
   en: {
@@ -57,6 +59,7 @@ const UI = {
    
    
     waterEmpty: "NWS returned no active flood notices for {county}. Local conditions remain uncertain.",
+    waterPartial: "Incomplete coverage: both counties could not be refreshed.",
     waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
     waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
     waterEnds: "Expected end", waterExpires: "Notice valid until", waterArea: "Area unspecified",
@@ -65,7 +68,7 @@ const UI = {
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
     invalidLink: "This link does not match a supported county, area or filter.",
-    map_hint: "Choose a county above. Select a map marker to search that area.",
+    map_hint: "Select a map marker to search that area.",
     map_county_hint: "Searches cover the selected county.",
   },
 };
@@ -105,6 +108,19 @@ function fillMenus() {
   const keepForce = force.options.length ? force.value : params.get("force");
   force.replaceChildren(option("", UI[state.lang].all), ...state.config.forces.map((f) => option(f, forceName(f))));
   if (state.config.forces.includes(keepForce)) force.value = keepForce;
+  const choices = $("#layer-forces");
+  choices.setAttribute("aria-label", UI[state.lang].element);
+  choices.replaceChildren(...["", ...state.config.forces].map((value) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = value ? forceName(value) : UI[state.lang].all;
+    button.setAttribute("aria-pressed", String(force.value === value));
+    button.addEventListener("click", () => {
+      force.value = value;
+      force.dispatchEvent(new Event("change"));
+    });
+    return button;
+  }));
   fillTopics();
 }
 
@@ -114,6 +130,9 @@ function forceName(force) {
 
 function fillTopics() {
   const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
+  [...$("#layer-forces").children].forEach((button, index) => {
+    button.setAttribute("aria-pressed", String((index ? state.config.forces[index - 1] : "") === selected));
+  });
   const keepTopic = topic.options.length ? topic.value : params.get("topic") || "road_closures";
   const forces = selected ? [selected] : state.config.forces;
   topic.replaceChildren(...forces.map((force) => {
@@ -126,7 +145,6 @@ function fillTopics() {
     return group;
   }));
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
-  $(".element-filter").classList.toggle("active", Boolean(selected));
   text($("#board"), selected ? `${t.filteredBoard} · ${topic.options.length} ${t.topics}` : t.board);
   renderWaterLayers();
 }
@@ -175,7 +193,7 @@ function renderWaterLayers() {
   const panel = $("#water-layers");
   panel.hidden = $("#water-notices").hidden = !inWater();
   $("#map-layers-prompt").hidden = inWater();
-  text($("#map-layers-county"), countyView().name);
+  text($("#map-layers-county"), "Miami-Dade · Broward");
   for (const control of panel.querySelectorAll("[data-layer]")) {
     const id = control.dataset.layer;
     const layer = waterLayers[id];
@@ -193,7 +211,7 @@ function renderStreetReports() {
   $("#street-reports").hidden = !shown;
   // Popups are built when opened, so they read the latest closures without redrawing markers.
   MAP.overlays.street?.(streetFeed.data, { visible: shown, lang: state.lang });
-  const status = streetStatus(streetFeed, state.lang, countyView().name);
+  const status = streetStatus(streetFeed, state.lang, "Miami-Dade · Broward");
   text($("#street-status"), status.summary);
   text($("#street-feed-status"), status.summary);
   $("#street-reports").dataset.state = status.state;
@@ -222,22 +240,11 @@ async function refreshStreetReports() {
   if (!streetFeed.data) streetFeed.status = "loading";
   renderStreetReports();
   // Closures load alongside but apart: their failure never changes the reports.
-  const closures = fetch(`/api/road-closures?county=${state.county}`)
-    .then((response) => response.json())
-    .then((body) => (Array.isArray(body?.links) && ["links-only", "ok", "stale", "unavailable"].includes(body.status) ? body : null))
-    .catch(() => null)
-    .then((body) => body ?? { status: "unavailable", links: [] });
-  let data = null;
-  try {
-    const response = await fetch(`/api/storm-reports?county=${state.county}`);
-    data = await response.json();
-    // A feed outage arrives as a structured 503 with empty lists: never read it as "no reports".
-    if (!response.ok || data.status === "unavailable" || !Array.isArray(data.reports) || !Array.isArray(data.unassigned)) {
-      data = null;
-    }
-  } catch {
-    data = null;
-  }
+  const closures = countyRequests("road-closures",
+    (body) => Array.isArray(body?.links) && ["links-only", "ok", "stale", "unavailable"].includes(body.status));
+  const results = await countyRequests("storm-reports",
+    (body) => body.status !== "unavailable" && Array.isArray(body.reports) && Array.isArray(body.unassigned));
+  const data = combineStreetReports(results);
   // A slow closure source never holds back the reports.
   void closures.then((answer) => {
     if (generation !== streetFeed.generation) return;
@@ -294,9 +301,9 @@ function warningDetails(notice, textOnly = false) {
 }
 
 function renderWarningList() {
-  const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale",
+  const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale", partial: "waterPartial",
     ok: waterFeed.notices.length ? "waterOk" : "waterEmpty" };
-  text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]].replace("{county}", countyView().name));
+  text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]].replace("{county}", "Miami-Dade · Broward"));
   $("#water-refresh").disabled = waterFeed.pending;
   const list = JSON.stringify([state.lang, waterFeed.notices]);
   if (waterFeed.renderedList === list) return;
@@ -315,7 +322,7 @@ function applyWarningSnapshot(snapshot) {
   const ids = new Set(waterFeed.notices.map((notice) => notice.id));
   for (const [id, layer] of Object.entries(waterLayers)) {
     const data = snapshot.layers[id];
-    if (snapshot.status === "ok" && data) {
+    if (["ok", "partial"].includes(snapshot.status) && data?.updatedAt) {
       layer.receive({ ...data, features: data.features.filter((feature) => ids.has(feature.id)) });
     } else {
       layer.fail(data?.updatedAt ?? null);
@@ -353,19 +360,9 @@ async function refreshWarnings() {
     renderWaterLayers();
   }
   renderWarningList();
-  let snapshot;
-  try {
-    const response = await fetch(`/api/flood-warnings?county=${state.county}`);
-    snapshot = await response.json(); // A cold NWS outage returns a structured 503.
-    if (!["ok", "stale", "unavailable"].includes(snapshot.status) || !Array.isArray(snapshot.notices) || !snapshot.layers) {
-      throw new Error("Invalid flood warning response");
-    }
-  } catch {
-    const previous = waterFeed.snapshot;
-    const updated = Date.parse(previous?.layers.flood?.updatedAt);
-    snapshot = Date.now() - updated < 600000
-      ? { ...previous, status: "stale" } : { status: "unavailable", layers: {}, notices: [] };
-  }
+  const results = await countyRequests("flood-warnings",
+    (body) => ["ok", "stale", "unavailable"].includes(body.status) && Array.isArray(body.notices) && body.layers);
+  const snapshot = combineWarnings(results);
   if (generation !== waterFeed.generation) return;
   waterFeed.pending = false;
   waterFeed.refreshAt = Date.now() + (snapshot.status === "ok" ? 60000 : 30000);
@@ -393,8 +390,9 @@ function selectionChanged(move = false) {
 const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#dc3c3d", disabled: "#8a8a8a" };
 const MAP = { view: null, markers: {}, status: {}, overlays: {}, fema: null };
 
-function chooseArea(id) {
+function chooseArea(id, county = state.county) {
   if (state.busy) return;
+  if (county !== state.county) selectCounty(county);
   $("#area").value = id;
   selectionChanged(true);
 }
@@ -408,19 +406,10 @@ function selectCounty(county) {
     setBusy(false);
   }
   state.county = county;
-  markSelectedCounty();
   state.result = null;
-  MAP.fema?.clear();
   $("#area").value = "";
   $("#result").replaceChildren();
   MAP.status = {};
-  Object.assign(waterFeed, {status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0,
-    generation: waterFeed.generation + 1});
-  for (const layer of Object.values(waterLayers)) {
-    layer.fail(null);
-    layer.startLoading();
-  }
-  resetStreetReports();
   renderAreaMarkers();
   renderWaterLayers();
   renderWarningList();
@@ -428,28 +417,10 @@ function selectCounty(county) {
   syncWaterFeed();
 }
 
-function markSelectedCounty() {
-  for (const button of $("#counties").querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.county === state.county));
-  }
-}
-
-function initCountyButtons() {
-  for (const [id, county] of Object.entries(state.config.counties)) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.county = id;
-    text(button, county.name);
-    button.addEventListener("click", () => selectCounty(id));
-    $("#counties").append(button);
-  }
-  markSelectedCounty();
-}
-
 function initMap() {
   if (!window.L) return; // Without Leaflet the menus still do everything.
   const view = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.5 });
-  view.fitBounds(countyView().bounds, { padding: [24, 24] });
+  view.fitBounds(Object.values(state.config.counties).flatMap((county) => county.bounds), { padding: [24, 24] });
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 18,
     referrerPolicy: "strict-origin-when-cross-origin", // OSM's tile policy asks for a referrer.
@@ -459,14 +430,14 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
-  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, streetFeed.closures));
+  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, streetFeed.closures?.[report.county] ?? null));
   MAP.view = view;
   // Remember what opened a popup, so Escape from inside it returns focus there.
   view.on("popupopen", () => { MAP.popupSource = document.activeElement; });
   MAP.fema = femaMap(L, view, {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
     legend: $("#fema-legend"),
-    inWater, county: () => state.county, language: () => state.lang,
+    inWater, counties: () => Object.keys(state.config.counties), language: () => state.lang,
   });
   renderAreaMarkers();
   renderWaterLayers();
@@ -477,9 +448,9 @@ function renderAreaMarkers() {
   for (const marker of Object.values(MAP.markers)) marker.remove();
   MAP.markers = {};
   if (!MAP.view) return;
-  for (const area of countyView().areas) {
+  for (const [county, data] of Object.entries(state.config.counties)) for (const area of data.areas) {
     const marker = L.circleMarker([area.lat, area.lon]).addTo(MAP.view);
-    marker.on("click", () => chooseArea(area.id));
+    marker.on("click", () => chooseArea(area.id, county));
     const target = marker.getElement();
     if (target) {
       target.setAttribute("tabindex", "0");
@@ -489,10 +460,10 @@ function renderAreaMarkers() {
         if (!["Enter", " "].includes(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
-        chooseArea(area.id);
+        chooseArea(area.id, county);
       });
     }
-    MAP.markers[area.id] = marker;
+    MAP.markers[`${county}:${area.id}`] = marker;
   }
 }
 
@@ -511,8 +482,8 @@ function refreshMap({ move = false, animate = true } = {}) {
   text($("#map-hint"), UI[state.lang][countyView().areas.length ? "map_hint" : "map_county_hint"]);
   $("#reset-area").hidden = !area;
   if (!MAP.view) return;
-  for (const area of countyView().areas) {
-    const marker = MAP.markers[area.id], status = MAP.status[area.id]?.[force], isSel = area.id === selected;
+  for (const [county, data] of Object.entries(state.config.counties)) for (const area of data.areas) {
+    const marker = MAP.markers[`${county}:${area.id}`], status = county === state.county ? MAP.status[area.id]?.[force] : null, isSel = county === state.county && area.id === selected;
     marker.setStyle({
       radius: isSel ? 11 : status ? 8 : 6,
       color: "#ffffff", // A white ring reads on light and dark tiles.
@@ -529,7 +500,7 @@ function refreshMap({ move = false, animate = true } = {}) {
   } else if (area) {
     MAP.view.flyTo([area.lat, area.lon], 12, { duration: 0.8 });
   } else {
-    MAP.view.flyToBounds(countyView().bounds, { padding: [24, 24], duration: 0.8 });
+    MAP.view.flyToBounds(Object.values(state.config.counties).flatMap((county) => county.bounds), { padding: [24, 24], duration: 0.8 });
   }
 }
 
@@ -853,7 +824,6 @@ async function start() {
   }
   const area = params.get("area");
   $("#area").value = countyView().areas.some((item) => item.id === area) ? area : "";
-  initCountyButtons();
   applyLanguage();
   $("#force").disabled = false;
   document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {

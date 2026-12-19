@@ -3,7 +3,7 @@ import { addZonePatterns, renderZoneLegend, zoneLabel, zoneStyle } from "./fema-
 const messages = {
   en: {
     off: "Effective FEMA maps show flood risk.", loading: "Loading FEMA zones…",
-    zoom_in: "Zoom in to load flood-zone boundaries.", ok: "Effective FEMA flood zones for the selected county.",
+    zoom_in: "Zoom in to load flood-zone boundaries.", ok: "Effective FEMA flood zones for Miami-Dade and Broward.",
     empty: "FEMA returned no zones in this view. Coverage may be missing.",
     partial: "FEMA coverage is incomplete in this view. Zoom in to check a smaller area.",
     unavailable: "FEMA zones are unavailable. Move the map or switch the layer off and on to retry.",
@@ -14,7 +14,7 @@ const messages = {
   },
   es: {
     off: "Los mapas vigentes de FEMA muestran el riesgo de inundación.", loading: "Cargando zonas de FEMA…",
-    zoom_in: "Acerca el mapa para cargar los límites de las zonas.", ok: "Zonas de inundación vigentes de FEMA para el condado seleccionado.",
+    zoom_in: "Acerca el mapa para cargar los límites de las zonas.", ok: "Zonas de inundación vigentes de FEMA para Miami-Dade y Broward.",
     empty: "FEMA no devolvió zonas en esta vista. Puede faltar cobertura.",
     partial: "La cobertura de FEMA está incompleta. Acerca el mapa para consultar una zona más pequeña.",
     unavailable: "Las zonas de FEMA no están disponibles. Mueve el mapa o reactiva la capa para reintentar.",
@@ -88,7 +88,7 @@ function bindZonePopup(feature, path, controls) {
     const language = controls.language();
     panels.textContent = messages[language].panelLoading;
     const { signal } = request;
-    void showFirmPanels(panels, popup.getLatLng(), controls.county(), language, signal).then(() => {
+    void showFirmPanels(panels, popup.getLatLng(), props.county, language, signal).then(() => {
       if (!signal.aborted) popup.update();
     });
   });
@@ -137,21 +137,35 @@ export function femaMap(leaflet, map, controls) {
     group.clearLayers();
   }
 
-  async function load(query, controller) {
-    try {
-      const response = await fetch(`/api/flood-zones?${query}`, { signal: controller.signal });
-      const data = await response.json();
-      if (controller.signal.aborted) return;
-      group.clearLayers();
-      if (!response.ok) { show("unavailable"); return; }
-      group.addData(data.features);
-      show(data.status);
-      if (data.status !== "zoom_in") {
-        const delay = Math.max(1000, Math.min(300000, data.refreshAfterMs || 300000));
-        nextRefresh = setTimeout(() => update(true), delay);
+  async function load(bbox, controller) {
+    const results = await Promise.all(controls.counties().map(async (county) => {
+      try {
+        const query = new URLSearchParams({ county, bbox });
+        const response = await fetch(`/api/flood-zones?${query}`, { signal: controller.signal });
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.features) ||
+            !["ok", "empty", "partial", "zoom_in"].includes(data.status)) return null;
+        return { county, ...data };
+      } catch {
+        return null;
       }
-    } catch {
-      if (!controller.signal.aborted) { group.clearLayers(); show("unavailable"); }
+    }));
+    if (controller.signal.aborted) return;
+    group.clearLayers();
+    const available = results.filter(Boolean);
+    if (!available.length) { show("unavailable"); return; }
+    for (const data of available) {
+      group.addData(data.features.map((feature) => ({
+        ...feature, properties: { ...feature.properties, county: data.county },
+      })));
+    }
+    const hasFeatures = available.some((data) => data.features.length);
+    const incomplete = available.length < results.length || available.some((data) => data.status === "partial");
+    const zoom = available.some((data) => data.status === "zoom_in");
+    show(incomplete || (zoom && hasFeatures) ? "partial" : zoom ? "zoom_in" : hasFeatures ? "ok" : "empty");
+    if (!zoom || hasFeatures) {
+      const delay = Math.max(1000, Math.min(300000, ...available.map((data) => data.refreshAfterMs || 300000)));
+      nextRefresh = setTimeout(() => update(true), delay);
     }
   }
 
@@ -183,7 +197,7 @@ export function femaMap(leaflet, map, controls) {
       show("zoom_in");
       return;
     }
-    const query = new URLSearchParams({ county: controls.county(), bbox: bbox.join(",") }).toString();
+    const query = bbox.join(",");
     if (query === key && !refresh) return;
     clear();
     key = query;

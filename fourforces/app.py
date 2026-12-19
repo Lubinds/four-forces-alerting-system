@@ -43,6 +43,7 @@ WEB = Path(__file__).with_name("web")
 STATIC = {  # Only these files are served.
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/county-layers.mjs": ("county-layers.mjs", "text/javascript; charset=utf-8"),
     "/water-layer.mjs": ("water-layer.mjs", "text/javascript; charset=utf-8"),
     "/fema-map.mjs": ("fema-map.mjs", "text/javascript; charset=utf-8"),
     "/fema-legend.mjs": ("fema-legend.mjs", "text/javascript; charset=utf-8"),

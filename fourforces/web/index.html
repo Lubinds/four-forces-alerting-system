@@ -17,21 +17,10 @@
     <button type="button" data-lang="es">Español</button>
     <button type="button" data-lang="en">English</button>
   </div>
-  <label class="element-filter">
-    <span class="sr-only" data-i18n="element"></span>
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
-      <path d="M3 5h18l-7 8v5l-4 2v-7z"/>
-    </svg>
-    <select id="force" aria-controls="topic map-layers-panel map result" disabled></select>
-  </label>
 </header>
 
 <main class="wide">
   <section class="controls" aria-label="Search">
-    <div class="county-control">
-      <span id="county-label" data-i18n="countyLabel"></span>
-      <div id="counties" role="group" aria-labelledby="county-label"></div>
-    </div>
     <input type="hidden" id="area" value="">
     <label><span data-i18n="topic"></span><select id="topic"></select></label>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
@@ -50,11 +39,16 @@
         <section id="map-layers-panel" aria-labelledby="map-layers-title" hidden>
           <header class="map-layers-heading">
             <div>
-              <strong id="map-layers-title" data-i18n="waterLayers"></strong>
+              <strong id="map-layers-title" data-i18n="mapLayers"></strong>
               <p id="map-layers-county" class="meta"></p>
             </div>
             <button type="button" id="map-layers-close" data-i18n="closeLayers"></button>
           </header>
+          <div class="layer-force">
+            <span data-i18n="element"></span>
+            <select id="force" hidden aria-controls="topic map-layers-panel map result" disabled></select>
+            <span id="layer-forces" role="group" data-i18n-label="element"></span>
+          </div>
           <div id="map-layers-prompt">
             <button type="button" id="map-layers-water" class="secondary" data-i18n="showWaterLayers"></button>
           </div>
