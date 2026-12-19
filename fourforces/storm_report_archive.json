@@ -1,0 +1,817 @@
+{
+ "source": "https://mesonet.agron.iastate.edu/geojson/lsr.geojson?wfos=MFL&sts=2024-06-11T04%3A00Z&ets=2024-06-14T04%3A00Z",
+ "retrievedAt": "2026-12-18",
+ "note": "Iowa Environmental Mesonet archive of NWS Miami Local Storm Reports. Unofficial and possibly incomplete.",
+ "features": [
+  {
+   "id": "0",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "D",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "TSTM WND DMG",
+    "state": "FL",
+    "remark": "Tree Down at NW 59th AVE & Buchanan street along with a house driveway carport damage.",
+    "city": "2 ENE North Perry Airpo",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T13:30:00Z",
+    "lon": -80.21,
+    "lat": 26.02,
+    "qualifier": null,
+    "product_id": "202406121542-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.21,
+     26.02
+    ]
+   }
+  },
+  {
+   "id": "1",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "E",
+    "magf": null,
+    "county": "Collier",
+    "typetext": "FLOOD",
+    "state": "FL",
+    "remark": "Public report of street flooding in Everglades City via Twitter around 512 PM.",
+    "city": "Everglades City",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-11T21:12:00Z",
+    "lon": -81.39,
+    "lat": 25.86,
+    "qualifier": null,
+    "product_id": "202406112205-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.39,
+     25.86
+    ]
+   }
+  },
+  {
+   "id": "2",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "E",
+    "magf": null,
+    "county": "Collier",
+    "typetext": "FLOOD",
+    "state": "FL",
+    "remark": "Under water, cars are having trouble passing through.",
+    "city": "Naples",
+    "source": "Law Enforcement",
+    "unit": null,
+    "valid": "2024-06-13T19:09:00Z",
+    "lon": -81.79,
+    "lat": 26.14,
+    "qualifier": null,
+    "product_id": "202406132053-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.79,
+     26.14
+    ]
+   }
+  },
+  {
+   "id": "3",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "E",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLOOD",
+    "state": "FL",
+    "remark": "Trained spotter reported over 2 inches of standing water around warehouses near NW 166th St and NW 54th Ave at 615 PM.",
+    "city": "2 NE Miami Lakes",
+    "source": "Trained Spotter",
+    "unit": null,
+    "valid": "2024-06-11T22:15:00Z",
+    "lon": -80.29,
+    "lat": 25.92,
+    "qualifier": null,
+    "product_id": "202406112223-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.29,
+     25.92
+    ]
+   }
+  },
+  {
+   "id": "4",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "City of Hallandale Beach social media post mentioned blocked roads (NE 8th Ave and East Hallandale Beach Blvd) due to heavy rainfall and flooded roadways.",
+    "city": "Hallandale",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-11T19:30:00Z",
+    "lon": -80.14,
+    "lat": 25.99,
+    "qualifier": null,
+    "product_id": "202406111932-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.14,
+     25.99
+    ]
+   }
+  },
+  {
+   "id": "5",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "City of Hallandale Beach social media post mentions blocked roads (NE 8th Ave and East Hallandale Beach Blvd) due to heavy rainfall and flooded roadways.",
+    "city": "Hallandale",
+    "source": "County Official",
+    "unit": null,
+    "valid": "2024-06-11T19:30:00Z",
+    "lon": -80.14,
+    "lat": 25.99,
+    "qualifier": null,
+    "product_id": "202406121914-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.14,
+     25.99
+    ]
+   }
+  },
+  {
+   "id": "6",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "City of Weston reports flooding at 5:30PM. Weston Road & Emerald Estates Drive is not passable on Emerald Estates Dr.",
+    "city": "Weston",
+    "source": "Local Official",
+    "unit": null,
+    "valid": "2024-06-12T21:39:00Z",
+    "lon": -80.39,
+    "lat": 26.11,
+    "qualifier": null,
+    "product_id": "202406122140-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.39,
+     26.11
+    ]
+   }
+  },
+  {
+   "id": "7",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Corrects previous flash flood report from 2 NW Fort Lauderdale. Interstate 95 southbound traffic is being diverted onto Oakland Park Blvd. The entrances to Interstate 95 at Sunrise Blvd, Broward Blvd, Davie Blvd, and SR-84 have been closed due to flooding and inaccessible roadways.",
+    "city": "2 NW Fort Lauderdale",
+    "source": "Emergency Mngr",
+    "unit": null,
+    "valid": "2024-06-12T19:53:00Z",
+    "lon": -80.17,
+    "lat": 26.14,
+    "qualifier": null,
+    "product_id": "202406121955-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.17,
+     26.14
+    ]
+   }
+  },
+  {
+   "id": "8",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Flooded roadways at Dixie Hwy and Atlantic Blvd. Water on roads creating conditions not drivable.",
+    "city": "Pompano Beach",
+    "source": "Trained Spotter",
+    "unit": null,
+    "valid": "2024-06-12T19:09:00Z",
+    "lon": -80.13,
+    "lat": 26.23,
+    "qualifier": null,
+    "product_id": "202406121914-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.13,
+     26.23
+    ]
+   }
+  },
+  {
+   "id": "9",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Fort Lauderdale Airport FFA reported flooding on North ramp, control exits, west side of airport, and runway exits.",
+    "city": "1 NNW Dania Beach",
+    "source": "Other Federal",
+    "unit": null,
+    "valid": "2024-06-12T20:38:00Z",
+    "lon": -80.15,
+    "lat": 26.07,
+    "qualifier": null,
+    "product_id": "202406122040-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.15,
+     26.07
+    ]
+   }
+  },
+  {
+   "id": "10",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Interstate 95 southbound traffic is being diverted onto Oakland Park Blvd. The entrances to Interstate 95 at Sunrise Blvd, Broward Blvd, Davie Blvd, and SR-84 have been closed.",
+    "city": "2 NW Fort Lauderdale",
+    "source": "Emergency Mngr",
+    "unit": null,
+    "valid": "2024-06-12T19:53:00Z",
+    "lon": -80.17,
+    "lat": 26.14,
+    "qualifier": null,
+    "product_id": "202406121954-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.17,
+     26.14
+    ]
+   }
+  },
+  {
+   "id": "11",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Reports of standing water on airport runways at Ft. Lauderdale-Hollywood International Airport. There are delays, cancellations, & standing water on the neighboring roadways.",
+    "city": "1 NW Dania Beach",
+    "source": "Local Official",
+    "unit": null,
+    "valid": "2024-06-12T19:38:00Z",
+    "lon": -80.15,
+    "lat": 26.07,
+    "qualifier": null,
+    "product_id": "202406121941-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.15,
+     26.07
+    ]
+   }
+  },
+  {
+   "id": "12",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Social media post shows flooded roadways in Hallandale at E Hallandale Beach Blvd and Hwy 1. Water is up to bottom of small cars, covering sidewalks and road medians.",
+    "city": "Hallandale",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T19:49:00Z",
+    "lon": -80.14,
+    "lat": 25.99,
+    "qualifier": null,
+    "product_id": "202406121952-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.14,
+     25.99
+    ]
+   }
+  },
+  {
+   "id": "13",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Social media video shows flood roadways in Hallandale Beach near Federal Hwy and East Pembroke Rd. The water is approaching the bottom of car windows of a sedan.",
+    "city": "1 NNE Hallandale",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T19:25:00Z",
+    "lon": -80.14,
+    "lat": 26.0,
+    "qualifier": null,
+    "product_id": "202406121933-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.14,
+     26.0
+    ]
+   }
+  },
+  {
+   "id": "14",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Broward",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Sterling Road between SW 2nd and SW 3rd Ave in Dania Beach - under water.",
+    "city": "1 SW Dania Beach",
+    "source": "Broadcast Media",
+    "unit": null,
+    "valid": "2024-06-12T18:10:00Z",
+    "lon": -80.15,
+    "lat": 26.05,
+    "qualifier": null,
+    "product_id": "202406121813-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.15,
+     26.05
+    ]
+   }
+  },
+  {
+   "id": "15",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Collier",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Broadcast media reports street flooding on portions of Marco Island. Social media pictures show an estimate 3 to 5 inches on the roads.",
+    "city": "Marco Island",
+    "source": "Broadcast Media",
+    "unit": null,
+    "valid": "2024-06-12T21:41:00Z",
+    "lon": -81.73,
+    "lat": 25.94,
+    "qualifier": null,
+    "product_id": "202406122143-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -81.73,
+     25.94
+    ]
+   }
+  },
+  {
+   "id": "16",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "95 ramp south bound at 151ST flooded. 95 ramp North bound at 135ST flooded. 95 South Express lanes flooded at NW 67th ST. 95 North/South flooded at US 441. Gratigny Parkway flooded at NW 42ST and at NW 32st.",
+    "city": "North Miami area",
+    "source": "Dept of Highways",
+    "unit": null,
+    "valid": "2024-06-12T20:08:00Z",
+    "lon": -80.2,
+    "lat": 25.91,
+    "qualifier": null,
+    "product_id": "202406122012-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.2,
+     25.91
+    ]
+   }
+  },
+  {
+   "id": "17",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Miami-Dade EM reports that the fire department made a rescue from a home due to 3 - 4 feet of water in home. In a neighborhood near NW 145th St and NW 7th Ave in North Miami.",
+    "city": "2 WNW North Miami",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T20:01:00Z",
+    "lon": -80.22,
+    "lat": 25.91,
+    "qualifier": null,
+    "product_id": "202406122004-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.22,
+     25.91
+    ]
+   }
+  },
+  {
+   "id": "18",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Pictures on social media from Bay Harbor Islands shows water on flooded roadways up to bottom of the cars and covering sidewalks.",
+    "city": "3 E North Miami",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T18:45:00Z",
+    "lon": -80.13,
+    "lat": 25.89,
+    "qualifier": null,
+    "product_id": "202406121914-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.13,
+     25.89
+    ]
+   }
+  },
+  {
+   "id": "19",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Public reported flooded streets and sidewalks in the area of Byron Ave and 69th Street in Miami Beach. Photographs showed water nearly reaching into the front doors of several homes. Report also included flooded cars in the area.",
+    "city": "3 N Miami Beach",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-11T22:45:00Z",
+    "lon": -80.12,
+    "lat": 25.85,
+    "qualifier": null,
+    "product_id": "202406112258-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.12,
+     25.85
+    ]
+   }
+  },
+  {
+   "id": "20",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Significant ponding seen on the roads at the intersection of SW 1st Ave and 10th St.",
+    "city": "Miami",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-11T18:53:00Z",
+    "lon": -80.2,
+    "lat": 25.76,
+    "qualifier": null,
+    "product_id": "202406111928-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.2,
+     25.76
+    ]
+   }
+  },
+  {
+   "id": "21",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Social media pictures and videos of flooding and approximately 12 to 18 inches of water on the ground at Morningside Park.",
+    "city": "3 E Liberty City",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T20:24:00Z",
+    "lon": -80.18,
+    "lat": 25.82,
+    "qualifier": null,
+    "product_id": "202406122026-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.18,
+     25.82
+    ]
+   }
+  },
+  {
+   "id": "22",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Social media pictures show flooding in North Bay Village. Water on the roads is up to the bottom of cars.",
+    "city": "3 ESE Miami Shores",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-12T20:32:00Z",
+    "lon": -80.15,
+    "lat": 25.85,
+    "qualifier": null,
+    "product_id": "202406122033-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.15,
+     25.85
+    ]
+   }
+  },
+  {
+   "id": "23",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Street flooding in downtown Miami at Biscayne Blvd and NE 14th Steet. Picture on social media shows approximately 3 to 4 inches of water on the roads.",
+    "city": "1 NNE Miami",
+    "source": "Public",
+    "unit": null,
+    "valid": "2024-06-11T19:26:00Z",
+    "lon": -80.19,
+    "lat": 25.79,
+    "qualifier": null,
+    "product_id": "202406111928-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.19,
+     25.79
+    ]
+   }
+  },
+  {
+   "id": "24",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "F",
+    "magf": null,
+    "county": "Miami-Dade",
+    "typetext": "FLASH FLOOD",
+    "state": "FL",
+    "remark": "Water on flooded roadways approximately 6 to 12 inches. Stalled cars and water up to bus stop bench seat.",
+    "city": "North Miami Beach",
+    "source": "Law Enforcement",
+    "unit": null,
+    "valid": "2024-06-12T19:00:00Z",
+    "lon": -80.16,
+    "lat": 25.93,
+    "qualifier": null,
+    "product_id": "202406121914-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": ""
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.16,
+     25.93
+    ]
+   }
+  },
+  {
+   "id": "25",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "M",
+    "magf": 44.0,
+    "county": "AMZ650",
+    "typetext": "MARINE TSTM WIND",
+    "state": "FL",
+    "remark": "Juno Beach Pier measured a wind gust of 38 kts or 44 mph.",
+    "city": "1 N Juno Beach",
+    "source": "Mesonet",
+    "unit": "MPH",
+    "valid": "2024-06-11T10:05:00Z",
+    "lon": -80.06,
+    "lat": 26.89,
+    "qualifier": "M",
+    "product_id": "202406111007-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": "44"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.06,
+     26.89
+    ]
+   }
+  },
+  {
+   "id": "26",
+   "type": "Feature",
+   "properties": {
+    "wfo": "MFL",
+    "type": "M",
+    "magf": 55.0,
+    "county": "AMZ651",
+    "typetext": "MARINE TSTM WIND",
+    "state": "FL",
+    "remark": "Mesonet station XGVT Government Cut reported a wind gust of 55mph as a strong thunderstorm moved offshore.",
+    "city": "5 SSE Miami Beach",
+    "source": "Mesonet",
+    "unit": "MPH",
+    "valid": "2024-06-12T15:44:00Z",
+    "lon": -80.1,
+    "lat": 25.75,
+    "qualifier": "M",
+    "product_id": "202406121557-KMFL-NWUS52-LSRMFL",
+    "st": "FL",
+    "magnitude": "55"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.1,
+     25.75
+    ]
+   }
+  }
+ ]
+}

@@ -23,6 +23,22 @@ The Iowa Environmental Mesonet archive returned 27 NWS Miami records for the Jun
 | Miami-Dade | The county mitigation report identifies several streets flooded in June 2024 and gives an event date range. | Keep event summaries available as historical references. A street pin in the current layer needs a usable time for that observation. [County mitigation strategy](https://www.miamidade.gov/resources/emergency/documents/lms-part-1-the-strategy.pdf#page=85) |
 | Broward | The county's November 2026 update distinguishes partial flooding, closed segments and cleared roads. At Pine Island Road and Gatehouse Road, it reports two flooded northbound lanes and one open lane. | Preserve direction and partial-lane wording. A current closure requires separate official evidence for the matching segment, direction and time. [Broward roadway update](https://www.broward.org/Closures) |
 
+### Census replay of the archived sample
+
+On December 18, 2026, the M6.4.1 replay ran the same June 2024 archive through the current resolver against live Census TIGERweb county and road data. The archive is saved as [`fourforces/storm_report_archive.json`](fourforces/storm_report_archive.json). Rerun it with `uv run python fourforces/storm_report_replay.py`.
+
+County assignment matched the archive for all 21 records: 10 Miami-Dade, 11 Broward, and the 3 Collier records were excluded. Only one record received a street pin. The table gives the expected outcome that M6.4.2 to M6.4.4 must reach.
+
+| Report | Current result | What Census confirms | Expected outcome |
+|---|---|---|---|
+| Miami · SW 1st Ave and 10th St, June 11 18:53 UTC | Miami-Dade, text only. The pattern captured "the intersection of SW 1st Ave" as the first street. | SW 1st Ave crosses SW 10th St, not SE 10th St. The crossing is two points about 40 m apart, 0.7 km from the rounded report point. | Located at SW 1st Ave and SW 10th St, about −80.1955, 25.7644, if the unprefixed "10th St" is resolved by the unique crossing. |
+| Miami · Biscayne Blvd and NE 14th "Steet", June 11 19:26 UTC | Miami-Dade, text only. The source misspells "Street", so no intersection is read. | Biscayne Blvd crosses NE 14th St once at −80.1891, 25.7883, 0.2 km from the report point. | Located if the resolver accepts this misspelling; otherwise text only. M6.4.3 decides. |
+| Weston · Weston Road and Emerald Estates Drive, June 12 21:39 UTC | Broward, text only. | Census lists both roads within about 9 km, but its geometry has no crossing between them. Emerald Estates Dr is about 5 km from the rounded point. | Broward, text only. The sources cannot confirm a junction. The city road reference names it, so keep the report text and the city's 5:30 p.m. time. |
+| Hallandale Beach · NE 8th Ave and East Hallandale Beach Blvd, two products: 202406111932 and 202406121914 | Two Broward text-only records. The street names sit in parentheses, which the pattern misses. The remarks differ by one word, so verbatim matching keeps both. | NE 8th Ave crosses E Hallandale Beach Blvd once at −80.1403, 25.9858, 0.5 km from the report point. | One Broward record located at that crossing, with both product IDs kept as sources. |
+| North Miami · "a neighborhood near NW 145th St and NW 7th Ave", June 12 20:01 UTC | Miami-Dade, located at −80.2117, 25.9074. | The two streets cross once. | Review in M6.4.3. The report describes a home rescue in a neighborhood near the junction, not flooding at the junction itself. |
+
+All other county records are locality descriptions, highway segments, airport areas or road ranges. They stay as text in their county.
+
 ## Other candidates
 
 | Coverage and source | What it offers | Status |

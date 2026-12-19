@@ -180,10 +180,26 @@ See the [source verification notes](RESEARCH_STREET_FLOOD_SOURCES.md) for checke
 | M6.1 | **Done** · Identify shared and county-specific data sources and record what each measures. | 60–120 | 90 min | 2 min 30 s |
 | M6.2 | **In progress** · Verify sample records, reuse and access terms, observation and update times, location precision, corrections and expiry behavior. | 60–150 | 105 min | 4 min 25 s recorded |
 | M6.3 | **Done** · Ingest NWS Local Storm Reports and preserve the publisher, source ID, observation time, retrieval time and source link. Handle refresh and outages. | 150–300 | 225 min | 5 min |
-| M6.4 | **In progress** · Validate coordinates and resolve unambiguous roads or intersections within the selected county. Deduplicate reports and retain ambiguous ones in text. | 120–240 | 180 min | Started 02:12:37 EST on December 17 |
+| M6.4 | **In progress · S2** · M6.4.1 done · Validate county and street locations, deduplicate reports and retain ambiguous ones in text. [Subtasks](#m64-subtasks) | 120–240 | 180 min | Earlier sessions lack complete timing. |
 | M6.5 | Add a bilingual street-observation switch to **Layers**. Show when and where flooding was reported, and handle aged data and coverage gaps. | 150–300 | 225 min | — |
 | M6.6 | Verify roadway closures independently against current official notices for the same segment, direction and time. Keep conflicting evidence attributed. | 90–180 | 135 min | — |
 | M6.7 | Pass A14 in both counties. Run regression checks and update the user guide and demo. | 90–150 | 120 min | — |
+
+### M6.4 subtasks
+
+Miami-Dade and Broward share the following execution order. The ETAs allocate the original 180-minute target. Existing resolver code and source checks carry forward. Record active elapsed time and variance against each ETA as the work resumes. Severity and model choices follow [SEVERITY.md](SEVERITY.md).
+
+| Subtask | Completion check | Severity | Codex model / effort | ETA | Actual |
+|---|---|---|---|---:|---:|
+| M6.4.1 | Replay the archived reports against Census county and road data. Record the expected outcomes for Miami, Weston and the two Hallandale repeat reports, including any location the sources cannot confirm. | S3 | GPT-6.2-Sol / High | 25 min | **Done** · 3 min 46 s (−21 min 14 s) |
+| M6.4.2 | Validate source coordinates and county membership. Test both sides of the shared boundary, rounded points spanning it, missing coordinates and an out-of-county report. | S2 | GPT-6.3-Astra / High | 35 min | — |
+| M6.4.3 | Resolve named roads or intersections only when the report and geometry identify a unique location within the county. Keep multiple candidates and locality-only reports in text. | S2 | GPT-6.3-Astra / High | 55 min | — |
+| M6.4.4 | Deduplicate repeated observations while preserving source IDs. Check that the Hallandale repeat appears once and distinct or conflicting observations remain attributable. | S4 | GPT-6.2-Sol / Medium | 25 min | — |
+| M6.4.5 | Verify the county API returns located, text-only and unassigned records consistently, including during a Census outage. Preserve the existing office-wide response. | S4 | GPT-6.2-Sol / Medium | 20 min | — |
+| M6.4.6 | Run regression tests and replay the county examples through the finished resolver. Record outcomes for both counties and reconcile measured time against the estimates. | S6 | GPT-6.2-Sol / Medium | 20 min | — |
+| **Total** | | **S2 overall** | | **180 min** | — |
+
+Earlier M6.4 sessions started at 02:12:37 EST on December 17 and resumed at 16:51:21 EST on December 18. Their stop times were unrecorded. The actuals column starts with the next timed work on each subtask.
 
 ### Phase 4 time tracking
 
@@ -192,6 +208,7 @@ Original M6 estimate **12–24 h**, with an **18 h** target. Record elapsed time
 - **M6.1** · 2 min 30 s against 90 min, from 14:20:46 to 14:23:16 EST on December 15, 2026. Identified NOAA Local Storm Reports as a shared candidate, Miami's FloodTracker and 311 records as local reports, and Broward's RAIN and Document the Floods programs as local leads. FDOT remains the source to check for a separate roadway status. [NOAA Local Storm Reports](https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer) · [Miami FloodTracker](https://www.miami.gov/My-Home-Neighborhood/Solve-a-Problem/Report-Flooding) · [Broward RAIN](https://mapbroward.org/public-works/) · [Broward Document the Floods](https://crowdsource.broward.org/) · [FDOT FL511](https://www.fdot.gov/traffic/its/fl511)
 - **M6.2** · 4 min 25 s recorded against the 105 min target, from 14:23:16 to 14:27:41 EST on December 15. Verified NOAA's public response and reuse terms and checked 21 past flood reports from the two counties. Confirmed two named intersections against local documents. Road geometry resolution, correction and age rules, and supplementary feed access remain open. [First-pass findings](RESEARCH_STREET_FLOOD_SOURCES.md)
 - **M6.3** · 5 min actual against the original 225 min target and the revised 15 min estimate, from 15:50:25 to 15:55:25 EST on December 15. Added the NOAA Miami-office adapter, shared cache and outage handling at `/api/storm-reports`. The live endpoint returned HTTP 200 with zero matching records, and a second request reused the same snapshot. Offline fixtures checked populated data and outage recovery. All 211 Python tests, six JavaScript tests and both saved replays passed. [Ingestion contract](RESEARCH_SDD.md#planned-map-layers)
+- **M6.4.1** · 3 min 46 s against the 25 min ETA, 21 min 14 s under, from 19:08:35 to 19:12:21 EST on December 18. Replayed the 24 archived NWS Miami flood records through the resolver against live Census county and road data. County assignment matched for all 10 Miami-Dade and 11 Broward records and excluded the 3 Collier records. Only one record received a street pin. Census confirms the Miami SW 1st Ave and SW 10th St, Biscayne Blvd and NE 14th St, and Hallandale NE 8th Ave and E Hallandale Beach Blvd crossings. It cannot confirm the Weston Road and Emerald Estates Drive junction, which stays text only. The two Hallandale products stay separate under verbatim matching. Added the archive fixture, a replay script and an offline archive test. 212 Python tests passed; one FEMA map browser test failed once and passed on rerun. [Expected outcomes](RESEARCH_STREET_FLOOD_SOURCES.md#census-replay-of-the-archived-sample)
 
 ### Phase 4 dependencies
 

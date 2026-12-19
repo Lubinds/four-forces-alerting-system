@@ -91,3 +91,16 @@ def test_storm_report_refresh_keeps_retrieval_time_through_outage_and_recovers()
     recovered = feed.get()
     assert recovered["status"] == "ok" and recovered["reports"] == []
     assert recovered["retrievedAt"] == clock.return_value.isoformat()
+
+
+def test_archived_reports_keep_both_counties_and_repeat_products():
+    from collections import Counter
+    from storm_report_replay import archived_reports
+
+    reports = archived_reports()
+    assert Counter(r["archiveCounty"] for r in reports) == {"Broward": 11, "Miami-Dade": 10, "Collier": 3}
+    assert len({r["sourceId"] for r in reports}) == len(reports)
+    hallandale = [r for r in reports if "NE 8th Ave and East Hallandale Beach Blvd" in r["remarks"]]
+    assert len(hallandale) == 2 and hallandale[0]["productId"] != hallandale[1]["productId"]
+    assert hallandale[0]["observedAt"] == hallandale[1]["observedAt"] == "2024-06-11T19:30:00+00:00"
+    assert hallandale[0]["geometry"] == hallandale[1]["geometry"]
