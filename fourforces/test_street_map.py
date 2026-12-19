@@ -62,7 +62,7 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     assert marker.get_attribute("title").startswith("Flood report: Flash flood, Miami,")
     marker.focus()
     page.keyboard.press("Enter")
-    popup = page.locator(".leaflet-popup-content .street-report-detail")
+    popup = page.locator(".leaflet-popup-content .street-report-detail").last  # A closed popup may still be fading out.
     playwright.expect(popup).to_contain_text("NWS event time ·")
     playwright.expect(popup).to_contain_text("Source records · synthetic-current-pin")
     page.keyboard.press("Escape")
@@ -186,7 +186,7 @@ def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archi
     assert list_links.count() >= 1
     page.locator(".street-report-pin").first.focus()
     page.keyboard.press("Enter")
-    popup = page.locator(".leaflet-popup-content .street-report-detail")
+    popup = page.locator(".leaflet-popup-content .street-report-detail").last  # A closed popup may still be fading out.
     playwright.expect(popup).to_contain_text("Closure status unknown")
     playwright.expect(popup.locator("a[href='https://www.miamidade.gov/global/transportation/road-closures.page']")).to_have_count(1)
     page.keyboard.press("Escape")
@@ -216,3 +216,59 @@ def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archi
     playwright.expect(page.locator("#street-report-list")).to_contain_text("Official closure check unavailable")
     playwright.expect(page.locator("#street-status")).to_contain_text("on the map")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+
+
+# M6.6.6: each county in each language, matched by keyboard, then a closure-source outage.
+@pytest.mark.parametrize(("page", "county", "lang", "road", "full", "partial", "down"), [
+    ((1280, "dark"), "broward", "es", "Dixie Hwy",
+     "Test transportation agency informa Dixie Hwy cerrada en ambos sentidos",
+     "2 de 3 carriles cerrados en Dixie Hwy en sentido sur",
+     "La consulta oficial de cierres no está disponible"),
+    ((360, "light"), "broward", "en", "Dixie Hwy",
+     "Test transportation agency reports Dixie Hwy closed in both directions",
+     "2 of 3 lanes on Dixie Hwy closed southbound", "Official closure check unavailable"),
+    ((1280, "light"), "miami-dade", "es", "Biscayne Blvd",
+     "Test transportation agency informa Biscayne Blvd cerrada en ambos sentidos",
+     "2 de 3 carriles cerrados en Biscayne Blvd en sentido sur",
+     "La consulta oficial de cierres no está disponible"),
+], indirect=["page"])
+def test_closure_line_by_county_and_language(page, monkeypatch, archive, web_clients, county, lang, road, full, partial, down):
+    from fakes.closure_notices import closure_notices
+
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(lambda: closure_notices(now)))
+    page.locator(f'[data-county="{county}"]').click()
+    if lang == "es":
+        page.locator('[data-lang="es"]').click()
+    open_layers(page)
+    page.locator("#street-enabled").check()
+    pin = page.locator(".street-report-pin").first
+    pin.wait_for()
+    page.wait_for_function("() => !document.querySelector('#street-report-list').textContent.match(/Checking official|Consultando cierres/)")
+    page.keyboard.press("Escape")
+    pin.focus()
+    page.keyboard.press("Enter")
+    popup = page.locator(".leaflet-popup-content .street-report-detail").last  # A closed popup may still be fading out.
+    playwright.expect(popup).to_contain_text(full)
+    playwright.expect(popup).to_contain_text(partial)
+    # Expired, undated and other-county notices never appear, and no notice reads as "open".
+    assert popup.inner_text().count("Test transportation agency") == 3  # Both directions, northbound, southbound lanes.
+    assert "open" not in popup.inner_text().lower().replace("opener", "")
+    page.keyboard.press("Escape")
+    playwright.expect(page.locator(".leaflet-popup")).to_have_count(0)
+    playwright.expect(pin).to_be_focused()
+
+    def failing():
+        raise TimeoutError("closure source down")
+
+    monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(failing))
+    other = "miami-dade" if county == "broward" else "broward"
+    page.locator(f'[data-county="{other}"]').click()
+    page.locator(f'[data-county="{county}"]').click()
+    playwright.expect(page.locator("#street-report-list")).to_contain_text(down)
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+    page.locator(".street-report-pin").first.focus()
+    page.keyboard.press("Enter")
+    playwright.expect(popup).to_contain_text(down)
+    playwright.expect(popup).not_to_contain_text(road + " closed")
+    assert not web_clients[0].calls and not web_clients[1].calls

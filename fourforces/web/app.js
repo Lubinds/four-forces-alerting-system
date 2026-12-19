@@ -461,6 +461,8 @@ function initMap() {
   }
   MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, streetFeed.closures));
   MAP.view = view;
+  // Remember what opened a popup, so Escape from inside it returns focus there.
+  view.on("popupopen", () => { MAP.popupSource = document.activeElement; });
   MAP.fema = femaMap(L, view, {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
     legend: $("#fema-legend"),
@@ -826,7 +828,15 @@ function fetchBoardQuietly() {
 document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight" && skip) skip();
   if (e.key !== "Escape") return;
-  if (!$("#map-layers-panel").hidden) {
+  // Leaflet closes popups on Escape only when the map container itself has focus,
+  // not a focused pin, zone or area marker. Close it here and keep focus where it was.
+  const inMap = $("#map").contains(document.activeElement) || document.activeElement?.closest?.(".leaflet-popup");
+  if (inMap && document.querySelector("#map .leaflet-popup")) {
+    e.preventDefault();
+    const back = document.activeElement?.closest?.(".leaflet-popup") ? MAP.popupSource : document.activeElement;
+    MAP.view.closePopup();
+    back?.focus?.();
+  } else if (!$("#map-layers-panel").hidden) {
     e.preventDefault();
     setLayersOpen(false, true);
   } else if (params.get("demo") === "1") {
