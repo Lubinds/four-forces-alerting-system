@@ -36,6 +36,10 @@
           </svg>
           <span data-i18n="mapLayers"></span>
         </button>
+        <div id="map-layers-preview" role="group" aria-label="Layers" hidden>
+          <span id="preview-forces"></span>
+          <button type="button" id="map-layers-more"><span aria-hidden="true">⋯</span></button>
+        </div>
         <section id="map-layers-panel" aria-labelledby="map-layers-title" hidden>
           <header class="map-layers-heading">
             <div>
@@ -95,8 +99,6 @@
     <details id="fema-legend" open hidden>
       <summary></summary>
       <p class="meta" data-legend="note"></p>
-      <h3 data-legend="overview"></h3>
-      <ul data-legend="overview-zones"></ul>
       <h3 data-legend="risk"></h3>
       <ul data-legend="zones"></ul>
       <h3 data-legend="active"></h3>

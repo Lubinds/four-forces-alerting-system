@@ -1,15 +1,18 @@
-// Colors come from CSS tokens. Each family also has its own printed pattern.
+// The map shows FEMA high-risk zones only, in one set of blues at every zoom level:
+// light blue for the A family and dark blue for the coastal V family.
+export const ZONE_COLORS = {
+  a: { fill: "#6baed6", line: "#3182bd", opacity: .45 },
+  v: { fill: "#2171b5", line: "#08519c", opacity: .55 },
+};
 const zones = {
-  a: { en: "A family · Special flood hazard", es: "Familia A · Peligro especial de inundación", marks: "M-2 2L2 -2 M0 8L8 0 M6 10L10 6" },
-  v: { en: "V family · Coastal high hazard", es: "Familia V · Peligro costero alto", marks: "M-2 2L2 -2 M0 8L8 0 M6 10L10 6 M-2 6L2 10 M0 0L8 8 M6 -2L10 2" },
-  water: { en: "Open water · No zone classification", es: "Agua abierta · Sin clasificación de zona", marks: "M0 4 Q2 1 4 4 T8 4" },
+  a: { en: "A family · Special flood hazard", es: "Familia A · Peligro especial de inundación" },
+  v: { en: "V family · Coastal high hazard", es: "Familia V · Peligro costero alto" },
 };
 
-// The map shows only these families; any other zone (X, B, C, D, unmapped, unrecognized) returns null and is not drawn.
+// Any other zone (X, B, C, D, open water, unmapped, unrecognized) returns null and is not drawn.
 export function zoneFamily({ zone, subtype } = {}) {
+  if (typeof subtype === "string" && subtype.trim().toUpperCase() === "OPEN WATER") return null;
   const code = typeof zone === "string" ? zone.trim().toUpperCase() : "";
-  const detail = typeof subtype === "string" ? subtype.trim().toUpperCase() : "";
-  if (code === "OPEN WATER" || detail === "OPEN WATER") return "water";
   if (/^V(?:E|[1-9]|[12]\d|30)?$/.test(code)) return "v";
   if (/^A(?:E|H|O|99|[1-9]|[12]\d|30)?$/.test(code) ||
       /^AR(?:\/A(?:E|H|O|[1-9]|[12]\d|30|1-A30)?)?$/.test(code.replace(/\s/g, ""))) return "a";
@@ -28,42 +31,23 @@ function svg(tag, attrs = {}) {
   return node;
 }
 
-const ink = (family) => `var(--fema-${family})`;
-const fill = (prefix, family) => `url(#fema-${prefix}-${family})`;
-
-export function addZonePatterns(target, prefix, families = Object.keys(zones)) {
-  const defs = svg("defs");
-  for (const family of families) {
-    const pattern = svg("pattern", {
-      id: `fema-${prefix}-${family}`, width: 8, height: 8, patternUnits: "userSpaceOnUse",
-    });
-    pattern.append(svg("rect", {width: 8, height: 8, fill: ink(family), "fill-opacity": .2}),
-      svg("path", { d: zones[family].marks, stroke: ink(family), "stroke-width": 1.3, fill: "none" }));
-    defs.append(pattern);
-  }
-  target.prepend(defs);
-}
-
+// Exact zones (zoomed in) keep a thin outline so neighboring zones stay distinct and clickable.
 export function zoneStyle(properties) {
   const family = zoneFamily(properties);
-  return { className: `fema-zone fema-zone-${family}`, color: ink(family), fillColor: fill("map", family),
-    weight: 1.75, fillOpacity: .57 };
+  const { fill, line, opacity } = ZONE_COLORS[family];
+  return { className: `fema-zone fema-zone-${family}`, color: line, weight: 1, fillColor: fill, fillOpacity: opacity };
 }
 
 const copy = {
   en: {
-    title: "Flood map legend", risk: "FEMA mapped flood hazard",
-    notes: "The FEMA layer shows mapped hazard. Active notices come from the National Weather Service.",
+    title: "Flood map legend", risk: "FEMA high-risk flood zones",
+    notes: "The county view merges the largest high-risk areas; zoom in for the exact zones. Active notices come from the National Weather Service.",
     active: "NWS active notices", flood: "Flood and flash flood", coastal: "Coastal flooding and storm surge",
-    overview: "County view · largest high-risk areas", overviewA: "A zones · Special flood hazard",
-    overviewV: "V zones · Coastal high hazard", detail: "Zoomed in · exact zones",
   },
   es: {
-    title: "Leyenda del mapa de inundaciones", risk: "Peligro de inundación cartografiado por FEMA",
-    notes: "La capa de FEMA muestra el peligro cartografiado. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
+    title: "Leyenda del mapa de inundaciones", risk: "Zonas de alto riesgo de inundación de FEMA",
+    notes: "La vista del condado agrupa las mayores zonas de alto riesgo; acerca el mapa para ver las zonas exactas. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
     active: "Avisos vigentes del NWS", flood: "Inundación y crecida repentina", coastal: "Inundación costera y marejada ciclónica",
-    overview: "Vista del condado · mayores zonas de alto riesgo", overviewA: "Zonas A · Peligro especial de inundación",
-    overviewV: "Zonas V · Peligro costero alto", detail: "Al acercar · zonas exactas",
   },
 };
 
@@ -77,18 +61,11 @@ export function renderZoneLegend(legend, language) {
   const t = copy[language];
   legend.querySelector("summary").textContent = t.title;
   legend.querySelector("[data-legend=note]").textContent = t.notes;
-  legend.querySelector("[data-legend=risk]").textContent = `${t.detail} · ${t.risk}`;
-  legend.querySelector("[data-legend=overview]").textContent = t.overview;
-  legend.querySelector("[data-legend=overview-zones]").replaceChildren(...["a", "v"].map((family) => {
-    const swatch = document.createElement("span");
-    swatch.className = `legend-swatch overview-swatch overview-${family}`;
-    swatch.setAttribute("aria-hidden", "true");
-    return item(swatch, family === "a" ? t.overviewA : t.overviewV);
-  }));
+  legend.querySelector("[data-legend=risk]").textContent = t.risk;
   const entries = Object.entries(zones).map(([family, labels]) => {
-    const swatch = svg("svg", { viewBox: "0 0 28 18", "aria-hidden": "true", class: "legend-swatch" });
-    addZonePatterns(swatch, "legend", [family]);
-    swatch.append(svg("rect", {x: 1, y: 1, width: 26, height: 16, stroke: ink(family), fill: fill("legend", family)}));
+    const swatch = document.createElement("span");
+    swatch.className = `legend-swatch zone-swatch zone-${family}`;
+    swatch.setAttribute("aria-hidden", "true");
     return item(swatch, labels[language]);
   });
   legend.querySelector("[data-legend=zones]").replaceChildren(...entries);

@@ -22,7 +22,7 @@ const UI = {
     resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", filteredBoard: "Ver tablero", topics: "temas",
-    mapLayers: "Capas", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
+    mapLayers: "Capas", moreLayers: "Más", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
     waterLayers: "Capas de inundación", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
@@ -50,7 +50,7 @@ const UI = {
     resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", filteredBoard: "View board", topics: "topics",
-    mapLayers: "Layers", closeLayers: "Close", showWaterLayers: "Show Water layers",
+    mapLayers: "Layers", moreLayers: "More", closeLayers: "Close", showWaterLayers: "Show Water layers",
     waterLayers: "Flood layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
@@ -123,6 +123,20 @@ function fillMenus() {
     });
     return button;
   }));
+  const preview = $("#preview-forces");
+  preview.replaceChildren(...state.config.forces.map((value) => {
+    const button = document.createElement("button");
+    const label = state.config.labels[state.lang][value];
+    button.type = "button";
+    button.dataset.preview = value;
+    button.textContent = state.config.symbols[value];
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    return button;
+  }));
+  $("#map-layers-preview").setAttribute("aria-label", UI[state.lang].mapLayers);
+  $("#map-layers-more").setAttribute("aria-label", UI[state.lang].moreLayers);
+  $("#map-layers-more").title = UI[state.lang].moreLayers;
   fillTopics();
 }
 
@@ -132,6 +146,7 @@ function forceName(force) {
 
 function fillTopics() {
   const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
+  updateLayerPreview();
   [...$("#layer-forces").children].forEach((button, index) => {
     button.setAttribute("aria-pressed", String((index ? state.config.forces[index - 1] : "") === selected));
   });
@@ -165,11 +180,32 @@ function setLayersOpen(open, restoreFocus = false) {
   const toggle = $("#map-layers-toggle");
   toggle.setAttribute("aria-expanded", String(open));
   $("#map-layers-panel").hidden = !open;
+  if (open) $("#map-layers-preview").hidden = true;
   if (restoreFocus) toggle.focus();
 }
 
 function initLayerControl() {
   const control = $(".map-layers-control");
+  const preview = $("#map-layers-preview");
+  control.addEventListener("pointerenter", (event) => {
+    if (event.pointerType === "mouse" && $("#map-layers-panel").hidden) preview.hidden = false;
+  });
+  control.addEventListener("pointerleave", () => {
+    if (!preview.contains(document.activeElement)) preview.hidden = true;
+  });
+  control.addEventListener("focusout", (event) => {
+    if (!control.contains(event.relatedTarget) && !control.matches(":hover")) preview.hidden = true;
+  });
+  $("#map-layers-more").addEventListener("click", () => {
+    setLayersOpen(true);
+    $("#map-layers-close").focus();
+  });
+  preview.addEventListener("click", (event) => {
+    const id = event.target.closest("[data-preview]")?.dataset.preview;
+    if (!id || state.busy) return;
+    $("#force").value = $("#force").value === id ? "" : id;
+    $("#force").dispatchEvent(new Event("change"));
+  });
   $("#map-layers-toggle").addEventListener("click", () => setLayersOpen($("#map-layers-panel").hidden));
   $("#map-layers-close").addEventListener("click", () => setLayersOpen(false, true));
   $("#map-layers-water").addEventListener("click", () => {
@@ -190,6 +226,12 @@ export function updateWaterLayer(id, snapshot) {
   renderWaterLayers();
 }
 
+function updateLayerPreview() {
+  for (const button of document.querySelectorAll("[data-preview]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.preview === $("#force").value));
+  }
+}
+
 function renderWaterLayers() {
   const panel = $("#water-layers");
   panel.hidden = $("#water-notices").hidden = !inWater();
@@ -207,6 +249,7 @@ function renderWaterLayers() {
 }
 
 function renderStreetReports() {
+  updateLayerPreview();
   const shown = inWater() && streetFeed.visible;
   $("#street-enabled").checked = streetFeed.visible;
   $("#street-reports").hidden = !shown;
@@ -831,6 +874,10 @@ document.addEventListener("keydown", (e) => {
   } else if (!$("#map-layers-panel").hidden) {
     e.preventDefault();
     setLayersOpen(false, true);
+  } else if (!$("#map-layers-preview").hidden) {
+    e.preventDefault();
+    $("#map-layers-preview").hidden = true;
+    $("#map-layers-toggle").focus();
   } else if (params.get("demo") === "1") {
     location.search = "";
   }

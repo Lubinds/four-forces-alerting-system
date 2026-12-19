@@ -24,7 +24,7 @@ def test_zone_query_scopes_caches_and_validates_polygons(monkeypatch):
         foreign = {**valid, "properties": {"DFIRM_ID": "99999C"}}
         # Zone types the map does not show are skipped without marking the view partial.
         hidden = [{**valid, "properties": {**valid["properties"], "FLD_ZONE": zone, "SFHA_TF": "F"}} for zone in ("X", "D")]
-        water = {**valid, "properties": {**valid["properties"], "FLD_ZONE": "OPEN WATER", "SFHA_TF": "F"}}
+        water = {**valid, "properties": {**valid["properties"], "FLD_ZONE": "OPEN WATER", "SFHA_TF": "F"}}  # Not shown.
         # A bowtie, as FEMA's simplification sometimes returns, is repaired rather than lost.
         bowtie = {**valid, "geometry": {"type": "Polygon", "coordinates": [
             [[-80.21, 26.10], [-80.18, 26.13], [-80.21, 26.13], [-80.18, 26.10], [-80.21, 26.10]]]}}
@@ -38,10 +38,10 @@ def test_zone_query_scopes_caches_and_validates_polygons(monkeypatch):
     assert bounds == (-80.221, 26.1, -80.17, 26.136)
     result = fema.flood_zones("broward", bounds)
     assert result["status"] == "partial"
-    assert [f["properties"]["zone"] for f in result["features"]] == ["AE", "OPEN WATER", "AE"]
+    assert [f["properties"]["zone"] for f in result["features"]] == ["AE", "AE"]
     assert fema.flood_zones("broward", bounds) == result and len(calls) == 1
     assert fema.flood_zones("miami-dade", bounds)["features"][0]["properties"]["dfirm"] == "12086C"
-    assert calls[-1]["where"] == ["DFIRM_ID LIKE '12086%' AND (SFHA_TF='T' OR FLD_ZONE='OPEN WATER')"]
+    assert calls[-1]["where"] == ["DFIRM_ID LIKE '12086%' AND SFHA_TF='T'"]
     assert fema.flood_zones("broward", (-81, 25, -79, 27))["status"] == "zoom_in"
     assert len(calls) == 2
     fema._fetch_polygons.cache_clear()

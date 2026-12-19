@@ -69,6 +69,16 @@ body.ff { min-height: 100vh; }
   font-size: 14px; font-weight: 650; box-shadow: 0 2px 8px #0003;
 }
 #map-layers-toggle svg { width: 20px; height: 20px; color: var(--link); }
+#map-layers-preview {
+  position: absolute; inset-inline-start: 100%; inset-block-end: 0;
+  display: flex; gap: 5px; padding: 7px; max-width: min(520px, calc(100vw - 130px));
+  overflow-x: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 3px 14px #0003;
+}
+#map-layers-preview[hidden] { display: none; }
+#preview-forces { display: flex; gap: 5px; }
+#map-layers-preview button { flex: 0 0 auto; width: 44px; height: 44px; padding: 4px; font-size: 22px; line-height: 1; }
+#map-layers-preview button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
 #map-layers-panel {
   position: absolute; inset-inline-start: calc(100% + 8px); inset-block-end: 0;
   box-sizing: border-box; width: min(318px, calc(100vw - 64px)); max-height: calc(var(--map-height) - 34px);
@@ -109,7 +119,7 @@ body.ff { min-height: 100vh; }
 .map .leaflet-fema-pane path.leaflet-interactive { pointer-events: visiblePainted; }
 .map .leaflet-fema-pane path[role="button"]:focus-visible { stroke: var(--text); stroke-width: 3; outline: none; }
 .ff {
-  --fema-a: #9f204a; --fema-v: #662398; --fema-water: #325e70; --warning-flood: #244ec7; --warning-coastal: #04756f;
+  --warning-flood: #244ec7; --warning-coastal: #04756f;
 }
 #fema-legend { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 #fema-legend summary { font-weight: 650; cursor: pointer; }
@@ -118,9 +128,9 @@ body.ff { min-height: 100vh; }
 #fema-legend ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 7px 12px; }
 #fema-legend li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
 .legend-swatch { flex: 0 0 28px; width: 28px; height: 18px; }
-/* The county-view overview fills, as drawn over the light map (see fema-map.mjs). */
-.legend-swatch.overview-a { background: color-mix(in srgb, #6baed6 45%, #eceeec); }
-.legend-swatch.overview-v { background: color-mix(in srgb, #2171b5 55%, #eceeec); }
+/* The zone blues as drawn over the light map (ZONE_COLORS in fema-legend.mjs). */
+.legend-swatch.zone-a { background: color-mix(in srgb, #6baed6 45%, #eceeec); border: 1px solid #3182bd; }
+.legend-swatch.zone-v { background: color-mix(in srgb, #2171b5 55%, #eceeec); border: 1px solid #08519c; }
 .fema-zone-category { font-weight: 600; }
 #water-notices {
   margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;

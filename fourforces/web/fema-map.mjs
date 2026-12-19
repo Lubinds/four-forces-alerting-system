@@ -1,4 +1,4 @@
-import { addZonePatterns, renderZoneLegend, zoneFamily, zoneLabel, zoneStyle } from "./fema-legend.mjs";
+import { ZONE_COLORS, renderZoneLegend, zoneFamily, zoneLabel, zoneStyle } from "./fema-legend.mjs";
 
 const messages = {
   en: {
@@ -122,9 +122,8 @@ function bindZonePopup(feature, path, controls) {
 }
 
 export function femaMap(leaflet, map, controls) {
-  const pane = map.createPane("fema");
+  map.createPane("fema");
   const renderer = leaflet.svg({ pane: "fema" }).addTo(map);
-  addZonePatterns(pane.querySelector("svg"), "map");
   const group = leaflet.geoJSON(null, {
     pane: "fema", renderer, style: (feature) => zoneStyle(feature.properties),
     filter: (feature) => zoneFamily(feature.properties) !== null, // Only the zone types in the legend.
@@ -135,9 +134,9 @@ export function femaMap(leaflet, map, controls) {
     pane: "fema", renderer, interactive: false,
     // Soft blue fills without outlines, so streets and names stay readable; NWS warnings stay as lines on top.
     style: (feature) => {
-      const coastal = feature.properties.zone === "V";
-      return { className: `fema-overview fema-zone-${coastal ? "v" : "a"}`, stroke: false,
-        fillColor: coastal ? "#2171b5" : "#6baed6", fillOpacity: coastal ? .55 : .45 };
+      const family = feature.properties.zone === "V" ? "v" : "a";
+      const { fill, opacity } = ZONE_COLORS[family];
+      return { className: `fema-overview fema-zone-${family}`, stroke: false, fillColor: fill, fillOpacity: opacity };
     },
   });
   const overviewData = new Map(); // county → answer, kept for the session.

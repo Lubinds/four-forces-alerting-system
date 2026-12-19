@@ -500,9 +500,10 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
                 "properties": {"zone": code, "point": [x, y]}}
 
     known = zone("AE", lon, lat)
-    water = zone("OPEN WATER", lon + .0035, lat)
-    # Zone types the map no longer shows are skipped even if they arrive.
-    zones = [known, water, zone("Z9", lon, lat + .0035), zone("X", lon - .0035, lat), zone("AREA NOT INCLUDED", lon, lat - .0035)]
+    coastal = zone("VE", lon + .0035, lat)
+    # Zone types the map does not show are skipped even if they arrive.
+    hidden = [zone(code, lon - .0035 * (i + 1), lat - .0035) for i, code in enumerate(["OPEN WATER", "Z9", "X", "AREA NOT INCLUDED"])]
+    zones = [known, coastal, *hidden]
     monkeypatch.setattr(app, "flood_zones", lambda selected, bounds: {
         "status": "ok", "features": zones if selected == county else []})
     panel = "12086C0317L" if county == "miami-dade" else "12011C0557J"
@@ -532,21 +533,20 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     page.locator("#map-layers-close").click()
     legend = page.locator("#fema-legend")
     known_outline = page.locator(".leaflet-fema-pane .fema-zone-a")
-    water_outline = page.locator(".leaflet-fema-pane .fema-zone-water")
+    coastal_outline = page.locator(".leaflet-fema-pane .fema-zone-v")
     flood_outline = page.locator(".leaflet-water-pane .water-flood")
     playwright.expect(legend.locator("summary")).to_have_text("Flood map legend")
-    playwright.expect(legend).to_contain_text("Open water")
-    playwright.expect(legend).not_to_contain_text("Unmapped")
-    playwright.expect(legend).not_to_contain_text("Unknown")
-    playwright.expect(legend).not_to_contain_text("Moderate")
-    assert legend.locator("[data-legend=zones] li").count() == 3
+    # One merged set of A and V rows, the same blues at every zoom; nothing else.
+    playwright.expect(legend.locator("[data-legend=zones] li")).to_have_text(
+        ["A zones · Special flood hazard", "V zones · Coastal high hazard"])
+    for gone in ("Open water", "Unmapped", "Unknown", "Moderate", "County view", "Zoomed in"):
+        playwright.expect(legend).not_to_contain_text(gone)
     assert legend.locator("[data-legend=warnings] li").count() == 2
-    playwright.expect(known_outline).to_have_attribute("fill", "url(#fema-map-a)")
-    playwright.expect(water_outline).to_have_attribute("fill", "url(#fema-map-water)")
+    playwright.expect(known_outline).to_have_attribute("fill", "#6baed6")
+    playwright.expect(coastal_outline).to_have_attribute("fill", "#2171b5")
     assert page.locator(".leaflet-fema-pane path.fema-zone").count() == 2
-    assert legend.locator('rect[fill="url(#fema-legend-a)"]').count() == 1
     same_color = known_outline.evaluate("""path => getComputedStyle(path).stroke ===
-        getComputedStyle(document.querySelector('#fema-legend rect[fill="url(#fema-legend-a)"]')).stroke""")
+        getComputedStyle(document.querySelector('#fema-legend .zone-a')).borderTopColor""")
     assert same_color
     playwright.expect(flood_outline).to_have_count(1)
     assert known_outline.get_attribute("d") == flood_outline.get_attribute("d")
@@ -562,20 +562,20 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     # Leaflet leaves an outgoing popup in the DOM during its fade-out.
     playwright.expect(page.locator(".leaflet-popup")).to_have_count(1)
     popup = page.locator(".leaflet-popup-content").filter(has_text="FEMA zone AE")
-    playwright.expect(popup).to_contain_text("A family · Special flood hazard")
+    playwright.expect(popup).to_contain_text("A zones · Special flood hazard")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
     playwright.expect(popup).to_contain_text(panel)
 
     page.locator('[data-lang="es"]').click()
     playwright.expect(legend.locator("summary")).to_have_text("Leyenda del mapa de inundaciones")
     playwright.expect(legend).to_contain_text("Avisos vigentes del NWS")
-    playwright.expect(legend).to_contain_text("Agua abierta")
-    water_outline.press("Enter")
-    popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA OPEN WATER")
-    playwright.expect(popup).to_contain_text("Agua abierta · Sin clasificación de zona")
+    playwright.expect(legend).not_to_contain_text("Agua abierta")
+    coastal_outline.press("Enter")
+    popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA VE")
+    playwright.expect(popup).to_contain_text("Zonas V · Peligro costero alto")
     playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
-    page.locator(".leaflet-popup").filter(has_text="Zona FEMA OPEN WATER").locator(".leaflet-popup-close-button").click()
+    page.locator(".leaflet-popup").filter(has_text="Zona FEMA VE").locator(".leaflet-popup-close-button").click()
     legend.scroll_into_view_if_needed()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 

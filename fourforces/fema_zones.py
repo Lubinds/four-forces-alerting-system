@@ -24,9 +24,9 @@ MAX_SPAN = 0.45  # Degrees. Large county views prompt the user to zoom in.
 PAGE_SIZE = 350
 MAX_PAYLOAD = 8 * 1024 * 1024
 CACHE_SECONDS = 300
-# The map shows high-risk zones (A and V families) and open water only. Moderate, minimal,
-# undetermined, unmapped and unrecognized zones are left out of the data and the legend.
-ZONE_FILTER = "(SFHA_TF='T' OR FLD_ZONE='OPEN WATER')"
+# The map shows high-risk zones (A and V families) only. Moderate, minimal, undetermined,
+# open water, unmapped and unrecognized zones are left out of the data and the legend.
+ZONE_FILTER = "SFHA_TF='T'"
 
 
 def repaired(geometry):
@@ -100,7 +100,7 @@ def _fetch_polygons(fips: str, bounds: tuple[float, ...], time_bucket: int) -> d
         if validated is None or not isinstance(dfirm, str) or not dfirm.startswith(fips):
             partial = True
             continue
-        if properties.get("SFHA_TF") != "T" and properties.get("FLD_ZONE") != "OPEN WATER":
+        if properties.get("SFHA_TF") != "T" or str(properties.get("ZONE_SUBTY") or "").strip().upper() == "OPEN WATER":
             continue  # A zone type the map does not show.
         geometry, polygon = validated
         anchor = polygon.representative_point()
