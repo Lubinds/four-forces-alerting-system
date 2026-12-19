@@ -44,6 +44,7 @@ STATIC = {  # Only these files are served.
     "/water-layer.mjs": ("water-layer.mjs", "text/javascript; charset=utf-8"),
     "/fema-map.mjs": ("fema-map.mjs", "text/javascript; charset=utf-8"),
     "/fema-legend.mjs": ("fema-legend.mjs", "text/javascript; charset=utf-8"),
+    "/street-reports.mjs": ("street-reports.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
     "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),

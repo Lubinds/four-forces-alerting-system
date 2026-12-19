@@ -80,6 +80,13 @@
                 <span id="coastal-status" class="meta" role="status"></span>
               </span>
             </label>
+            <label class="water-option">
+              <input id="street-enabled" type="checkbox" role="switch" aria-labelledby="street-label" aria-describedby="street-status">
+              <span>
+                <span id="street-label" data-i18n="streetReports"></span>
+                <span id="street-status" class="meta" role="status"></span>
+              </span>
+            </label>
           </div>
         </section>
       </div>
@@ -106,6 +113,15 @@
       <p id="water-feed-status" class="meta" role="status"></p>
       <p class="meta water-notice-detail" data-i18n="waterHelp"></p>
       <ul id="water-notice-list"></ul>
+    </section>
+    <section id="street-reports" aria-labelledby="street-reports-title" hidden>
+      <div class="water-notice-heading">
+        <h2 id="street-reports-title" data-i18n="streetTitle"></h2>
+      </div>
+      <p id="street-feed-status" class="meta" role="status"></p>
+      <ul id="street-notes" class="meta street-notes"></ul>
+      <p class="meta water-notice-detail" data-i18n="streetHelp"></p>
+      <ul id="street-report-list"></ul>
     </section>
   </section>
 

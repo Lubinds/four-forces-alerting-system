@@ -165,6 +165,19 @@ body.ff { min-height: 100vh; }
 #water-notice-list li { border-top: 1px solid var(--border); padding: 8px 0; }
 .map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 .map .leaflet-popup-content a { color: var(--link); }
+/* Street reports (M6.5): a pin shape, unlike the NWS outlines and FEMA fills. Orange
+   with a surface-colored ring keeps 3:1 contrast against map tiles in both themes. */
+.street-report-pin { --street: #b8430b; }
+.street-report-pin span {
+  display: block; width: 18px; height: 18px; margin: 1px; box-sizing: border-box;
+  background: var(--street); border: 3px solid var(--surface, #fff); border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg); box-shadow: 0 0 0 1px var(--text, #111);
+}
+.leaflet-marker-icon.street-report-pin:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 50%; }
+.street-report-detail { max-width: 280px; }
+.street-report-detail p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.street-report-meta { color: var(--muted); font-size: 12px; }
+.street-report-reason { font-style: italic; }
 .map-hint { margin: 6px 0 0; }
 .map-scope { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
 #reset-area { padding: 4px 9px; border-radius: 6px; font: inherit; font-size: 13px; }
@@ -259,3 +272,9 @@ body.ff { min-height: 100vh; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
+.street-report-item { list-style: none; padding: 8px 0; border-top: 1px solid var(--border); }
+.street-report-item .street-report-detail { max-width: none; }
+.street-notes { margin: 6px 0 0; padding-inline-start: 18px; }
+.street-notes li { margin-top: 2px; }
+#street-reports[data-state="stale"] #street-feed-status,
+#street-reports[data-state="unavailable"] #street-feed-status { font-weight: 650; color: var(--text); }

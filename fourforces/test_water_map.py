@@ -93,7 +93,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     playwright.expect(water).to_be_focused()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
-    playwright.expect(panel.get_by_role("switch")).to_have_count(3)
+    playwright.expect(panel.get_by_role("switch")).to_have_count(4)
     playwright.expect(panel.get_by_role("switch", name="FEMA flood zones")).to_be_focused()
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
@@ -121,8 +121,10 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     playwright.expect(page.get_by_role("button", name="Capas", exact=True)).to_be_visible()
     open_layers(page)
     playwright.expect(panel.get_by_role("switch", name="Inundaciones y crecidas repentinas")).to_be_checked()
+    # Four switches can exceed the phone-width panel; it scrolls, so the last one stays reachable.
+    panel.locator("#street-enabled").scroll_into_view_if_needed()
     assert panel.evaluate("""el => {
-      const lastSwitch = el.querySelector('#coastal-label').getBoundingClientRect();
+      const lastSwitch = el.querySelector('#street-label').getBoundingClientRect();
       return lastSwitch.bottom <= el.getBoundingClientRect().bottom;
     }""")
     assert all(not client.calls for client in web_clients)

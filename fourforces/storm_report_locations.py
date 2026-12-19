@@ -3,6 +3,7 @@
 import json
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 from functools import lru_cache
 from http.client import HTTPException
@@ -236,6 +237,39 @@ def _deduplicate(reports):
     return kept
 
 
+# A report leaves the current layer this long after its NWS event time.
+# Flash flooding on roads usually recedes within hours, close to the 3-6 hour
+# span of a typical flash flood warning. Coastal flooding follows tides, so it
+# keeps two cycles. Retrieval time never extends a report.
+MAX_AGE = {"Flood": timedelta(hours=6), "Flash Flood": timedelta(hours=6), "Coastal Flood": timedelta(hours=12)}
+CLOCK_SKEW = timedelta(minutes=10)
+
+
+def expires_at(report):
+    """Return when the report leaves the current layer, or None for an unusable time."""
+    try:
+        observed = datetime.fromisoformat(report["observedAt"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if observed.tzinfo is None:
+        return None
+    return observed + MAX_AGE.get(report.get("event"), MAX_AGE["Flood"])
+
+
+def _current(records, now):
+    """Keep records still current at now; count aged ones and unusable or future times."""
+    current, aged, future = [], 0, 0
+    for record in records:
+        expiry = expires_at(record)
+        if expiry is None or datetime.fromisoformat(record["observedAt"]) > now + CLOCK_SKEW:
+            future += 1
+        elif expiry <= now:
+            aged += 1
+        else:
+            current.append({**record, "expiresAt": expiry.isoformat()})
+    return current, aged, future
+
+
 def _record(original, status):
     return {**original, "sourceIds": [original["sourceId"]], "mappedPoint": None, "locationStatus": status}
 
@@ -299,17 +333,24 @@ def locate_reports(reports, county):
     return {"reports": _deduplicate(located), "unassigned": _deduplicate(unassigned)}
 
 
-def locate_county(reports, county):
-    """County view for the API: never raises on a Census outage.
+def locate_county(reports, county, *, now=None):
+    """County view for the API: current reports only, and never raises on a Census outage.
 
+    Aged reports, and reports dated in the future or without a time zone, are
+    left out after county assignment and counted for this view only.
     locationStatus is ok, partial (some road lookups failed) or unavailable
     (no county boundaries, so every report stays unassigned as text).
     """
+    now = now or datetime.now(timezone.utc)
     try:
         result = locate_reports(reports, county)
     except (OSError, HTTPException, ValueError):
-        unassigned = _deduplicate([_record(report, "unavailable") for report in reports])
-        return {"reports": [], "unassigned": unassigned, "locationStatus": "unavailable"}
-    records = result["reports"] + result["unassigned"]
-    partial = any(record["locationStatus"] == "unavailable" for record in records)
-    return {**result, "locationStatus": "partial" if partial else "ok"}
+        result = {"reports": [], "unassigned": _deduplicate([_record(report, "unavailable") for report in reports])}
+        status = "unavailable"
+    else:
+        records = result["reports"] + result["unassigned"]
+        status = "partial" if any(record["locationStatus"] == "unavailable" for record in records) else "ok"
+    located, aged, future = _current(result["reports"], now)
+    unassigned, aged_unassigned, future_unassigned = _current(result["unassigned"], now)
+    return {"reports": located, "unassigned": unassigned, "locationStatus": status, "checkedAt": now.isoformat(),
+            "agedCount": aged + aged_unassigned, "futureCount": future + future_unassigned}

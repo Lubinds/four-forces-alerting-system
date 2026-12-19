@@ -41,6 +41,7 @@ Mapped risk, active warnings, observed flooding and road closures answer [differ
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |
 | `web/water-layer.mjs`, `test_water_layer.mjs` | Water layer state, localized status and time, and offline tests. Synthetic shapes in `fakes/water_layers.json` are available only to tests. |
+| `web/street-reports.mjs`, `test_street_reports.mjs` | Street report pins, popups, the text list with a reason for each unpinned report, and removal at `expiresAt`. The **Street reports** switch in **Layers** (Water) loads them from `/api/storm-reports`; `test_street_map.py` checks it in headless Chrome. `fakes/storm_archive.py` replays the June 2024 archive for tests. |
 | [test_water_map.py](test_water_map.py) | A9–A13 browser checks with the local app, real Leaflet and mock providers |
 | `miami.json`, `broward.json`, `counties.py` | County and area registry, municipal publishers, topic policies and official lookup links |
 | `demo.json`, `demo_board.json` | Saved real runs (Doral, Dec 12 2026) for offline demos with `--replay` |

@@ -1,6 +1,7 @@
 // FourForces Watch web page. Talks to fourforces/app.py:
 //   GET /api/config               menus (areas, topics, labels)
 //   GET /api/flood-warnings       county notices and warning boundaries
+//   GET /api/storm-reports?county  current NWS street flood reports for the county
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
 //   GET /api/board?area&lang&force   Server-Sent Events: topic… → result | error
 // Brief and board HTML come from the server, already escaped (the same code as the static reports).
@@ -9,6 +10,7 @@
 
 import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./water-layer.mjs";
 import { femaMap } from "./fema-map.mjs";
+import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
 
 const UI = {
   es: {
@@ -21,6 +23,11 @@ const UI = {
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
+    streetReports: "Reportes de inundación en calles", streetTitle: "Reportes de inundación en calles del NWS",
+    streetHelp: "Reportes preliminares del NWS de las últimas horas. Solo los cruces de calles verificados aparecen en el mapa; los demás se listan aquí.",
+   
+   
+   
     waterEmpty: "El NWS no devolvió avisos vigentes para {county}. Las condiciones locales siguen siendo inciertas.",
     waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
     waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
@@ -43,6 +50,11 @@ const UI = {
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
+    streetReports: "Street flood reports", streetTitle: "NWS street flood reports",
+    streetHelp: "Preliminary NWS reports from the last few hours. Only verified street junctions appear on the map; the rest are listed here.",
+   
+   
+   
     waterEmpty: "NWS returned no active flood notices for {county}. Local conditions remain uncertain.",
     waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
     waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
@@ -123,6 +135,10 @@ const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
+// Street reports load only while the switch is on in Water, separately from
+// the NWS notices, FEMA zones and the brief. They never start a search.
+const streetFeed = { visible: false, status: "off", data: null, failed: false, pending: false, generation: 0,
+  refreshAt: 0, timer: null, stopExpiry: () => {} };
 
 function setLayersOpen(open, restoreFocus = false) {
   const toggle = $("#map-layers-toggle");
@@ -167,6 +183,73 @@ function renderWaterLayers() {
     control.checked = layer.visible;
     text($(`#${id}-status`), layerDescription(layer, state.lang));
   }
+  renderStreetReports();
+}
+
+function renderStreetReports() {
+  const shown = inWater() && streetFeed.visible;
+  $("#street-enabled").checked = streetFeed.visible;
+  $("#street-reports").hidden = !shown;
+  MAP.overlays.street?.(streetFeed.data, { visible: shown, lang: state.lang });
+  const status = streetStatus(streetFeed, state.lang, countyView().name);
+  text($("#street-status"), status.summary);
+  text($("#street-feed-status"), status.summary);
+  $("#street-reports").dataset.state = status.state;
+  $("#street-notes").replaceChildren(...status.notes.map((note) => {
+    const item = document.createElement("li");
+    text(item, note);
+    return item;
+  }));
+  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang);
+}
+
+function scheduleStreetReports() {
+  clearTimeout(streetFeed.timer);
+  streetFeed.stopExpiry();
+  if (!inWater() || !streetFeed.visible) return;
+  streetFeed.stopExpiry = watchExpiry(streetFeed.data, renderStreetReports);
+  if (!streetFeed.pending) {
+    streetFeed.timer = setTimeout(refreshStreetReports, Math.max(0, streetFeed.refreshAt - Date.now()));
+  }
+}
+
+async function refreshStreetReports() {
+  if (!state.validLink || !inWater() || !streetFeed.visible || streetFeed.pending) return;
+  streetFeed.pending = true;
+  const generation = streetFeed.generation;
+  if (!streetFeed.data) streetFeed.status = "loading";
+  renderStreetReports();
+  let data = null;
+  try {
+    const response = await fetch(`/api/storm-reports?county=${state.county}`);
+    data = await response.json();
+    // A feed outage arrives as a structured 503 with empty lists: never read it as "no reports".
+    if (!response.ok || data.status === "unavailable" || !Array.isArray(data.reports) || !Array.isArray(data.unassigned)) {
+      data = null;
+    }
+  } catch {
+    data = null;
+  }
+  if (generation !== streetFeed.generation) return;
+  streetFeed.pending = false;
+  if (data) {
+    Object.assign(streetFeed, { data, status: "ok", failed: false });
+  } else if (Date.now() - Date.parse(streetFeed.data?.retrievedAt) < 1800000) {
+    streetFeed.failed = true; // Keep the last good reports for 30 minutes, as the server does, marked out of date.
+  } else {
+    Object.assign(streetFeed, { data: null, status: "unavailable", failed: false });
+  }
+  const wait = Number(data?.refreshAfterMs);
+  streetFeed.refreshAt = Date.now() + (data && wait > 0 ? Math.max(wait, 60000) : 30000);
+  renderStreetReports();
+  scheduleStreetReports();
+}
+
+function resetStreetReports() {
+  clearTimeout(streetFeed.timer);
+  streetFeed.stopExpiry();
+  Object.assign(streetFeed, { status: "off", data: null, failed: false, pending: false, refreshAt: 0,
+    generation: streetFeed.generation + 1, stopExpiry: () => {} });
 }
 
 function warningDetails(notice, textOnly = false) {
@@ -243,6 +326,8 @@ function syncWaterFeed() {
   }
   if (inWater() && !waterFeed.pending && Date.now() >= waterFeed.refreshAt) void refreshWarnings();
   scheduleWarnings();
+  if (inWater() && streetFeed.visible && Date.now() >= streetFeed.refreshAt) void refreshStreetReports();
+  else scheduleStreetReports();
 }
 
 async function refreshWarnings() {
@@ -321,6 +406,7 @@ function selectCounty(county) {
     layer.fail(null);
     layer.startLoading();
   }
+  resetStreetReports();
   renderAreaMarkers();
   renderWaterLayers();
   renderWarningList();
@@ -359,6 +445,7 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
+  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang));
   MAP.view = view;
   MAP.fema = femaMap(L, view, {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
@@ -755,6 +842,13 @@ async function start() {
   initLayerControl();
   $("#water-layers").addEventListener("change", (event) => {
     const control = event.target;
+    if (control.id === "street-enabled") {
+      streetFeed.visible = control.checked;
+      if (!control.checked) resetStreetReports();
+      renderStreetReports();
+      syncWaterFeed();
+      return;
+    }
     if (!Object.hasOwn(waterLayers, control.dataset.layer)) return;
     waterLayers[control.dataset.layer].visible = control.checked;
     renderWaterLayers();

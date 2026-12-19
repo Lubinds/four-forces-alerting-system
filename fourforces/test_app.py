@@ -209,7 +209,12 @@ def storm_census(monkeypatch):
     lines = {"SW 1st Ave": [(-80.1955, 25.75), (-80.1955, 25.77)], "SW 10th St": [(-80.21, 25.7644), (-80.19, 25.7644)],
              "NE 8th Ave": [(-80.1403, 25.97), (-80.1403, 26.0)],
              "E Hallandale Beach Blvd": [(-80.16, 25.9858), (-80.12, 25.9858)]}
-    state = {"counties": True, "roads": True, "road_calls": 0}
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    rows = [{**row, "observedAt": (now - timedelta(minutes=10 * (index + 1))).isoformat()}
+            for index, row in enumerate(STORM_ROWS)]
+    state = {"counties": True, "roads": True, "road_calls": 0, "rows": rows}
 
     def counties(bucket):
         if not state["counties"]:
@@ -224,7 +229,7 @@ def storm_census(monkeypatch):
 
     monkeypatch.setattr(locations, "_counties", counties)
     monkeypatch.setattr(locations, "_roads", roads)
-    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: {"reports": STORM_ROWS, "rejectedCount": 0}))
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: {"reports": rows, "rejectedCount": 0}))
     return state
 
 
@@ -237,7 +242,7 @@ def storm_view(server, county=None):
 
 def test_storm_reports_by_county_separate_located_text_and_unassigned_records(server, storm_census):
     _, office, _ = storm_view(server)
-    assert office["reports"] == STORM_ROWS and "unassigned" not in office and "locationStatus" not in office
+    assert office["reports"] == storm_census["rows"] and "unassigned" not in office and "locationStatus" not in office
 
     status, dade, statuses = storm_view(server, "miami-dade")
     assert status == 200 and dade["county"] == "miami-dade" and dade["locationStatus"] == "ok"
@@ -401,3 +406,38 @@ def test_config_gives_every_area_coordinates_for_the_map(server):
     areas = json.loads(get(server + "/api/config")[2])["areas"]
     assert len(areas) == len(ff.load_city()["neighborhoods"])
     assert all(25.1 < a["lat"] < 26.0 and -80.9 < a["lon"] < -80.1 for a in areas)
+
+
+@pytest.fixture
+def storm_archive(monkeypatch):
+    from datetime import datetime, timezone
+
+    import storm_report_locations as locations
+    from fakes import storm_archive
+
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(locations, "_counties", storm_archive.census_counties)
+    monkeypatch.setattr(locations, "_roads", storm_archive.census_roads)
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: storm_archive.archive_snapshot(now)))
+    return now
+
+
+def test_offline_archive_feed_covers_every_record_kind_in_both_counties(server, storm_archive):
+    _, office, _ = storm_view(server)
+    assert len(office["reports"]) == 27 and office["status"] == "ok"
+
+    _, dade, statuses = storm_view(server, "miami-dade")
+    _, broward, broward_statuses = storm_view(server, "broward")
+    for data in (dade, broward):
+        assert data["locationStatus"] == "ok" and data["agedCount"] > 0
+        assert all(r["expiresAt"] > data["checkedAt"] for r in data["reports"] + data["unassigned"])
+        assert statuses["unassigned"] == broward_statuses["unassigned"] == {
+            "synthetic-county-line": "uncertain", "synthetic-no-point": "missing"}
+    assert set(statuses["reports"].values()) == {"located", "text"}
+    assert statuses["reports"]["synthetic-current-pin"] == "located"
+    assert set(broward_statuses["reports"].values()) == {"located", "text"}
+    merged = [r for r in broward["reports"] if len(r["sourceIds"]) > 1]
+    assert len(merged) == 1 and merged[0]["alternateRemarks"]  # The I-95 report and its correction.
+    # June 11 reports have aged out: four in Miami-Dade, including the archive's two pins, and
+    # the Hallandale pair, counted once as one merged record.
+    assert dade["agedCount"] == 4 and broward["agedCount"] == 1

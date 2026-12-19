@@ -72,7 +72,7 @@ Weston Road and Emerald Estates Drive, the North Miami neighborhood report, the 
 
 ## Remaining source qualification
 
-M6.3 ingests the NOAA Miami-office report layer through `/api/storm-reports`. The feed preserves the raw point and source metadata for later road matching. Supplemental access, correction handling and observation display age remain part of source qualification. [Ingestion and refresh contract](RESEARCH_SDD.md#planned-map-layers)
+M6.3 ingests the NOAA Miami-office report layer through `/api/storm-reports`. The feed preserves the raw point and source metadata for later road matching. Supplemental access remains part of source qualification. M6.4.4 settled correction handling and M6.5.1 settled observation display age: 6 hours for Flood and Flash Flood reports and 12 hours for Coastal Flood reports. [Freshness and time rules](RESEARCH_SDD.md#planned-map-layers) [Ingestion and refresh contract](RESEARCH_SDD.md#planned-map-layers)
 
 - Validate the spatial join against both county boundaries and resolve the named example intersections against an authoritative road network. Keep a locality-only report in text.
 - Compare the live NWS schema with original reports, including corrections and records published after the event. Decide how long to show a recent observation when the publisher provides no clearance or end time.

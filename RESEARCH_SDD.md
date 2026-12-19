@@ -185,6 +185,24 @@ The app shares one on-demand snapshot across requests. It checks again after fiv
 
 The response's `locationStatus` is `ok`, `partial` when any road lookup failed, or `unavailable` when Census county boundaries could not be loaded. In that case every report is returned unassigned as text, including reports outside both counties. After the first failed road lookup in a request, later reports skip the lookup rather than wait on further timeouts. Repeat products and NWS corrections of one observation appear once, with every source ID and any differing text in `alternateRemarks`.
 
+**M6.5 · Freshness and time.** The county view returns current reports only. A Flood or Flash Flood report leaves the current layer 6 hours after its NWS event time (`observedAt`); a Coastal Flood report leaves after 12 hours. Six hours matches the upper end of a typical flash flood warning, and 12 hours covers two tide cycles. These are product rules, not NWS durations: NWS gives no end time for a report. Retrieval, GIS file and ingest times never extend a report. Each county record carries `expiresAt`, and the map removes it at that time even when no refresh arrives. The response adds `checkedAt`, `agedCount` and `futureCount`. Both counts cover only the records in that county view, after county assignment and merging, so a merged repeat counts once. `futureCount` covers reports dated more than 10 minutes ahead or without a time zone. Browser and API tests replay the June 2024 archive offline through [`fakes/storm_archive.py`](fourforces/fakes/storm_archive.py), relative to the test clock. The office-wide response keeps every report the NOAA layer returns.
+
+Popups and the text list show the NWS event time in Eastern time, labeled as the NWS event time. Remarks are shown verbatim, so a time the source states itself, such as Weston's "5:30PM", stays visible and is never parsed into a second timestamp.
+
+**M6.5 · Street layer states.** The **Street reports** switch status and the list heading share one state. Every state except off and loading also shows the last NWS update (`retrievedAt`, never the check time) and the coverage note: NWS reports are preliminary and sparse, and road closures are checked separately.
+
+| State | When | Wording |
+|---|---|---|
+| Off | Switch off | Off |
+| Loading | First request for the county | Loading… |
+| Available | Current reports | Pin and list counts |
+| Empty | No current reports | "No recent NWS reports for {county}. This does not mean there is no flooding." |
+| Partial | `locationStatus` partial or unavailable | Counts, plus why some or all reports are text only |
+| Stale | Server `stale`, or a failed refresh within 30 minutes of the last good one | "Out of date", the last reports and why they may be incomplete |
+| Unavailable | No usable data, including the structured 503 | "Reports unavailable", plus that flooding may be occurring unreported |
+
+Notes also count reports that aged out and reports left out for an unusable time.
+
 ### Data shared by the layers
 
 | Field group | Proposed behavior |

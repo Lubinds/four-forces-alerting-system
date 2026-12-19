@@ -220,3 +220,36 @@ def test_repeats_without_a_county_are_merged_in_the_unassigned_list(census):
     remarks = "Flooding reported in a neighborhood near the county line."
     result = broward(report("A", [-80.30, 25.96], remarks), report("B", [-80.30, 25.96], remarks), report("C", None, remarks))
     assert [r["sourceIds"] for r in result["unassigned"]] == [["A", "B"], ["C"]]
+
+
+# M6.5.1: only current reports reach the county view.
+from datetime import datetime, timedelta, timezone
+
+NOW = datetime(2026, 12, 18, 20, 0, tzinfo=timezone.utc)
+
+
+def dated(source_id, age, event="Flash Flood"):
+    item = report(source_id, MIAMI, f"Flooding report {source_id}.")
+    return {**item, "event": event, "observedAt": (NOW - age).isoformat()}
+
+
+def test_reports_leave_the_county_view_by_event_age_and_carry_their_expiry(census):
+    reports = [dated(1, timedelta(hours=5, minutes=59)), dated(2, timedelta(hours=6)),
+               dated(3, timedelta(hours=11), "Coastal Flood"), dated(4, timedelta(hours=12), "Coastal Flood"),
+               dated(5, timedelta(minutes=-9)), dated(6, timedelta(minutes=-11)),
+               {**dated(7, timedelta(hours=1)), "observedAt": "2026-12-18T19:00:00"}]
+    view = locations.locate_county(reports, "miami-dade", now=NOW)
+    assert [r["sourceId"] for r in view["reports"]] == [1, 3, 5]
+    assert view["agedCount"] == 2 and view["futureCount"] == 2 and view["checkedAt"] == NOW.isoformat()
+    assert view["reports"][0]["expiresAt"] == (NOW + timedelta(minutes=1)).isoformat()
+    assert view["reports"][1]["expiresAt"] == (NOW + timedelta(hours=1)).isoformat()
+
+
+def test_retrieval_time_never_extends_a_report_and_outages_keep_the_age_rule(census, monkeypatch):
+    old = {**dated(1, timedelta(hours=7)), "gisIngestedAt": NOW.isoformat()}
+    assert locations.locate_county([old], "miami-dade", now=NOW)["reports"] == []
+
+    monkeypatch.setattr(locations, "_counties", lambda bucket: (_ for _ in ()).throw(TimeoutError()))
+    view = locations.locate_county([old, dated(2, timedelta(hours=1))], "miami-dade", now=NOW)
+    assert view["locationStatus"] == "unavailable" and view["agedCount"] == 1
+    assert [r["sourceId"] for r in view["unassigned"]] == [2] and view["unassigned"][0]["expiresAt"]

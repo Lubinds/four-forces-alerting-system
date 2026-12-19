@@ -1,0 +1,174 @@
+"""Street report layer in headless Chrome (M6.5.3). Run with uv run --group browser pytest -q fourforces/test_street_map.py."""
+
+from datetime import datetime, timezone
+
+import pytest
+
+import app
+from test_water_map import chrome, open_layers, page, playwright  # noqa: F401  (shared browser fixtures)
+
+
+@pytest.fixture
+def archive(monkeypatch):
+    import storm_report_locations as locations
+    from fakes import storm_archive
+
+    now = datetime.now(timezone.utc)
+    calls = []
+
+    def snapshot():
+        calls.append(now)
+        return storm_archive.archive_snapshot(now)
+
+    monkeypatch.setattr(locations, "_counties", storm_archive.census_counties)
+    monkeypatch.setattr(locations, "_roads", storm_archive.census_roads)
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(snapshot))
+    return calls
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_street_switch_loads_county_reports_without_search_or_other_layers(page, archive, web_clients, no_live_nws):
+    tavily, claude = web_clients
+    requests = []
+    page.on("request", lambda req: requests.append(req.url) if "/api/storm-reports" in req.url else None)
+    street = page.locator("#street-enabled")
+    pins = page.locator(".leaflet-marker-pane .street-report-pin")
+    section = page.locator("#street-reports")
+
+    open_layers(page)
+    playwright.expect(page.locator("#street-status")).to_have_text("Off")
+    assert not requests and section.is_hidden() and pins.count() == 0
+
+    street.check()
+    playwright.expect(page.locator("#street-status")).to_contain_text("1 on the map")
+    playwright.expect(pins).to_have_count(1)
+    playwright.expect(section).to_be_visible()
+    items = page.locator("#street-report-list li")
+    assert items.count() >= 3
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Reported point is on the county line")
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("No map location in the report")
+    assert [url.split("?")[1] for url in requests] == ["county=miami-dade"]
+    notes = page.locator("#street-notes")
+    playwright.expect(notes).to_contain_text("most flooded streets are never reported")
+    playwright.expect(notes).to_contain_text("4 older reports have left the map.")
+    playwright.expect(page.locator("#street-status")).to_contain_text("Last NWS update")
+    for layer in ("flood", "coastal"):
+        assert not page.locator(f'[data-layer="{layer}"]').is_checked()
+    assert not page.locator(".leaflet-water-pane path").count()
+    assert not tavily.calls and not claude.calls
+
+    # The pin is a keyboard-reachable marker with a localized name and a text-only popup.
+    marker = pins.first
+    assert marker.get_attribute("title").startswith("Flood report: Flash flood, Miami,")
+    marker.focus()
+    page.keyboard.press("Enter")
+    popup = page.locator(".leaflet-popup-content .street-report-detail")
+    playwright.expect(popup).to_contain_text("NWS event time ·")
+    playwright.expect(popup).to_contain_text("Source records · synthetic-current-pin")
+    page.keyboard.press("Escape")
+
+    page.get_by_role("button", name="Español").click()
+    playwright.expect(page.locator("#street-status")).to_contain_text("1 en el mapa")
+    assert pins.first.get_attribute("title").startswith("Reporte de inundación: Inundación repentina")
+
+    page.locator('[data-county="broward"]').click()
+    playwright.expect(page.locator("#street-status")).to_contain_text("en el mapa")
+    assert requests[-1].endswith("county=broward")
+    assert street.is_checked()
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Interstate 95")
+
+    open_layers(page)  # Choosing a county closes the panel, as for the other switches.
+    street.uncheck()
+    playwright.expect(pins).to_have_count(0)
+    playwright.expect(section).to_be_hidden()
+    playwright.expect(page.locator("#street-status")).to_have_text("Desactivada")
+    assert not tavily.calls and not claude.calls
+
+
+@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
+def test_street_layer_hides_outside_water_and_fails_on_its_own(page, monkeypatch, archive, no_live_nws):
+    open_layers(page)
+    page.locator("#street-enabled").check()
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+    page.locator("#force").select_option("air")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
+    playwright.expect(page.locator("#street-reports")).to_be_hidden()
+    page.locator("#force").select_option("water")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+
+    def down():
+        raise TimeoutError("NWS report layer down")
+
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(down))
+    page.locator('[data-county="broward"]').click()
+    playwright.expect(page.locator("#street-status")).to_have_text("Reports unavailable · No successful update yet")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
+    # The NWS notice feed and the other switches keep working.
+    playwright.expect(page.locator("#water-refresh")).to_be_enabled()
+    open_layers(page)
+    page.locator('[data-layer="flood"]').check()
+    assert page.locator('[data-layer="flood"]').is_checked()
+
+
+@pytest.mark.parametrize("page", [(360, "dark")], indirect=True)
+def test_street_layer_reports_partial_street_lookup(page, monkeypatch, archive):
+    import storm_report_locations as locations
+
+    def roads_down(*args):
+        raise TimeoutError("Census roads down")
+
+    monkeypatch.setattr(locations, "_roads", roads_down)
+    open_layers(page)
+    page.locator("#street-enabled").check()
+    playwright.expect(page.locator("#street-notes")).to_contain_text("Some street lookups failed")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Street lookup unavailable; shown as text")
+    assert page.locator("#street-reports").get_attribute("data-state") == "partial"
+
+
+# M6.5.7: each county in each language, both themes at both widths, by keyboard only.
+@pytest.mark.parametrize(("page", "county", "lang", "switch_name", "count", "reason"), [
+    ((1280, "dark"), "miami-dade", "es", "Reportes de inundación en calles", "1 en el mapa", "límite del condado"),
+    ((360, "light"), "miami-dade", "en", "Street flood reports", "1 on the map", "on the county line"),
+    ((1280, "light"), "broward", "en", "Street flood reports", "on the map", "No single street junction named"),
+    ((360, "dark"), "broward", "es", "Reportes de inundación en calles", "en el mapa", "No nombra un solo cruce de calles"),
+], indirect=["page"])
+def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lang, switch_name, count, reason):
+    page.locator(f'[data-county="{county}"]').click()
+    if lang == "es":
+        page.locator('[data-lang="es"]').click()
+    trigger = page.locator("#map-layers-toggle")
+    trigger.focus()
+    page.keyboard.press("Enter")
+    street = page.get_by_role("switch", name=switch_name)
+    for _ in range(8):  # Tab through the panel to the fourth switch.
+        if street.evaluate("el => el === document.activeElement"):
+            break
+        page.keyboard.press("Tab")
+    playwright.expect(street).to_be_focused()
+    page.keyboard.press("Space")
+    playwright.expect(street).to_be_checked()
+    playwright.expect(page.locator("#street-status")).to_contain_text(count)
+    playwright.expect(page.locator("#street-report-list")).to_contain_text(reason)
+
+    # Escape closes the panel and returns focus; the layer stays on.
+    page.keyboard.press("Escape")
+    playwright.expect(page.locator("#map-layers-panel")).to_be_hidden()
+    playwright.expect(trigger).to_be_focused()
+    pins = page.locator(".street-report-pin")
+    assert pins.count() >= 1
+
+    # The pin is drawn in the theme's colors and reachable by Tab. It may sit outside the
+    # selected area's view (Doral at phone width), so position is not checked.
+    colors = pins.first.evaluate("""el => {
+      const s = getComputedStyle(el.querySelector('span'));
+      return [s.backgroundColor, s.borderTopColor, el.getBoundingClientRect().width > 0];
+    }""")
+    assert colors[0] == "rgb(184, 67, 11)" and colors[2]
+    assert colors[1] == ("rgb(25, 25, 25)" if page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") else "rgb(255, 255, 255)")
+    assert pins.first.get_attribute("tabindex") == "0"
+    pins.first.focus()
+    page.keyboard.press("Enter")
+    playwright.expect(page.locator(".leaflet-popup-content .street-report-detail")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert not web_clients[0].calls and not web_clients[1].calls
