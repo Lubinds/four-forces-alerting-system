@@ -128,7 +128,7 @@ The app applies the county response to both layers. A9 also injects [test polygo
 
 ```mermaid
 flowchart TD
-    C["Miami-Dade or Broward<br/>County buttons and map markers"] --> W["M1 · On-map Layers panel"]
+    C["Miami-Dade and Broward<br/>One map, area markers choose the county"] --> W["M1 · On-map Layers panel"]
     W --> N["M2 · NWS notices"]
     W --> F["M3 · FEMA zones"]
     W --> S["M6 · Street reports"]
@@ -164,7 +164,7 @@ Opening a zone popup queries the FIRM panel layer at the clicked point. Keyboard
 
 **M4 · Zone colors and legend.** Both counties use the same bilingual labels and theme-specific colors. The map, legend and popups share one zone classification. Shaded and unshaded Zone X are identified by the published subtype, with a separate label for other Zone X values. Unmapped areas and unrecognized codes have distinct patterns. FEMA polygons are patterned below the independently controlled NWS warning outlines. [FEMA zone definitions](https://www.fema.gov/about/glossary/flood-zones)
 
-**M5 · County selection.** Direct buttons and the CLI's `--county` option use the same server-side registry. Existing links and CLI commands default to Miami-Dade. The selected county scopes the map, data requests and publisher policy. Area searches add the selected municipality's domains. Regional search hits that name only the other configured county are excluded, and NWS alerts retain the areas named by the publisher. Switching counties closes the previous browser stream and clears its result and marker state. In-flight server work may finish in its original county cache.
+**M5 · County selection.** One map shows both counties. Choosing an area marker selects its county, and the CLI's `--county` option uses the same server-side registry. Existing links and CLI commands default to Miami-Dade. The selected county scopes searches, briefs and publisher policy. The map layers (NWS notices, FEMA zones, street reports and closures) load both counties at once and say when only one county could be refreshed. The element filter sits in the Layers panel as a row of buttons. Area searches add the selected municipality's domains. Regional search hits that name only the other configured county are excluded, and NWS alerts retain the areas named by the publisher. Choosing a marker in the other county during a search cancels it, closes the previous browser stream and clears its result and marker state. In-flight server work may finish in its original county cache.
 
 **M6 · Street observations.** Verify each county's data access, timestamps, update cadence, reuse terms and geographic precision. Require a source and observation time. Map only fresh, verifiable points or segments within the stated jurisdiction. Deduplicate repeated observations, keep ambiguous locations in text and remove expired reports from the current layer. Keep conflicting evidence attributed and evaluate closures separately under R3. The first source check found street names in NWS report remarks and coarse raw coordinates in both counties. Validate the road or intersection before drawing a pin. [Street flood source verification](RESEARCH_STREET_FLOOD_SOURCES.md)
 
@@ -224,7 +224,7 @@ Keep provider credentials behind the existing server boundary. Use only approved
 | A10 · M2 | Supply an active flood polygon twice, a valid text-only notice, a cancellation, an expired cached event and a failed refresh | One current polygon appears with source and expiry. Text-only evidence stays visible. Cancellation and expiry remove active shapes. Failure is distinguishable from an empty response. |
 | A11 · M3 | For both counties, load multipart zones, a hole, malformed coordinates, a later upstream revision, panel dates and missing coverage | Valid shapes and codes survive. Refresh replaces the earlier version. Popups show panel dates from the selected point. Partial coverage, empty results and outages have distinct states. |
 | A12 · M4 | Overlap a warning and a mapped zone, include an unknown code and toggle each overlay | The legend, popup and text alternatives identify each layer and its dates. Unknown codes remain explicit. Toggling one layer preserves the other. |
-| A13 · M5 | Switch counties during a request, reuse an area name, open an old link, supply an invalid county and a regional notice | No cross-county results or cache collisions. Old links retain Miami-Dade. Invalid scope stops before retrieval. Regional evidence retains the publisher's scope. |
+| A13 · M5 | Choose the other county's marker during a request, reuse an area name, open an old link, supply an invalid county and a regional notice | No cross-county results or cache collisions. Old links retain Miami-Dade. Invalid scope stops before retrieval. Regional evidence retains the publisher's scope. |
 | A14 · M6 | Submit the same report twice, an ambiguous road, a stale report, an undated report and a separate closure notice | Only the fresh, located report maps once. A closure appears only for the matching official segment, direction and time. |
 
 For each phase, use offline fixtures for provider and geometry cases. Check the single-page controls, source links and legend with a keyboard, in both languages, in light and dark themes and at mobile and desktop widths. Record progress in the [delivery checklist](TODO.md#phase-1).

@@ -285,7 +285,8 @@ export function renderStreetList(doc, list, data, lang, now = Date.now(), closur
   const entries = streetView(data, now).list.map((record) => {
     const item = doc.createElement("li");
     item.className = `street-report-item street-report-${record.locationStatus}`;
-    item.append(reportDetails(doc, record, lang, closures?.[record.county] ?? (closures?.status ? closures : null)));
+    // closures is one /api/road-closures answer, or a function giving the answer for a record.
+    item.append(reportDetails(doc, record, lang, typeof closures === "function" ? closures(record) : closures));
     return item;
   });
   list.replaceChildren(...entries);

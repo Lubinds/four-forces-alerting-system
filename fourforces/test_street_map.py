@@ -5,7 +5,18 @@ from datetime import datetime, timezone
 import pytest
 
 import app
-from test_water_map import chrome, open_layers, page, playwright  # noqa: F401  (shared browser fixtures)
+from test_water_map import chrome, choose_county, choose_force, open_layers, page, playwright  # noqa: F401  (shared browser fixtures)
+
+# One map shows both counties: each county's pin is named for its place.
+PIN = {"miami-dade": ".street-report-pin[title*='Miami,']", "broward": ".street-report-pin[title*='Pompano Beach']"}
+
+
+def refetch_street(page):
+    """Switch the street layer off and on, which loads both counties again."""
+    if page.locator("#map-layers-panel").is_hidden():
+        open_layers(page)
+    page.locator("#street-enabled").uncheck()
+    page.locator("#street-enabled").check()
 
 
 @pytest.fixture
@@ -40,14 +51,15 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     assert not requests and section.is_hidden() and pins.count() == 0
 
     street.check()
-    playwright.expect(page.locator("#street-status")).to_contain_text("1 on the map")
-    playwright.expect(pins).to_have_count(1)
+    playwright.expect(page.locator("#street-status")).to_contain_text("2 on the map")
+    playwright.expect(pins).to_have_count(2)  # One pin in each county.
     playwright.expect(section).to_be_visible()
     items = page.locator("#street-report-list li")
     assert items.count() >= 3
     playwright.expect(page.locator("#street-report-list")).to_contain_text("Reported point is on the county line")
     playwright.expect(page.locator("#street-report-list")).to_contain_text("No map location in the report")
-    assert [url.split("?")[1] for url in requests] == ["county=miami-dade"]
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Interstate 95")  # A Broward report.
+    assert sorted(url.split("?")[1] for url in requests) == ["county=broward", "county=miami-dade"]
     notes = page.locator("#street-notes")
     playwright.expect(notes).to_contain_text("most flooded streets are never reported")
     playwright.expect(notes).to_contain_text("4 older reports have left the map.")
@@ -58,7 +70,7 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     assert not tavily.calls and not claude.calls
 
     # The pin is a keyboard-reachable marker with a localized name and a text-only popup.
-    marker = pins.first
+    marker = page.locator(PIN["miami-dade"])
     assert marker.get_attribute("title").startswith("Flood report: Flash flood, Miami,")
     marker.focus()
     page.keyboard.press("Enter")
@@ -68,16 +80,15 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     page.keyboard.press("Escape")
 
     page.get_by_role("button", name="Español").click()
-    playwright.expect(page.locator("#street-status")).to_contain_text("1 en el mapa")
+    playwright.expect(page.locator("#street-status")).to_contain_text("2 en el mapa")
     assert pins.first.get_attribute("title").startswith("Reporte de inundación: Inundación repentina")
 
-    page.locator('[data-county="broward"]').click()
-    playwright.expect(page.locator("#street-status")).to_contain_text("en el mapa")
-    assert requests[-1].endswith("county=broward")
-    assert street.is_checked()
-    playwright.expect(page.locator("#street-report-list")).to_contain_text("Interstate 95")
+    # Choosing a county scopes searches only: the layer keeps both counties without reloading.
+    choose_county(page, "broward")
+    assert len(requests) == 2 and street.is_checked()
+    playwright.expect(pins).to_have_count(2)
 
-    open_layers(page)  # Choosing a county closes the panel, as for the other switches.
+    open_layers(page)
     street.uncheck()
     playwright.expect(pins).to_have_count(0)
     playwright.expect(section).to_be_hidden()
@@ -89,23 +100,22 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
 def test_street_layer_hides_outside_water_and_fails_on_its_own(page, monkeypatch, archive, no_live_nws):
     open_layers(page)
     page.locator("#street-enabled").check()
-    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
-    page.locator("#force").select_option("air")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
+    choose_force(page, "air")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
     playwright.expect(page.locator("#street-reports")).to_be_hidden()
-    page.locator("#force").select_option("water")
-    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+    choose_force(page, "water")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
 
     def down():
         raise TimeoutError("NWS report layer down")
 
     monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(down))
-    page.locator('[data-county="broward"]').click()
+    refetch_street(page)
     playwright.expect(page.locator("#street-status")).to_have_text("Reports unavailable · No successful update yet")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
     # The NWS notice feed and the other switches keep working.
     playwright.expect(page.locator("#water-refresh")).to_be_enabled()
-    open_layers(page)
     page.locator('[data-layer="flood"]').check()
     assert page.locator('[data-layer="flood"]').is_checked()
 
@@ -128,20 +138,20 @@ def test_street_layer_reports_partial_street_lookup(page, monkeypatch, archive):
 
 # M6.5.7: each county in each language, both themes at both widths, by keyboard only.
 @pytest.mark.parametrize(("page", "county", "lang", "switch_name", "count", "reason"), [
-    ((1280, "dark"), "miami-dade", "es", "Reportes de inundación en calles", "1 en el mapa", "límite del condado"),
-    ((360, "light"), "miami-dade", "en", "Street flood reports", "1 on the map", "on the county line"),
-    ((1280, "light"), "broward", "en", "Street flood reports", "on the map", "No single street junction named"),
-    ((360, "dark"), "broward", "es", "Reportes de inundación en calles", "en el mapa", "No nombra un solo cruce de calles"),
+    ((1280, "dark"), "miami-dade", "es", "Reportes de inundación en calles", "2 en el mapa", "límite del condado"),
+    ((360, "light"), "miami-dade", "en", "Street flood reports", "2 on the map", "on the county line"),
+    ((1280, "light"), "broward", "en", "Street flood reports", "2 on the map", "No single street junction named"),
+    ((360, "dark"), "broward", "es", "Reportes de inundación en calles", "2 en el mapa", "No nombra un solo cruce de calles"),
 ], indirect=["page"])
 def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lang, switch_name, count, reason):
-    page.locator(f'[data-county="{county}"]').click()
+    choose_county(page, county)
     if lang == "es":
         page.locator('[data-lang="es"]').click()
     trigger = page.locator("#map-layers-toggle")
     trigger.focus()
     page.keyboard.press("Enter")
     street = page.get_by_role("switch", name=switch_name)
-    for _ in range(8):  # Tab through the panel to the fourth switch.
+    for _ in range(16):  # Tab through the panel, past the element buttons, to the fourth switch.
         if street.evaluate("el => el === document.activeElement"):
             break
         page.keyboard.press("Tab")
@@ -155,8 +165,8 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
     page.keyboard.press("Escape")
     playwright.expect(page.locator("#map-layers-panel")).to_be_hidden()
     playwright.expect(trigger).to_be_focused()
-    pins = page.locator(".street-report-pin")
-    assert pins.count() >= 1
+    pins = page.locator(PIN[county])
+    assert pins.count() == 1
 
     # The pin is drawn in the theme's colors and reachable by Tab. It may sit outside the
     # selected area's view (Doral at phone width), so position is not checked.
@@ -184,7 +194,7 @@ def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archi
     playwright.expect(page.locator("#street-report-list")).to_contain_text("Closure status unknown")
     list_links = page.locator("#street-report-list a.street-closure-link[href='https://www.fl511.com/']")
     assert list_links.count() >= 1
-    page.locator(".street-report-pin").first.focus()
+    page.locator(PIN["miami-dade"]).focus()
     page.keyboard.press("Enter")
     popup = page.locator(".leaflet-popup-content .street-report-detail").last  # A closed popup may still be fading out.
     playwright.expect(popup).to_contain_text("Closure status unknown")
@@ -194,11 +204,11 @@ def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archi
     # With an approved source (fixtures), the pinned report shows each official notice, attributed.
     now = datetime.now(timezone.utc)
     monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(lambda: closure_notices(now)))
-    page.locator('[data-county="broward"]').click()
-    page.locator('[data-county="miami-dade"]').click()
-    page.locator(".street-report-pin").first.wait_for()
+    refetch_street(page)
+    page.wait_for_function("() => !document.querySelector('#street-report-list').textContent.match(/Checking official/)")
+    page.keyboard.press("Escape")
     playwright.expect(page.locator(".leaflet-popup")).to_have_count(0)
-    page.locator(".street-report-pin").first.focus()
+    page.locator(PIN["miami-dade"]).focus()
     page.keyboard.press("Enter")
     playwright.expect(popup).to_contain_text("Test transportation agency reports Biscayne Blvd closed in both directions")
     playwright.expect(popup).to_contain_text("2 of 3 lanes on Biscayne Blvd closed southbound")
@@ -212,10 +222,10 @@ def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archi
         raise TimeoutError("closure source down")
 
     monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(down))
-    page.locator('[data-county="broward"]').click()
+    refetch_street(page)
     playwright.expect(page.locator("#street-report-list")).to_contain_text("Official closure check unavailable")
     playwright.expect(page.locator("#street-status")).to_contain_text("on the map")
-    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
 
 
 # M6.6.6: each county in each language, matched by keyboard, then a closure-source outage.
@@ -237,12 +247,11 @@ def test_closure_line_by_county_and_language(page, monkeypatch, archive, web_cli
 
     now = datetime.now(timezone.utc)
     monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(lambda: closure_notices(now)))
-    page.locator(f'[data-county="{county}"]').click()
     if lang == "es":
         page.locator('[data-lang="es"]').click()
     open_layers(page)
     page.locator("#street-enabled").check()
-    pin = page.locator(".street-report-pin").first
+    pin = page.locator(PIN[county])
     pin.wait_for()
     page.wait_for_function("() => !document.querySelector('#street-report-list').textContent.match(/Checking official|Consultando cierres/)")
     page.keyboard.press("Escape")
@@ -262,12 +271,11 @@ def test_closure_line_by_county_and_language(page, monkeypatch, archive, web_cli
         raise TimeoutError("closure source down")
 
     monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(failing))
-    other = "miami-dade" if county == "broward" else "broward"
-    page.locator(f'[data-county="{other}"]').click()
-    page.locator(f'[data-county="{county}"]').click()
+    refetch_street(page)
     playwright.expect(page.locator("#street-report-list")).to_contain_text(down)
-    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)
-    page.locator(".street-report-pin").first.focus()
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
+    page.keyboard.press("Escape")
+    pin.focus()
     page.keyboard.press("Enter")
     playwright.expect(popup).to_contain_text(down)
     playwright.expect(popup).not_to_contain_text(road + " closed")

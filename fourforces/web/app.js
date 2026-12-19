@@ -31,7 +31,7 @@ const UI = {
    
    
     waterEmpty: "El NWS no devolvió avisos vigentes para {county}. Las condiciones locales siguen siendo inciertas.",
-    waterPartial: "Cobertura incompleta: no se pudieron actualizar ambos condados.",
+    waterPartial: "Cobertura incompleta: no se pudo actualizar uno de los condados.",
     waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
     waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
     waterEnds: "Fin previsto", waterExpires: "Vigencia del aviso", waterArea: "Zona no especificada",
@@ -59,7 +59,7 @@ const UI = {
    
    
     waterEmpty: "NWS returned no active flood notices for {county}. Local conditions remain uncertain.",
-    waterPartial: "Incomplete coverage: both counties could not be refreshed.",
+    waterPartial: "Incomplete coverage: one county could not be refreshed.",
     waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
     waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
     waterEnds: "Expected end", waterExpires: "Notice valid until", waterArea: "Area unspecified",
@@ -220,7 +220,22 @@ function renderStreetReports() {
     text(item, note);
     return item;
   }));
-  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang, Date.now(), streetFeed.closures);
+  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang, Date.now(), closuresFor);
+}
+
+// The closure answer for one report: null while loading. A county whose check failed
+// reads as unavailable, never as still loading. Reports without a county (on the county
+// line, or with no point) get both counties' links and the less certain status.
+function closuresFor(report) {
+  const all = streetFeed.closures;
+  if (!all) return null;
+  const pick = (county) => all[county] ?? { status: "unavailable", links: [] };
+  if (report.county) return pick(report.county);
+  const answers = Object.keys(all).map(pick);
+  const links = [...new Map(answers.flatMap((answer) => answer.links).map((link) => [link.url, link])).values()];
+  const status = ["unavailable", "stale"].find((value) => answers.some((answer) => answer.status === value))
+    ?? answers[0]?.status ?? "unavailable";
+  return { status, links, statusByReport: {} };
 }
 
 function scheduleStreetReports() {
@@ -391,7 +406,8 @@ const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#d
 const MAP = { view: null, markers: {}, status: {}, overlays: {}, fema: null };
 
 function chooseArea(id, county = state.county) {
-  if (state.busy) return;
+  // A marker in the other county switches county, which cancels a search in progress (A13).
+  if (state.busy && county === state.county) return;
   if (county !== state.county) selectCounty(county);
   $("#area").value = id;
   selectionChanged(true);
@@ -430,7 +446,7 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
-  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, streetFeed.closures?.[report.county] ?? null));
+  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, closuresFor(report)));
   MAP.view = view;
   // Remember what opened a popup, so Escape from inside it returns focus there.
   view.on("popupopen", () => { MAP.popupSource = document.activeElement; });
