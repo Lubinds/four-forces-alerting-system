@@ -35,6 +35,68 @@ const labels = {
   },
 };
 
+// Official closure links: https on these agency hosts only (R7).
+const CLOSURE_HOSTS = ["www.fl511.com", "fl511.com", "www.miamidade.gov", "www.broward.org"];
+const closureLabels = {
+  en: {
+    loading: "Checking official closures…",
+    unknown: "Closure status unknown. A flood report does not show whether the road is closed; check the official sources.",
+    unavailable: "Official closure check unavailable; check the official sources.",
+    stale: "Official closure data is out of date.",
+    closed: "{agency} reports {road} closed", partial: "{agency} reports {lanes} on {road} closed",
+    lanes: "{closed} of {total} lanes", someLanes: "{closed} lanes",
+    directions: { both: "in both directions", NB: "northbound", SB: "southbound", EB: "eastbound", WB: "westbound" },
+    from: "from", until: "until", open: "until further notice", notice: "Official notice",
+    separate: "This official notice is separate from the NWS report above; each is shown as published.",
+  },
+  es: {
+    loading: "Consultando cierres oficiales…",
+    unknown: "Estado de cierre desconocido. Un reporte de inundación no indica si la vía está cerrada; consulte las fuentes oficiales.",
+    unavailable: "La consulta oficial de cierres no está disponible; consulte las fuentes oficiales.",
+    stale: "Los datos oficiales de cierres están desactualizados.",
+    closed: "{agency} informa {road} cerrada", partial: "{agency} informa {lanes} cerrados en {road}",
+    lanes: "{closed} de {total} carriles", someLanes: "{closed} carriles",
+    directions: { both: "en ambos sentidos", NB: "en sentido norte", SB: "en sentido sur", EB: "en sentido este", WB: "en sentido oeste" },
+    from: "desde", until: "hasta", open: "hasta nuevo aviso", notice: "Aviso oficial",
+    separate: "Este aviso oficial es independiente del reporte del NWS; cada uno se muestra tal como se publicó.",
+  },
+};
+
+export function safeClosureLink(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && CLOSURE_HOSTS.includes(parsed.hostname) && !parsed.username ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+// Text for a report's closure line. closures is the /api/road-closures answer,
+// null while it loads, or {status: "unavailable"} when it failed. Never says a road is open.
+export function closureModel(record, closures, lang) {
+  const t = closureLabels[lang];
+  const links = (closures?.links ?? []).map((link) => ({ text: `${link.name} · ${link.agency}`, href: safeClosureLink(link.url) }))
+    .filter((link) => link.href);
+  const key = (record.sourceIds ?? [record.sourceId]).join("+");
+  const status = closures?.statusByReport?.[key];
+  const lines = [];
+  if (!closures) lines.push(t.loading);
+  else if (closures.status === "unavailable") lines.push(t.unavailable);
+  else if (!status || status.status === "unknown") lines.push(t.unknown);
+  if (closures?.status === "stale") lines.push(t.stale);
+  const notices = (status?.matches ?? []).map((match) => {
+    const n = match.notice;
+    const lanes = match.match === "partial"
+      ? (match.lanesTotal ? t.lanes.replace("{total}", match.lanesTotal) : t.someLanes).replace("{closed}", match.lanesClosed) : null;
+    const head = (match.match === "closed" ? t.closed : t.partial)
+      .replace("{agency}", n.agency || t.notice).replace("{road}", n.road || "").replace("{lanes}", lanes);
+    const period = `${t.from} ${miamiTime(n.startsAt, lang)} ${n.endsAt ? `${t.until} ${miamiTime(n.endsAt, lang)}` : t.open}`;
+    return { text: `${head} ${t.directions[match.direction] ?? ""}, ${period}.`.replace(/\s+,/, ","), href: safeClosureLink(n.sourceUrl) };
+  });
+  if (notices.length) lines.push(t.separate);
+  return { lines, notices, links };
+}
+
 const states = {
   en: {
     off: "Off", loading: "Loading…", unavailable: "Reports unavailable",
@@ -150,7 +212,7 @@ export function reportModel(record, lang) {
 }
 
 // Builds the popup or list entry with text nodes only.
-export function reportDetails(doc, record, lang) {
+export function reportDetails(doc, record, lang, closures = null) {
   const model = reportModel(record, lang);
   const container = doc.createElement("div");
   container.className = "street-report-detail";
@@ -170,12 +232,19 @@ export function reportDetails(doc, record, lang) {
     add("p", alternate.heading, "street-report-meta");
     add("p", alternate.text, "street-report-remarks");
   }
-  if (model.link) {
-    const link = add("a", model.link.text);
-    link.href = model.link.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+  const link = (item) => {
+    const node = add("a", item.text, "street-closure-link");
+    node.href = item.href;
+    node.target = "_blank";
+    node.rel = "noopener noreferrer";
+  };
+  if (model.link) link(model.link);
+  const closure = closureModel(record, closures, lang);
+  for (const notice of closure.notices) {
+    if (notice.href) link(notice); else add("p", notice.text, "street-closure-notice");
   }
+  for (const line of closure.lines) add("p", line, "street-closure");
+  closure.links.forEach(link);
   return container;
 }
 
@@ -212,11 +281,11 @@ export function createStreetOverlay(leaflet, map, popup) {
 
 // Fills a <ul> with the reports that have no pin, each with its reason.
 // Returns how many entries were drawn.
-export function renderStreetList(doc, list, data, lang, now = Date.now()) {
+export function renderStreetList(doc, list, data, lang, now = Date.now(), closures = null) {
   const entries = streetView(data, now).list.map((record) => {
     const item = doc.createElement("li");
     item.className = `street-report-item street-report-${record.locationStatus}`;
-    item.append(reportDetails(doc, record, lang));
+    item.append(reportDetails(doc, record, lang, closures));
     return item;
   });
   list.replaceChildren(...entries);

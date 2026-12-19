@@ -1,7 +1,7 @@
 // Run offline with node --test fourforces/test_street_reports.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createStreetOverlay, nextExpiry, renderStreetList, reportDetails, reportModel, streetStatus, streetView, watchExpiry } from "./web/street-reports.mjs";
+import { closureModel, createStreetOverlay, nextExpiry, renderStreetList, reportDetails, reportModel, safeClosureLink, streetStatus, streetView, watchExpiry } from "./web/street-reports.mjs";
 
 const NOW = Date.parse("2026-12-18T20:00:00Z");
 const SOURCE = "https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer/2";
@@ -63,8 +63,8 @@ test("M6.5.4 popup text is never markup and only the NWS layer link is kept", ()
   assert.ok(texts(node).includes("<b>water</b>"));
   assert.equal(node.children[0].textContent, "Flash flood · <img src=x onerror=alert(1)>");
   assert.ok(node.children.every((child) => !("innerHTML" in child)));
-  const link = node.children.at(-1);
-  assert.equal(link.tag, "a");
+  const link = node.children.find((child) => child.tag === "a");
+  assert.ok(link);
   assert.equal(link.href, SOURCE);
   assert.equal(link.rel, "noopener noreferrer");
   for (const url of ["javascript:alert(1)", "https://example.com/MapServer/2", `${SOURCE}?x=1`]) {
@@ -225,4 +225,54 @@ test("M6.5.6 stale, partial and lookup-down states explain what is missing in bo
   assert.match(lookup.summary, /^0 en el mapa · 1 en la lista · Última actualización del NWS /);
   const emptyEs = streetStatus(feed({}), "es", "Condado de Broward", NOW);
   assert.match(emptyEs.summary, /Esto no significa que no haya inundación/);
+});
+
+const LINKS = [
+  { agency: "Florida Department of Transportation", name: "FL511 traffic and closures", url: "https://www.fl511.com/" },
+  { agency: "Broward County", name: "Roadway updates", url: "https://www.broward.org/Closures" },
+];
+const match = (extra = {}) => ({ match: "closed", direction: "both", lanesClosed: 3, lanesTotal: 3,
+  notice: { id: "n1", agency: "Test DOT", road: "Biscayne Blvd", sourceUrl: "https://example.test/n1",
+    startsAt: "2026-12-18T19:00:00Z", endsAt: "2026-12-18T22:00:00Z" }, ...extra });
+
+test("M6.6.5 without an official match the line says closure status is unknown and links the sources", () => {
+  const model = closureModel(record("a"), { status: "links-only", links: LINKS, statusByReport: {} }, "en");
+  assert.deepEqual(model.lines, ["Closure status unknown. A flood report does not show whether the road is closed; check the official sources."]);
+  assert.deepEqual(model.links.map((l) => l.href), ["https://www.fl511.com/", "https://www.broward.org/Closures"]);
+  assert.equal(model.links[0].text, "FL511 traffic and closures · Florida Department of Transportation");
+  const es = closureModel(record("a"), { status: "links-only", links: LINKS }, "es");
+  assert.match(es.lines[0], /^Estado de cierre desconocido/);
+  assert.deepEqual(closureModel(record("a"), null, "en").lines, ["Checking official closures…"]);
+  assert.deepEqual(closureModel(record("a"), { status: "unavailable", links: [] }, "en").lines, ["Official closure check unavailable; check the official sources."]);
+  assert.match(closureModel(record("a"), { status: "unavailable", links: LINKS }, "es").lines[0], /no está disponible/);
+});
+
+test("M6.6.5 a matched closure is attributed, keeps direction, lanes and period, and stays separate from the report", () => {
+  const closures = { status: "ok", links: LINKS, statusByReport: { a: { status: "closed", matches: [
+    match(), match({ match: "partial", direction: "SB", lanesClosed: 2, notice: { ...match().notice, id: "n2", agency: "City", endsAt: null } }),
+  ] } } };
+  const model = closureModel(record("a"), closures, "en");
+  assert.match(model.notices[0].text, /^Test DOT reports Biscayne Blvd closed in both directions, from Dec 18, 2026, 2:00\s?PM EST until Dec 18, 2026, 5:00\s?PM EST\.$/);
+  assert.match(model.notices[1].text, /^City reports 2 of 3 lanes on Biscayne Blvd closed southbound, from .* until further notice\.$/);
+  assert.equal(model.notices[0].href, null, "a notice link off the agency allowlist is not shown");
+  assert.deepEqual(model.lines, ["This official notice is separate from the NWS report above; each is shown as published."]);
+  const es = closureModel(record("a"), closures, "es");
+  assert.match(es.notices[1].text, /^City informa 2 de 3 carriles cerrados en Biscayne Blvd en sentido sur, desde .* hasta nuevo aviso\.$/);
+  const stale = closureModel(record("a"), { ...closures, status: "stale" }, "en");
+  assert.ok(stale.lines.includes("Official closure data is out of date."));
+});
+
+test("M6.6.5 closure links are https on agency hosts only, and every line is text", () => {
+  for (const url of ["https://www.fl511.com/", "https://www.miamidade.gov/global/transportation/road-closures.page", "https://www.broward.org/Closures"]) {
+    assert.equal(safeClosureLink(url), url);
+  }
+  for (const url of ["http://www.fl511.com/", "javascript:alert(1)", "https://fl511.com.evil.test/", "https://user@www.broward.org/", "not a url"]) {
+    assert.equal(safeClosureLink(url), null);
+  }
+  const node = reportDetails(doc, record("a", { remarks: "Road closed by police." }), "en",
+    { status: "links-only", links: [...LINKS, { agency: "<b>x</b>", name: "bad", url: "javascript:alert(1)" }] });
+  const anchors = node.children.filter((child) => child.tag === "a");
+  assert.deepEqual(anchors.map((a) => a.href), [SOURCE, "https://www.fl511.com/", "https://www.broward.org/Closures"]);
+  assert.ok(texts(node).includes("Road closed by police."), "the report's own words stay, attributed to NWS");
+  assert.ok(texts(node).some((line) => line?.startsWith("Closure status unknown")));
 });

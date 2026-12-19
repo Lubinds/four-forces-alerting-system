@@ -172,3 +172,47 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
     playwright.expect(page.locator(".leaflet-popup-content .street-report-detail")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not web_clients[0].calls and not web_clients[1].calls
+
+
+# M6.6.5: the closure line in popups and the list, links-only by default and matched with fixtures.
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archive):
+    from fakes.closure_notices import closure_notices
+
+    open_layers(page)
+    page.locator("#street-enabled").check()
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Closure status unknown")
+    list_links = page.locator("#street-report-list a.street-closure-link[href='https://www.fl511.com/']")
+    assert list_links.count() >= 1
+    page.locator(".street-report-pin").first.focus()
+    page.keyboard.press("Enter")
+    popup = page.locator(".leaflet-popup-content .street-report-detail")
+    playwright.expect(popup).to_contain_text("Closure status unknown")
+    playwright.expect(popup.locator("a[href='https://www.miamidade.gov/global/transportation/road-closures.page']")).to_have_count(1)
+    page.keyboard.press("Escape")
+
+    # With an approved source (fixtures), the pinned report shows each official notice, attributed.
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(lambda: closure_notices(now)))
+    page.locator('[data-county="broward"]').click()
+    page.locator('[data-county="miami-dade"]').click()
+    page.locator(".street-report-pin").first.wait_for()
+    playwright.expect(page.locator(".leaflet-popup")).to_have_count(0)
+    page.locator(".street-report-pin").first.focus()
+    page.keyboard.press("Enter")
+    playwright.expect(popup).to_contain_text("Test transportation agency reports Biscayne Blvd closed in both directions")
+    playwright.expect(popup).to_contain_text("2 of 3 lanes on Biscayne Blvd closed southbound")
+    playwright.expect(popup).to_contain_text("separate from the NWS report above")
+    playwright.expect(popup).not_to_contain_text("Closure status unknown")
+    assert popup.locator("a[href^='https://example.test']").count() == 0
+    page.keyboard.press("Escape")
+
+    # A closure outage changes only the closure line; the reports stay.
+    def down():
+        raise TimeoutError("closure source down")
+
+    monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(down))
+    page.locator('[data-county="broward"]').click()
+    playwright.expect(page.locator("#street-report-list")).to_contain_text("Official closure check unavailable")
+    playwright.expect(page.locator("#street-status")).to_contain_text("on the map")
+    playwright.expect(page.locator(".street-report-pin")).to_have_count(1)

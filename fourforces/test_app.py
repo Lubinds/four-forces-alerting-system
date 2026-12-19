@@ -441,3 +441,58 @@ def test_offline_archive_feed_covers_every_record_kind_in_both_counties(server, 
     # June 11 reports have aged out: four in Miami-Dade, including the archive's two pins, and
     # the Hallandale pair, counted once as one merged record.
     assert dade["agedCount"] == 4 and broward["agedCount"] == 1
+
+
+def closures_view(server, county):
+    status, _, body = get(server + f"/api/road-closures?county={county}")
+    return status, json.loads(body) if status != 400 else body
+
+
+def test_road_closures_default_to_official_links_only(server, storm_archive):
+    for county, local in (("miami-dade", "https://www.miamidade.gov/"), ("broward", "https://www.broward.org/Closures")):
+        status, data = closures_view(server, county)
+        assert status == 200 and data["status"] == "links-only" and data["county"] == county
+        assert data["closures"] == [] and data["statusByReport"] == {} and data["retrievedAt"] is None
+        assert [link["url"] for link in data["links"]][0] == "https://www.fl511.com/"
+        assert data["links"][1]["url"].startswith(local)
+    assert closures_view(server, "collier")[0] == 400
+
+
+def test_road_closures_match_reports_and_fail_apart_from_them(server, storm_archive, monkeypatch):
+    from datetime import timedelta
+
+    from fakes.closure_notices import closure_notices
+
+    clock = {"now": storm_archive, "fail": False}
+
+    def fetch():
+        if clock["fail"]:
+            raise TimeoutError("closure source down")
+        return closure_notices(storm_archive)
+
+    monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(fetch, clock=lambda: clock["now"]))
+    status, dade = closures_view(server, "miami-dade")
+    assert status == 200 and dade["status"] == "ok" and len(dade["closures"]) == 6
+    assert {n["county"] for n in dade["closures"]} == {"miami-dade"}
+    assert dade["statusByReport"]["synthetic-current-pin"]["status"] == "closed"
+    _, broward = closures_view(server, "broward")
+    [(key, value)] = broward["statusByReport"].items()
+    assert key.endswith("LSRMFL#8") and value["status"] == "closed"
+
+    # A closure-source outage: last good notices for 30 minutes marked stale, then unavailable.
+    # The street report layer is unchanged throughout.
+    before = storm_view(server, "broward")[1]["reports"]
+    clock.update(fail=True, now=storm_archive + timedelta(minutes=6))
+    status, stale = closures_view(server, "broward")
+    assert status == 200 and stale["status"] == "stale" and stale["statusByReport"]
+    clock["now"] = storm_archive + timedelta(minutes=31)
+    status, down = closures_view(server, "broward")
+    assert status == 503 and down["status"] == "unavailable" and down["statusByReport"] == {}
+    assert down["links"] and down["closures"] == []
+    assert storm_view(server, "broward")[1]["reports"] == before
+
+    # A street report outage leaves closure status intact, with no per-report matches.
+    clock.update(fail=False, now=storm_archive + timedelta(minutes=33))  # Past the 1-minute retry wait.
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: (_ for _ in ()).throw(TimeoutError())))
+    status, alone = closures_view(server, "broward")
+    assert status == 200 and alone["status"] == "ok" and alone["statusByReport"] == {} and len(alone["closures"]) == 6

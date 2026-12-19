@@ -26,6 +26,7 @@ if __package__:
     from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_warning_feed import FloodWarningFeed
+    from .road_closure_feed import RoadClosureFeed
     from .storm_report_feed import StormReportFeed
     from .storm_report_locations import locate_county
 else:  # uv run fourforces/app.py
@@ -34,6 +35,7 @@ else:  # uv run fourforces/app.py
     from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_warning_feed import FloodWarningFeed
+    from road_closure_feed import RoadClosureFeed
     from storm_report_feed import StormReportFeed
     from storm_report_locations import locate_county
 
@@ -63,6 +65,7 @@ CACHE = ff.FileCache()
 FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
 STORM_REPORTS = StormReportFeed()
+ROAD_CLOSURES = RoadClosureFeed()
 
 
 def map_areas(city: dict) -> list[dict]:
@@ -151,6 +154,22 @@ class Handler(BaseHTTPRequestHandler):
                 reports = {**reports, **locate_county(reports["reports"], county), "county": county}
             status = 503 if reports["status"] == "unavailable" else 200
             self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/road-closures":
+            try:
+                county = county_id(query)
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
+            # Closures are matched against the county's street reports, but a report
+            # outage only empties statusByReport: it never changes closure status.
+            try:
+                feed = STORM_REPORTS.get()
+                reports = locate_county(feed["reports"], county)["reports"] if feed["status"] != "unavailable" else []
+            except Exception:  # noqa: BLE001  A report failure must not fail the closure answer.
+                reports = []
+            closures = ROAD_CLOSURES.get(county, reports)
+            status = 503 if closures["status"] == "unavailable" else 200
+            self.send(status, json.dumps(closures, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/brief":
             self.stream(lambda emit: self.run_brief(query, emit))
         elif url.path == "/api/board":

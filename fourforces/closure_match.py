@@ -20,7 +20,10 @@ from datetime import datetime
 
 from shapely.geometry import Point, shape
 
-from storm_report_locations import MERGE_DISTANCE, _key, _same_road
+if __package__:
+    from .storm_report_locations import MERGE_DISTANCE, _key, _same_road
+else:
+    from storm_report_locations import MERGE_DISTANCE, _key, _same_road
 
 DIRECTIONS = {"NB": "northbound", "SB": "southbound", "EB": "eastbound", "WB": "westbound"}
 STATED = re.compile(r"\b(north|south|east|west)\s*-?\s*bound\b", re.IGNORECASE)

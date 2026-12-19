@@ -2,6 +2,7 @@
 //   GET /api/config               menus (areas, topics, labels)
 //   GET /api/flood-warnings       county notices and warning boundaries
 //   GET /api/storm-reports?county  current NWS street flood reports for the county
+//   GET /api/road-closures?county  official closure links, and closure status per pinned report
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
 //   GET /api/board?area&lang&force   Server-Sent Events: topic… → result | error
 // Brief and board HTML come from the server, already escaped (the same code as the static reports).
@@ -137,7 +138,7 @@ const waterFeed = {
 const inWater = () => $("#force").value === "water";
 // Street reports load only while the switch is on in Water, separately from
 // the NWS notices, FEMA zones and the brief. They never start a search.
-const streetFeed = { visible: false, status: "off", data: null, failed: false, pending: false, generation: 0,
+const streetFeed = { visible: false, status: "off", data: null, failed: false, pending: false, generation: 0, closures: null,
   refreshAt: 0, timer: null, stopExpiry: () => {} };
 
 function setLayersOpen(open, restoreFocus = false) {
@@ -190,6 +191,7 @@ function renderStreetReports() {
   const shown = inWater() && streetFeed.visible;
   $("#street-enabled").checked = streetFeed.visible;
   $("#street-reports").hidden = !shown;
+  // Popups are built when opened, so they read the latest closures without redrawing markers.
   MAP.overlays.street?.(streetFeed.data, { visible: shown, lang: state.lang });
   const status = streetStatus(streetFeed, state.lang, countyView().name);
   text($("#street-status"), status.summary);
@@ -200,7 +202,7 @@ function renderStreetReports() {
     text(item, note);
     return item;
   }));
-  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang);
+  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang, Date.now(), streetFeed.closures);
 }
 
 function scheduleStreetReports() {
@@ -219,6 +221,12 @@ async function refreshStreetReports() {
   const generation = streetFeed.generation;
   if (!streetFeed.data) streetFeed.status = "loading";
   renderStreetReports();
+  // Closures load alongside but apart: their failure never changes the reports.
+  const closures = fetch(`/api/road-closures?county=${state.county}`)
+    .then((response) => response.json())
+    .then((body) => (Array.isArray(body?.links) && ["links-only", "ok", "stale", "unavailable"].includes(body.status) ? body : null))
+    .catch(() => null)
+    .then((body) => body ?? { status: "unavailable", links: [] });
   let data = null;
   try {
     const response = await fetch(`/api/storm-reports?county=${state.county}`);
@@ -230,6 +238,12 @@ async function refreshStreetReports() {
   } catch {
     data = null;
   }
+  // A slow closure source never holds back the reports.
+  void closures.then((answer) => {
+    if (generation !== streetFeed.generation) return;
+    streetFeed.closures = answer;
+    renderStreetReports();
+  });
   if (generation !== streetFeed.generation) return;
   streetFeed.pending = false;
   if (data) {
@@ -248,7 +262,7 @@ async function refreshStreetReports() {
 function resetStreetReports() {
   clearTimeout(streetFeed.timer);
   streetFeed.stopExpiry();
-  Object.assign(streetFeed, { status: "off", data: null, failed: false, pending: false, refreshAt: 0,
+  Object.assign(streetFeed, { status: "off", data: null, failed: false, pending: false, refreshAt: 0, closures: null,
     generation: streetFeed.generation + 1, stopExpiry: () => {} });
 }
 
@@ -445,7 +459,7 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
-  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang));
+  MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, streetFeed.closures));
   MAP.view = view;
   MAP.fema = femaMap(L, view, {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),

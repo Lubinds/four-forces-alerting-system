@@ -278,3 +278,5 @@ body.ff { min-height: 100vh; }
 .street-notes li { margin-top: 2px; }
 #street-reports[data-state="stale"] #street-feed-status,
 #street-reports[data-state="unavailable"] #street-feed-status { font-weight: 650; color: var(--text); }
+.street-closure, .street-closure-notice { border-inline-start: 3px solid var(--border); padding-inline-start: 6px; }
+.street-closure-link { display: block; margin-top: 4px; }
