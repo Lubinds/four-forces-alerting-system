@@ -78,7 +78,7 @@ const UI = {
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
-  config: null, search: null, validLink: true, busy: false, result: null };
+  config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null };
 const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
@@ -176,8 +176,7 @@ function initLayerControl() {
     if (state.busy) return;
     $("#force").value = "water";
     $("#force").dispatchEvent(new Event("change"));
-    const firstSwitch = $("#fema-panel").hidden ? $('[data-layer="flood"]') : $("#fema-enabled");
-    firstSwitch.focus();
+    $('[data-layer="flood"]').focus(); // The first switch the Water choice revealed.
   });
   document.addEventListener("pointerdown", (event) => {
     if (!control.contains(event.target) && !$("#map-layers-panel").hidden) setLayersOpen(false);
@@ -389,7 +388,9 @@ async function refreshWarnings() {
 }
 
 function selectionChanged(move = false) {
+  const wasInvalid = !state.validLink;
   state.validLink = true;
+  if (wasInvalid) MAP.fema?.update(); // A corrected selection may now show the flood zones.
   const force = $("#force").value;
   $("#progress").hidden = true;
   filterResult();
@@ -456,6 +457,8 @@ function initMap() {
     status: $("#fema-status"), panel: $("#fema-panel"), checkbox: $("#fema-enabled"),
     legend: $("#fema-legend"),
     inWater, counties: () => Object.keys(state.config.counties), language: () => state.lang,
+    // Nothing loads before the link is checked; an invalid link retrieves nothing automatically (A13).
+    allowed: () => state.linkChecked && state.validLink,
   });
   renderAreaMarkers();
   renderWaterLayers();
@@ -884,10 +887,12 @@ async function start() {
     (!params.has("lang") || Object.hasOwn(UI, params.get("lang"))) &&
     (params.get("run") !== "brief" || !params.has("topic") || params.get("topic") === $("#topic").value)
   );
+  state.linkChecked = true;
   if (!state.validLink) {
     fail(new Error(UI[state.lang].invalidLink));
     return;
   }
+  MAP.fema?.update(); // Show the known high-risk flood zones by default.
   syncWaterFeed();
   if (params.get("demo") === "1") demo();
   else if (params.get("run") === "brief") runBrief();

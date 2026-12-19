@@ -119,6 +119,20 @@ def test_fema_endpoint_statuses(server, monkeypatch):
     assert status == 503 and json.loads(body)["status"] == "unavailable"
 
 
+def test_flood_risk_overview_endpoint(server, monkeypatch, no_live_fema_overview):
+    assert get(server + "/api/flood-risk-overview")[0] == 200  # The default county, as on the other routes.
+    assert get(server + "/api/flood-risk-overview?county=unknown")[0] == 400
+    status, headers, body = get(server + "/api/flood-risk-overview?county=broward")
+    data = json.loads(body)
+    assert status == 200 and headers["Content-Type"].startswith("application/json")
+    assert data["status"] == "ok" and {f["properties"]["zone"] for f in data["features"]} == {"A", "V"}
+    assert all(set(f["properties"]) == {"zone"} for f in data["features"])  # Nothing clickable or detailed.
+    down = app.FloodRiskOverview(lambda *args: (_ for _ in ()).throw(OSError()), path=None, background=False)
+    monkeypatch.setattr(app, "FLOOD_RISK", down)
+    status, _, body = get(server + "/api/flood-risk-overview?county=miami-dade")
+    assert status == 503 and json.loads(body) == {"status": "unavailable", "features": []}
+
+
 def test_fema_panel_endpoint_validates_point_and_reports_outages(server, monkeypatch):
     assert get(server + "/api/flood-panels?point=nan,26")[0] == 400
     assert get(server + "/api/flood-panels?point=-80.15,26.1&county=unknown")[0] == 400

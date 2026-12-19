@@ -79,6 +79,7 @@ body.ff { min-height: 100vh; }
 .map-layers-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 #map-layers-county { margin: 1px 0 0; }
 #water-layers { display: grid; gap: 5px; }
+#fema-panel { margin-bottom: 5px; }
 .water-option {
   display: flex; gap: 9px; align-items: center; padding: 5px 8px; cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;

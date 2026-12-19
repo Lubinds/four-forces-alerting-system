@@ -11,6 +11,11 @@ const messages = {
     panel: "FIRM panel at the selected point", effective: "Panel effective date",
     panelLoading: "Checking the panel date…", panelEmpty: "FEMA returned no panel at this point.",
     panelUnavailable: "The FEMA panel lookup is unavailable.", panelPartial: "FEMA returned a partial list of panels.",
+    overview: "High-risk FEMA flood zones (A and V), simplified for this view. This is mapped risk, not current flooding. Zoom in for exact zones and panel dates.",
+    overview_loading: "Preparing the high-risk flood zone overview…",
+    overview_stale: "High-risk FEMA flood zones (A and V) from an older copy, because the update failed. Zoom in for exact zones.",
+    overview_partial: "The high-risk overview is missing part of the map. Zoom in for exact zones.",
+    overview_unavailable: "The high-risk overview is unavailable. Zoom in to load exact zones.",
   },
   es: {
     off: "Los mapas vigentes de FEMA muestran el riesgo de inundación.", loading: "Cargando zonas de FEMA…",
@@ -22,6 +27,11 @@ const messages = {
     panel: "Panel FIRM en el punto seleccionado", effective: "Fecha de vigencia del panel",
     panelLoading: "Consultando la fecha del panel…", panelEmpty: "FEMA no devolvió un panel en este punto.",
     panelUnavailable: "La consulta del panel de FEMA no está disponible.", panelPartial: "FEMA devolvió una lista parcial de paneles.",
+    overview: "Zonas de alto riesgo de inundación de FEMA (A y V), simplificadas para esta vista. Es riesgo cartografiado, no inundación actual. Acerca el mapa para ver las zonas exactas y las fechas de los paneles.",
+    overview_loading: "Preparando la vista general de zonas de alto riesgo…",
+    overview_stale: "Zonas de alto riesgo de FEMA (A y V) de una copia anterior, porque la actualización falló. Acerca el mapa para ver las zonas exactas.",
+    overview_partial: "A la vista general de alto riesgo le falta parte del mapa. Acerca el mapa para ver las zonas exactas.",
+    overview_unavailable: "La vista general de alto riesgo no está disponible. Acerca el mapa para cargar las zonas exactas.",
   },
 };
 
@@ -119,6 +129,17 @@ export function femaMap(leaflet, map, controls) {
     pane: "fema", renderer, style: (feature) => zoneStyle(feature.properties),
     onEachFeature: (feature, path) => bindZonePopup(feature, path, controls),
   }).addTo(map);
+  // County-wide views draw a simplified copy of the high-risk zones; it is not clickable.
+  const overview = leaflet.geoJSON(null, {
+    pane: "fema", renderer, interactive: false,
+    style: (feature) => {
+      const style = zoneStyle({ zone: feature.properties.zone });
+      // Hairline edges: dense urban zones stay readable as hatching over the streets.
+      return { ...style, className: `${style.className} fema-overview`, weight: .4, opacity: .55, fillOpacity: .45 };
+    },
+  });
+  const overviewData = new Map(); // county → answer, kept for the session.
+  let overviewRequest = null, overviewRetry = null;
   const { legend } = controls;
   let timer, nextRefresh, request, key, status = "off", legendLanguage;
   let openPopup, movedWithPopup = false;
@@ -169,9 +190,61 @@ export function femaMap(leaflet, map, controls) {
     }
   }
 
+  async function loadOverview() {
+    const counties = controls.counties().filter((county) => !["ok", "stale"].includes(overviewData.get(county)?.status));
+    const answers = await Promise.all(counties.map(async (county) => {
+      try {
+        const response = await fetch(`/api/flood-risk-overview?${new URLSearchParams({ county })}`);
+        const data = await response.json();
+        return [county, Array.isArray(data.features) ? data : { status: "unavailable", features: [] }];
+      } catch {
+        return [county, { status: "unavailable", features: [] }];
+      }
+    }));
+    for (const [county, data] of answers) overviewData.set(county, data);
+    overviewRequest = null;
+    drawOverview();
+    // A snapshot still building, or a failed county, is asked for again shortly.
+    if (answers.some(([, data]) => !["ok", "stale"].includes(data.status))) {
+      overviewRetry = setTimeout(() => { overviewRetry = null; update(); }, 5000);
+    }
+  }
+
+  function drawOverview() {
+    if (!overviewShown()) return;
+    overview.clearLayers();
+    const answers = controls.counties().map((county) => overviewData.get(county)).filter(Boolean);
+    for (const data of answers) overview.addData(data.features);
+    overview.addTo(map);
+    const states = answers.map((data) => data.status);
+    show(!states.length || states.every((s) => s === "loading") ? "overview_loading"
+      : states.every((s) => s === "unavailable") ? "overview_unavailable"
+      : states.some((s) => s !== "ok" && s !== "stale") ? (states.some((s) => s === "loading") ? "overview_loading" : "overview_partial")
+      : states.includes("stale") ? "overview_stale" : "overview");
+  }
+
+  let wide = false;
+  const overviewShown = () => controls.checkbox.checked && wide;
+
+  function showOverview() {
+    if (overviewRequest || overviewRetry) { drawOverview(); return; }
+    const missing = controls.counties().some((county) => !["ok", "stale"].includes(overviewData.get(county)?.status));
+    if (missing) {
+      overviewRequest = loadOverview();
+      if (!overviewData.size) show("overview_loading");
+    }
+    drawOverview();
+  }
+
+  function hideOverview() {
+    overview.clearLayers();
+    overview.remove();
+  }
+
   function update(refresh = false) {
-    controls.panel.hidden = !controls.inWater();
-    legend.hidden = controls.panel.hidden || !controls.checkbox.checked;
+    // Known high-risk zones show under every element, not only Water.
+    controls.panel.hidden = false;
+    legend.hidden = !controls.checkbox.checked;
     const language = controls.language();
     if (legendLanguage !== language) {
       renderZoneLegend(legend, language);
@@ -185,18 +258,21 @@ export function femaMap(leaflet, map, controls) {
         target.setAttribute("aria-label", `${t.zone} ${path.feature.properties.zone || t.unknown}`);
       }
     });
-    if (controls.panel.hidden || !controls.checkbox.checked) {
+    if (!controls.checkbox.checked || !controls.allowed()) {
       clear();
+      hideOverview();
       show("off");
       return;
     }
     const bounds = map.getBounds();
     const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].map(n => n.toFixed(5));
-    if (bounds.getEast() - bounds.getWest() > .44 || bounds.getNorth() - bounds.getSouth() > .44) {
+    wide = bounds.getEast() - bounds.getWest() > .44 || bounds.getNorth() - bounds.getSouth() > .44;
+    if (wide) {
       clear();
-      show("zoom_in");
+      showOverview();
       return;
     }
+    hideOverview();
     const query = bbox.join(",");
     if (query === key && !refresh) return;
     clear();

@@ -45,11 +45,11 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 
 You can also open [http://127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1) to play the 60-second demo in the page.
 
-**Using the map:** open **Layers** in the bottom-left of the map. The panel has the element buttons (**All elements**, **Air**, **Water**, **Fire**, **Land**). Under Water it has switches for **FEMA flood zones**, the two National Weather Service notice layers and **Street flood reports**, covering both counties. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
+**Using the map:** open **Layers** in the bottom-left of the map. The panel has the element buttons (**All elements**, **Air**, **Water**, **Fire**, **Land**) and the **FEMA flood zones** switch, which starts on. Under Water it also has switches for the two National Weather Service notice layers and **Street flood reports**, covering both counties. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-**Phases 1–3 are complete and Phase 4 is underway.** Enable **FEMA flood zones** in **Layers** and zoom in to see color-coded zones. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Turn on **Street flood reports** to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
+**Phases 1–3 are complete and Phase 4 is underway.** The map opens with FEMA's high-risk flood zones (A and V) for both counties, under every element. Zoom in to see every color-coded zone, or turn off **FEMA flood zones** in **Layers**. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Turn on **Street flood reports** to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
 
 | Phase | What it adds |
 |---|---|

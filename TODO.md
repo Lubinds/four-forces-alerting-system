@@ -120,6 +120,7 @@ Times measure each coding step through verification. Gaps between steps are excl
 |---|---|---:|---:|---:|
 | M4.1 | **Done** · Map supported zone codes to bilingual labels and visual patterns, with explicit unknown and unmapped states. | 30–60 | 45 min | 3 min 28 s |
 | M4.2 | **Done** · Verify the legend and warning overlays together in both counties, themes and languages. | 30–60 | 45 min | 4 min 36 s |
+| M4.3 | **Done · S3** · Show simplified high-risk FEMA zones (A and V) for both counties by default, under every element, and keep detailed zones when zoomed in. | 60–120 | 90 min | 15 min 5 s |
 
 - [x] **M4 complete** — A12 passed with overlapping warning and FEMA geometry, unknown and unmapped zones, localized dates and independent switches.
 
@@ -135,6 +136,7 @@ The original Phase 2 estimate is **6–11 h**, with an **8 h 30 min target**. Ti
 - **M3 total** · **15 min 05 s** against the **7 h** target. County navigation used a separate **2 min 31 s** against M5.
 - **M4.1** · 3 min 28 s against 45 min (41 min 32 s under), measured from 21:23:27 to 21:26:55 EST on December 14, 2026. Paired [FEMA zone definitions](https://www.fema.gov/about/glossary/flood-zones) with bilingual labels and matching map and legend patterns. Zone X classifications use the published subtype. Both unit cases and two popup browser checks passed.
 - **M4.2** · 4 min 36 s against 45 min (40 min 24 s under), measured from 21:27:24 to 21:32:00 EST. A12 passed in four Chrome cases spanning both counties, sizes, themes and languages. Visually checked the desktop and mobile legend. All 173 Python tests, six JavaScript tests and both replays passed.
+- **M4.3** · 15 min 5 s against 90 min (15:13:58–15:29:03 EST, December 19). The overview kept 99.6% of Miami-Dade's and 97.3% of Broward's high-risk area. The first live build took 12 s; a restart reused the saved copy.
 - **M4 total** · **8 min 04 s** against the **90 min** target. **Phase 2 total** · **23 min 09 s** against **8 h 30 min**, with county navigation accounted for under M5.
 
 **Release check passed** — A resident can identify a mapped risk zone, inspect the FIRM panel date and independently turn off the warning layer. A risk zone alone never implies current flooding.

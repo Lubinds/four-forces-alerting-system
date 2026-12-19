@@ -114,7 +114,10 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     # One map shows both counties; the chosen county still scopes searches.
     playwright.expect(panel.locator("#map-layers-county")).to_have_text("Miami-Dade · Broward")
     playwright.expect(page.locator("#map-scope")).to_have_text(county_name)
-    playwright.expect(panel.get_by_role("switch")).to_have_count(0)
+    # Only the FEMA switch shows outside Water: known high-risk zones are on by default.
+    fema = panel.get_by_role("switch", name="FEMA flood zones")
+    playwright.expect(panel.get_by_role("switch")).to_have_count(1)
+    playwright.expect(fema).to_be_checked()
     assert page.locator("#force").input_value() == "air"
 
     page.keyboard.press("Tab")
@@ -130,12 +133,15 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     values = page.evaluate("() => [...document.querySelectorAll('#force option')].map(o => o.value)")
     assert pressed == [str(value == "air").lower() for value in values]
     page.keyboard.press("Tab")
+    playwright.expect(fema).to_be_focused()
+    page.keyboard.press("Tab")
     water = panel.get_by_role("button", name="Show Water layers")
     playwright.expect(water).to_be_focused()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
     playwright.expect(panel.get_by_role("switch")).to_have_count(4)
-    playwright.expect(panel.get_by_role("switch", name="FEMA flood zones")).to_be_focused()
+    flood = panel.get_by_role("switch", name="Floods and flash floods")
+    playwright.expect(flood).to_be_focused()  # The first switch the Water choice revealed.
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
       const map = document.querySelector('#map').getBoundingClientRect();
@@ -143,9 +149,6 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
         panel.left >= map.left && panel.right <= map.right;
     }""")
 
-    page.keyboard.press("Tab")
-    flood = panel.get_by_role("switch", name="Floods and flash floods")
-    playwright.expect(flood).to_be_focused()
     page.keyboard.press("Space")
     playwright.expect(flood).to_be_checked()
     url = page.url
@@ -317,10 +320,49 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     playwright.expect(popup).to_contain_text("12011C0557J")
     playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
     assert panel_calls[-1] == ("broward", tuple(anchor["broward"]))
+    # Known flood zones stay on under every element; only the switch turns them off.
     choose_force(page, "air")
+    playwright.expect(path).to_have_count(1)
+    assert page.locator("#fema-panel").is_visible()
+    page.locator("#fema-enabled").uncheck()
     playwright.expect(path).to_have_count(0)
-    assert page.locator("#fema-panel").is_hidden()
+    playwright.expect(page.locator("#fema-legend")).to_be_hidden()
     assert all(not client.calls for client in web_clients)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_known_high_risk_flood_zones_show_by_default_under_every_element(page, server, web_clients):
+    """Simplified A and V zones cover both counties on the wide view; zooming in gives the exact zones."""
+    tavily, claude = web_clients
+    overview = page.locator(".leaflet-fema-pane .fema-overview")
+    status = page.locator("#fema-status")
+    page.goto(server + "/?lang=en")
+    page.wait_for_function("() => !document.querySelector('#force').disabled")
+    playwright.expect(overview).to_have_count(4)  # Two fixture zones in each county.
+    assert page.locator(".leaflet-fema-pane .fema-overview.fema-zone-v").count() == 2
+    playwright.expect(status).to_contain_text("simplified")
+    playwright.expect(page.locator("#fema-legend")).to_be_visible()
+    assert page.evaluate("() => getComputedStyle(document.querySelector('.fema-overview')).pointerEvents") == "none"
+
+    choose_force(page, "air")
+    playwright.expect(page.locator("#fema-enabled")).to_be_checked()
+    playwright.expect(overview).to_have_count(4)
+
+    # Zoomed in, the overview gives way to the detailed layer and its own status.
+    page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
+    playwright.expect(overview).to_have_count(0)
+    playwright.expect(status).not_to_contain_text("simplified")
+    page.evaluate("() => testMap.setView([25.75, -80.4], 9, {animate:false})")
+    playwright.expect(overview).to_have_count(4)
+
+    page.locator("#fema-enabled").uncheck()
+    playwright.expect(overview).to_have_count(0)
+    playwright.expect(page.locator("#fema-legend")).to_be_hidden()
+    page.locator("#fema-enabled").check()
+    playwright.expect(overview).to_have_count(4)
+    page.locator('[data-lang="es"]').click()
+    playwright.expect(status).to_contain_text("simplificadas")
+    assert not tavily.calls and not claude.calls
 
 
 @pytest.mark.parametrize(("page", "county", "lon", "lat"), [
@@ -437,6 +479,10 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     choose_force(page, "water")
     assert paths.count() == 2 and flood.is_checked() and coastal.is_checked()
     assert view(page) == original and finding.is_visible()
+    # The default flood-risk overview loads at most once per county, when the map first shows a wide view.
+    overview = [url for url in requests if "/api/flood-risk-overview?" in url]
+    assert len(overview) == len(set(overview)) <= 2
+    requests = [url for url in requests if url not in overview]
     assert not requests and not tavily.calls and not claude.calls and not no_live_nws
 
 
@@ -479,7 +525,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     fema_switch = page.locator("#fema-enabled")
     flood_switch = page.locator('[data-layer="flood"]')
     open_layers(page)
-    fema_switch.press("Space")
+    playwright.expect(fema_switch).to_be_checked()  # On by default.
     flood_switch.press("Space")
     page.locator("#map-layers-close").click()
     legend = page.locator("#fema-legend")

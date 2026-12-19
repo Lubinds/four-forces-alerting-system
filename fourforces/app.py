@@ -26,6 +26,7 @@ if __package__:
     from . import brief as ff, keys
     from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
+    from .flood_risk_overview import FloodRiskOverview
     from .flood_warning_feed import FloodWarningFeed
     from .road_closure_feed import RoadClosureFeed
     from .storm_report_feed import StormReportFeed
@@ -35,6 +36,7 @@ else:  # uv run fourforces/app.py
     import keys
     from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
+    from flood_risk_overview import FloodRiskOverview
     from flood_warning_feed import FloodWarningFeed
     from road_closure_feed import RoadClosureFeed
     from storm_report_feed import StormReportFeed
@@ -68,6 +70,7 @@ FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
 STORM_REPORTS = StormReportFeed()
 ROAD_CLOSURES = RoadClosureFeed()
+FLOOD_RISK = FloodRiskOverview()  # Default high-risk zones for the county-wide view.
 
 
 def map_areas(city: dict) -> list[dict]:
@@ -143,6 +146,15 @@ class Handler(BaseHTTPRequestHandler):
             warnings = (BROWARD_WARNINGS if county == "broward" else FLOOD_WARNINGS).get()
             status = 503 if warnings["status"] == "unavailable" else 200
             self.send(status, json.dumps(warnings, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/flood-risk-overview":
+            try:
+                county = county_id(query)
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
+            overview = FLOOD_RISK.get(county)
+            status = 503 if overview["status"] == "unavailable" else 200
+            self.send(status, json.dumps(overview, separators=(",", ":")).encode(), "application/json; charset=utf-8")
         elif url.path in ("/api/flood-zones", "/api/flood-panels"):
             self.serve_fema(query, panels=url.path == "/api/flood-panels")
         elif url.path == "/api/storm-reports":
@@ -280,6 +292,7 @@ def main() -> None:
     elif not keys.anthropic():
         print("Tavily search enabled. Results will show sources without Claude summaries.", file=sys.stderr)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    FLOOD_RISK.warm()  # Builds the flood-risk overview in the background when it is missing or a week old.
     print(f"FourForces Watch: http://127.0.0.1:{args.port}   (demo: http://127.0.0.1:{args.port}/?demo=1)")
     try:
         server.serve_forever()

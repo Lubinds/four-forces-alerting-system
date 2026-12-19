@@ -35,6 +35,16 @@ def no_live_nws(monkeypatch):
     return calls
 
 
+@pytest.fixture(autouse=True)
+def no_live_fema_overview(monkeypatch):
+    """The default flood-risk overview is built from synthetic pages, synchronously and in memory."""
+    from fakes.flood_risk import flood_risk_page
+
+    overview = app.FloodRiskOverview(flood_risk_page, path=None, background=False)
+    monkeypatch.setattr(app, "FLOOD_RISK", overview)
+    return overview
+
+
 @pytest.fixture
 def web_clients():
     """Per-test providers with call counts shared by every request to the local server."""
