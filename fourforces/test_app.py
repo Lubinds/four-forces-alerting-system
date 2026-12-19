@@ -177,6 +177,110 @@ def test_storm_reports_endpoint_is_keyless_and_distinguishes_empty_from_outage(s
     assert all(not client.calls for client in web_clients)
 
 
+STORM_ROWS = [
+    # Miami-Dade: one pin, one text-only. Broward: one pin. Plus a point on the
+    # county line, a missing point and an out-of-county report.
+    {"sourceId": 1, "event": "Flash Flood", "observedAt": "2024-06-11T18:53:00+00:00", "location": "Miami",
+     "remarks": "Ponding at the intersection of SW 1st Ave and SW 10th St.",
+     "geometry": {"type": "Point", "coordinates": [-80.20, 25.76]}},
+    {"sourceId": 2, "event": "Flash Flood", "observedAt": "2024-06-12T18:45:00+00:00", "location": "North Miami",
+     "remarks": "Water on flooded roadways up to the bottom of cars.",
+     "geometry": {"type": "Point", "coordinates": [-80.13, 25.89]}},
+    {"sourceId": 3, "event": "Flash Flood", "observedAt": "2024-06-11T19:30:00+00:00", "location": "Hallandale",
+     "remarks": "Blocked roads (NE 8th Ave and East Hallandale Beach Blvd).",
+     "geometry": {"type": "Point", "coordinates": [-80.14, 25.99]}},
+    {"sourceId": 4, "event": "Flood", "observedAt": "2024-06-12T20:00:00+00:00", "location": "County line",
+     "remarks": "Standing water on the roads.", "geometry": {"type": "Point", "coordinates": [-80.30, 25.96]}},
+    {"sourceId": 5, "event": "Flood", "observedAt": "2024-06-12T20:05:00+00:00", "location": "Weston",
+     "remarks": "Flooding reported.", "geometry": None},
+    {"sourceId": 6, "event": "Flood", "observedAt": "2024-06-11T21:12:00+00:00", "location": "Everglades City",
+     "remarks": "Street flooding.", "geometry": {"type": "Point", "coordinates": [-81.39, 25.86]}},
+]
+
+
+@pytest.fixture
+def storm_census(monkeypatch):
+    from shapely.geometry import LineString, box, mapping
+    from shapely.ops import unary_union
+
+    import storm_report_locations as locations
+
+    dade = unary_union([box(-80.9, 25.1, -80.0, 25.957), box(-80.2, 25.957, -80.0, 25.974)])
+    lines = {"SW 1st Ave": [(-80.1955, 25.75), (-80.1955, 25.77)], "SW 10th St": [(-80.21, 25.7644), (-80.19, 25.7644)],
+             "NE 8th Ave": [(-80.1403, 25.97), (-80.1403, 26.0)],
+             "E Hallandale Beach Blvd": [(-80.16, 25.9858), (-80.12, 25.9858)]}
+    state = {"counties": True, "roads": True, "road_calls": 0}
+
+    def counties(bucket):
+        if not state["counties"]:
+            raise TimeoutError("Census county outage")
+        return {"12086": dade, "12011": box(-80.9, 25.957, -80.0, 26.35).difference(dade)}
+
+    def roads(lon, lat, bucket):
+        state["road_calls"] += 1
+        if not state["roads"]:
+            raise TimeoutError("Census road outage")
+        return [{"properties": {"NAME": name}, "geometry": mapping(LineString(points))} for name, points in lines.items()]
+
+    monkeypatch.setattr(locations, "_counties", counties)
+    monkeypatch.setattr(locations, "_roads", roads)
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: {"reports": STORM_ROWS, "rejectedCount": 0}))
+    return state
+
+
+def storm_view(server, county=None):
+    status, _, body = get(server + "/api/storm-reports" + (f"?county={county}" if county else ""))
+    data = json.loads(body)
+    statuses = county and {key: {r["sourceIds"][0]: r["locationStatus"] for r in data[key]} for key in ("reports", "unassigned")}
+    return status, data, statuses
+
+
+def test_storm_reports_by_county_separate_located_text_and_unassigned_records(server, storm_census):
+    _, office, _ = storm_view(server)
+    assert office["reports"] == STORM_ROWS and "unassigned" not in office and "locationStatus" not in office
+
+    status, dade, statuses = storm_view(server, "miami-dade")
+    assert status == 200 and dade["county"] == "miami-dade" and dade["locationStatus"] == "ok"
+    assert statuses == {"reports": {1: "located", 2: "text"}, "unassigned": {4: "uncertain", 5: "missing"}}
+    status, broward, statuses = storm_view(server, "broward")
+    assert broward["locationStatus"] == "ok"
+    assert statuses == {"reports": {3: "located"}, "unassigned": {4: "uncertain", 5: "missing"}}
+    for data in (dade, broward):
+        assert data["status"] == "ok" and data["office"] == "MFL" and data["retrievedAt"] == office["retrievedAt"]
+        for record in data["reports"] + data["unassigned"]:
+            assert record["sourceIds"] == [record["sourceId"]] and record["remarks"]
+            assert (record["mappedPoint"] is not None) == (record["locationStatus"] == "located")
+
+
+def test_storm_reports_by_county_survive_census_county_and_road_outages(server, storm_census):
+    storm_census["counties"] = False
+    status, data, statuses = storm_view(server, "broward")
+    assert status == 200 and data["status"] == "ok" and data["locationStatus"] == "unavailable"
+    assert data["reports"] == [] and statuses["unassigned"] == {n: "unavailable" for n in range(1, 7)}
+    assert all(r["mappedPoint"] is None and r["sourceIds"] == [r["sourceId"]] for r in data["unassigned"])
+
+    storm_census.update(counties=True, roads=False, road_calls=0)
+    status, data, statuses = storm_view(server, "miami-dade")
+    assert status == 200 and data["locationStatus"] == "partial" and storm_census["road_calls"] == 1
+    assert statuses == {"reports": {1: "unavailable", 2: "text"}, "unassigned": {4: "uncertain", 5: "missing"}}
+
+    storm_census["roads"] = True
+    _, data, statuses = storm_view(server, "miami-dade")
+    assert data["locationStatus"] == "ok" and statuses["reports"] == {1: "located", 2: "text"}
+
+
+def test_storm_reports_by_county_keep_the_feed_outage_status(server, storm_census, monkeypatch):
+    def down():
+        raise TimeoutError("NWS outage")
+
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(down))
+    status, data, _ = storm_view(server, "broward")
+    assert status == 503 and data["status"] == "unavailable"
+    assert data["reports"] == [] and data["unassigned"] == [] and data["locationStatus"] == "ok"
+    status, _, body = get(server + "/api/storm-reports?county=collier")
+    assert status == 400
+
+
 def test_brief_stream_shows_steps_then_escaped_result(server):
     _, headers, body = get(server + "/api/brief?topic=storms&area=doral&lang=es&fresh=1")
     stream = events(body)

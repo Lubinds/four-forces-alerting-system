@@ -39,6 +39,26 @@ County assignment matched the archive for all 21 records: 10 Miami-Dade, 11 Brow
 
 All other county records are locality descriptions, highway segments, airport areas or road ranges. They stay as text in their county.
 
+After M6.4.3 the replay reaches each expected location: Miami SW 1st Ave and SW 10th St, Biscayne Blvd and NE 14th St, and both Hallandale products are located. Weston and North Miami stay in text. Pompano Beach's Dixie Hwy and Atlantic Blvd report is also located, at about −80.1262, 26.2316. After M6.4.4 the two Hallandale products appear as one located record with both product IDs. The 2 NW Fort Lauderdale I-95 report and its NWS correction also appear once, using the corrected wording and keeping the original text under its own source ID.
+
+### Final county replay
+
+On December 18, 2026 at the close of M6.4, the finished resolver ran the archive through the county view against live Census data. Both counties returned `locationStatus: "ok"` with no unassigned records.
+
+| County | Records | Located | Text only | Merged repeats |
+|---|---:|---:|---:|---|
+| Miami-Dade | 10 from 10 sources | 2 | 8 | None |
+| Broward | 9 from 11 sources | 2 | 7 | Hallandale NE 8th Ave pair; 2 NW Fort Lauderdale I-95 report and its correction |
+
+| County | Located report | Pin |
+|---|---|---|
+| Miami-Dade | SW 1st Ave and SW 10th St, June 11 18:53 UTC | −80.1954, 25.7644 |
+| Miami-Dade | Biscayne Blvd and NE 14th St, June 11 19:26 UTC | −80.1891, 25.7882 |
+| Broward | NE 8th Ave and E Hallandale Beach Blvd, June 11 19:30 UTC, two products | −80.1403, 25.9858 |
+| Broward | Dixie Hwy and Atlantic Blvd, Pompano Beach, June 12 19:09 UTC | −80.1262, 26.2316 |
+
+Weston Road and Emerald Estates Drive, the North Miami neighborhood report, the Hallandale reports at "Hwy 1" and "near Federal Hwy", and the locality, highway, airport and road-range reports stay as text in their county.
+
 ## Other candidates
 
 | Coverage and source | What it offers | Status |

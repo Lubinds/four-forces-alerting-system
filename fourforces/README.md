@@ -35,6 +35,8 @@ Mapped risk, active warnings, observed flooding and road closures answer [differ
 | `brief.py` | Search, evidence checks, Claude summaries, citations, English and Spanish reports, boards and the CLI |
 | `flood_alerts.py`, `flood_warning_feed.py`, `test_county_alerts.py` | County notice selection, polygon validation, text fallback and refresh cache for `/api/flood-warnings`. |
 | `storm_reports.py`, `storm_report_feed.py`, `test_storm_reports.py` | NOAA Miami-office flood observations and the shared refresh and retry cache for `/api/storm-reports`. |
+| `storm_report_locations.py`, `test_storm_report_locations.py` | Census county and junction resolution and repeat merging for `/api/storm-reports?county=`. |
+| `storm_report_replay.py`, `storm_report_archive.json` | Replays the June 2024 NWS Miami archive through the resolver against live Census data. |
 | `models/`, `file_cache.py` | One file per class for `Source`, `Finding`, `Brief` and `FileCache` |
 | `keys.py` | Reads credentials from the environment on the server. The browser receives only presence flags. |
 | `app.py`, `web/` | Web app: one page (`index.html`, `app.js`, `style.css`) over the same `brief()` and `board()`, with live progress (standard library server, no framework) |

@@ -172,6 +172,19 @@ Opening a zone popup queries the FIRM panel layer at the clicked point. Keyboard
 
 The app shares one on-demand snapshot across requests. It checks again after five minutes and retries failures after one minute. A failed refresh can return the previous snapshot as `stale` for up to 30 minutes from its last successful retrieval. A cold or prolonged outage returns HTTP 503. A successful empty query returns HTTP 200 with `status: "ok"` and an empty report list. NOAA service errors and truncated responses trigger the outage path. The cache intervals govern fetches and fallback snapshots. Observation display age is handled separately from cache age.
 
+**M6.4 · County view.** `GET /api/storm-reports?county=miami-dade|broward` adds `county`, `reports`, `unassigned` and `locationStatus` to the office-wide response. The office-wide response without `county` is unchanged. Each county record carries `sourceIds`, `mappedPoint` and its own `locationStatus`:
+
+| Record status | Meaning |
+|---|---|
+| `located` | Census confirms one junction inside the county. `mappedPoint` holds the derived pin; the raw NWS point stays in `geometry`. |
+| `text` | The county is known but the report names no unique junction. |
+| `unavailable` | The Census road lookup failed for a report that names one junction. |
+| `uncertain` | The rounded point spans the county line. The record is unassigned. |
+| `conflict` | The named junction lies outside the county the source point allows. The record is unassigned. |
+| `missing` | No usable source point. The record is unassigned. |
+
+The response's `locationStatus` is `ok`, `partial` when any road lookup failed, or `unavailable` when Census county boundaries could not be loaded. In that case every report is returned unassigned as text, including reports outside both counties. After the first failed road lookup in a request, later reports skip the lookup rather than wait on further timeouts. Repeat products and NWS corrections of one observation appear once, with every source ID and any differing text in `alternateRemarks`.
+
 ### Data shared by the layers
 
 | Field group | Proposed behavior |

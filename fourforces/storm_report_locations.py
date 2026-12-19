@@ -3,12 +3,13 @@
 import json
 import re
 import time
+from difflib import SequenceMatcher
 from functools import lru_cache
 from http.client import HTTPException
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from shapely.geometry import Point, box, shape
+from shapely.geometry import MultiPoint, Point, box, shape
 from shapely.ops import unary_union
 
 if __package__:
@@ -25,19 +26,33 @@ LIMIT = 10000
 # search window but never treat that approximate position as a street pin.
 WINDOW = 0.015
 UNCERTAINTY = 0.005
-MERGE_DISTANCE = 0.0003
+# Crossings this close together are one divided-road junction (about 60 m).
+MERGE_DISTANCE = 0.0006
 CACHE_SECONDS = 3600
-SUFFIX = r"(?:street|st|avenue|ave|av|boulevard|blvd|road|rd|drive|dr|lane|ln|way|court|ct|terrace|ter|highway|hwy)"
-STREET = rf"(?:[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?\s+){{1,5}}{SUFFIX}\b"
-INTERSECTION = re.compile(
-    rf"(?:\b(?:at|near|intersection of)\s+|(?:^|[.!?])\s*)(?P<first>{STREET})\s*(?:&|\band\b)\s*(?P<second>{STREET})",
-    re.IGNORECASE,
-)
+# "Steet" is a misspelling seen in NWS Miami remarks. A pin still needs a
+# unique Census crossing.
+SUFFIX = r"(?:street|steet|st|avenue|ave|av|boulevard|blvd|road|rd|drive|dr|lane|ln|way|court|ct|terrace|ter|highway|hwy)"
+WORD = r"[A-Za-z0-9]+(?:[-'][A-Za-z0-9]+)?"
+STREET = rf"(?:{WORD}\s+){{1,5}}{SUFFIX}\b"
+# The first street may carry leading words ("Flooding at Alpha St"). Census
+# names decide where the street name starts.
+INTERSECTION = re.compile(rf"(?P<first>{STREET})\s*(?:&|\band\b)\s*(?P<second>{STREET})", re.IGNORECASE)
+ENDS_IN_SUFFIX = re.compile(rf"^{SUFFIX}$", re.IGNORECASE)
+# A road pair after these words describes an area, not flooding at the junction.
+VAGUE = {"near", "nearby", "around", "area", "vicinity", "neighborhood", "between"}
+DIRECTIONS = {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
+# A repeat product of one observation merges with it. Wording may differ
+# slightly ("mentioned"/"mentions"); details that change meaning may not.
+CORRECTION = re.compile(r"^\s*corrects?\s+(?:the\s+)?previous\b[^.]*\.\s*", re.IGNORECASE)
+DETAIL = {"not", "no", "never", "without", "closed", "open", "reopened", "passable", "impassable", "cleared"}
+SIMILAR = 0.9
 ABBREVIATIONS = {
     "street": "st", "st": "st", "avenue": "ave", "av": "ave", "ave": "ave",
     "boulevard": "blvd", "blvd": "blvd", "road": "rd", "rd": "rd",
     "drive": "dr", "dr": "dr", "lane": "ln", "ln": "ln", "court": "ct",
-    "ct": "ct", "terrace": "ter", "ter": "ter", "highway": "hwy", "hwy": "hwy",
+    "ct": "ct", "terrace": "ter", "ter": "ter", "highway": "hwy", "hwy": "hwy", "steet": "st",
+    "north": "n", "south": "s", "east": "e", "west": "w",
+    "northeast": "ne", "northwest": "nw", "southeast": "se", "southwest": "sw",
 }
 
 
@@ -106,53 +121,143 @@ def _point(geometry):
     return Point(lon, lat)
 
 
+def _key(value):
+    return tuple(_name(value).split())
+
+
+def _same_road(stated, road):
+    # A stated name without a direction ("10th St") matches each directional
+    # Census road ("SW 10th St", "SE 10th St"). Geometry must then pick one.
+    return road == stated or (stated[0] not in DIRECTIONS and road[0] in DIRECTIONS and road[1:] == stated)
+
+
+def _street(phrase, roads, *, leading):
+    """Return the longest part of phrase that names a nearby Census road, with its lines."""
+    words = re.findall(WORD, phrase)
+    if leading:
+        options = [words[start:] for start in range(len(words) - 1)]
+    else:
+        options = [words[:end] for end in range(len(words), 1, -1) if ENDS_IN_SUFFIX.match(words[end - 1])]
+    for option in options:
+        stated = _key(" ".join(option))
+        lines = [line for road, line in roads if _same_road(stated, road)]
+        if lines:
+            return words[:len(words) - len(option)] if leading else [], stated, lines
+    return None
+
+
+def _points(geometry):
+    if geometry.is_empty:
+        return []
+    parts = list(geometry.geoms) if hasattr(geometry, "geoms") else [geometry]
+    if any(part.geom_type != "Point" for part in parts):
+        return None  # Overlapping roads give no single junction.
+    return parts
+
+
 def _intersection(report, origin, bucket):
-    matches = list(INTERSECTION.finditer(report.get("remarks") or ""))
+    remarks = report.get("remarks") or ""
+    matches = list(INTERSECTION.finditer(remarks))
     if len(matches) != 1:
         return None
-    first, second = (_name(matches[0].group(field)) for field in ("first", "second"))
-    if first == second:
-        return None
-    lines = {first: [], second: []}
+    match = matches[0]
+    roads = []
     for row in _roads(origin.x, origin.y, bucket):
         name = row.get("properties", {}).get("NAME")
-        if not isinstance(name, str) or _name(name) not in lines:
+        if not isinstance(name, str) or not _key(name):
             continue
         try:
             geom = shape(row["geometry"])
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, AttributeError):
             continue
         if geom.geom_type in ("LineString", "MultiLineString") and not geom.is_empty and geom.is_valid:
-            lines[_name(name)].append(geom)
-    if not lines[first] or not lines[second]:
+            roads.append((_key(name), geom))
+    first = _street(match.group("first"), roads, leading=True)
+    second = _street(match.group("second"), roads, leading=False)
+    if first is None or second is None or first[1] == second[1]:
         return None
-    crossings = unary_union(lines[first]).intersection(unary_union(lines[second]))
-    if crossings.geom_type == "Point":
-        points = [crossings]
-    elif crossings.geom_type == "MultiPoint":
-        points = list(crossings.geoms)
-    else:
+    before = re.findall(WORD, remarks[:match.start("first")])[-3:] + first[0]
+    if VAGUE & {word.lower() for word in before}:
         return None
-    # Multiple points at a divided junction are one candidate only when they
-    # are very close together. Distinct crossings remain ambiguous.
-    if not points or any(points[0].distance(candidate) > MERGE_DISTANCE for candidate in points[1:]):
+    points = _points(unary_union(first[2]).intersection(unary_union(second[2])))
+    # Several crossing points are one junction only when they are very close
+    # together. Distinct crossings remain ambiguous and stay in text.
+    if not points or any(a.distance(b) > MERGE_DISTANCE for a in points for b in points):
         return None
-    point = points[0]
+    point = MultiPoint(points).centroid
     if abs(point.x - origin.x) > WINDOW or abs(point.y - origin.y) > WINDOW:
         return None
     return point
 
 
+def _remark_words(text):
+    return _name(CORRECTION.sub("", text)).split()
+
+
+def _same_observation(first, second):
+    """Repeat products of one observation: same time, event, locality and source point."""
+    if (first["observedAt"], first["event"], _name(first["location"])) != (
+            second["observedAt"], second["event"], _name(second["location"])):
+        return False
+    if (first.get("geometry") or {}).get("coordinates") != (second.get("geometry") or {}).get("coordinates"):
+        return False
+    if CORRECTION.match(first["remarks"]) or CORRECTION.match(second["remarks"]):
+        return True  # NWS replaces the earlier wording of the same report.
+    if first["mappedPoint"] != second["mappedPoint"]:
+        return False
+    words = _remark_words(first["remarks"]), _remark_words(second["remarks"])
+    # Depths, counts, times and negations must agree, or the reports conflict.
+    if len({frozenset(w for w in group if any(c.isdigit() for c in w) or w in DETAIL) for group in words}) != 1:
+        return False
+    return SequenceMatcher(None, *words).ratio() >= SIMILAR
+
+
+def _merge(kept, repeat):
+    corrected = CORRECTION.match(repeat["remarks"]) and not CORRECTION.match(kept["remarks"])
+    primary, other = (repeat, kept) if corrected else (kept, repeat)
+    alternates = [*kept.get("alternateRemarks", []), *repeat.get("alternateRemarks", [])]
+    if other["remarks"] != primary["remarks"]:
+        alternates.append({"sourceId": other["sourceId"], "remarks": other["remarks"]})
+    merged = {**primary, "sourceIds": kept["sourceIds"] + repeat["sourceIds"]}
+    merged.pop("alternateRemarks", None)
+    if alternates:
+        merged["alternateRemarks"] = alternates
+    return merged
+
+
+def _deduplicate(reports):
+    kept = []
+    for report in reports:
+        index = next((i for i, earlier in enumerate(kept) if _same_observation(earlier, report)), None)
+        if index is None:
+            kept.append(report)
+        else:
+            kept[index] = _merge(kept[index], report)
+    return kept
+
+
+def _record(original, status):
+    return {**original, "sourceIds": [original["sourceId"]], "mappedPoint": None, "locationStatus": status}
+
+
 def locate_reports(reports, county):
-    """Return county reports and reports whose county cannot yet be determined."""
+    """Return county reports and reports whose county cannot yet be determined.
+
+    Each record's locationStatus is one of: located (mappedPoint set), text
+    (county known, no pin), unavailable (road lookup failed), conflict (the
+    named crossing is outside the source point's county), uncertain (the
+    rounded point spans the county line) or missing (no usable point).
+    """
     bucket = int(time.time()) // CACHE_SECONDS
     boundaries = _counties(bucket)
-    seen = {}
+    located = []
     unassigned = []
+    roads_down = False
     for original in reports:
-        report = {**original, "sourceIds": [original["sourceId"]], "mappedPoint": None}
+        report = _record(original, "text")
         origin = _point(original.get("geometry"))
         if origin is None:
+            report["locationStatus"] = "missing"
             unassigned.append(report)
             continue
         uncertainty = box(origin.x - UNCERTAINTY, origin.y - UNCERTAINTY,
@@ -160,11 +265,17 @@ def locate_reports(reports, county):
         possible = [code for code, boundary in boundaries.items() if boundary.intersects(uncertainty)]
         if not possible:
             continue
-        try:
-            point = _intersection(original, origin, bucket)
-        except (OSError, HTTPException, ValueError):
-            point = None
-            report["locationStatus"] = "unavailable"
+        point = None
+        if roads_down:
+            # One failed road lookup marks the rest without waiting on more timeouts.
+            if len(INTERSECTION.findall(original.get("remarks") or "")) == 1:
+                report["locationStatus"] = "unavailable"
+        else:
+            try:
+                point = _intersection(original, origin, bucket)
+            except (OSError, HTTPException, ValueError):
+                roads_down = True
+                report["locationStatus"] = "unavailable"
         if point is not None:
             matched = [code for code, boundary in boundaries.items() if boundary.covers(point)]
             # The named crossing may narrow the source point's possible counties,
@@ -172,20 +283,33 @@ def locate_reports(reports, county):
             if len(matched) == 1 and matched[0] in possible:
                 possible = matched
                 report["mappedPoint"] = {"type": "Point", "coordinates": [point.x, point.y]}
+                report["locationStatus"] = "located"
             elif matched and not set(matched) & set(possible):
                 possible = []
                 report["locationStatus"] = "conflict"
         if len(possible) != 1:
             report["mappedPoint"] = None
+            if report["locationStatus"] == "text":
+                report["locationStatus"] = "uncertain"
             unassigned.append(report)
             continue
         if possible[0] != COUNTY_FIPS[county]:
             continue
-        # Merge only verbatim-equivalent observations. Similarity alone could
-        # collapse independent reports or contradictory details.
-        key = (report["observedAt"], report["event"], _name(report["location"]), _name(report["remarks"]))
-        if key in seen:
-            seen[key]["sourceIds"].append(original["sourceId"])
-        else:
-            seen[key] = report
-    return {"reports": list(seen.values()), "unassigned": unassigned}
+        located.append(report)
+    return {"reports": _deduplicate(located), "unassigned": _deduplicate(unassigned)}
+
+
+def locate_county(reports, county):
+    """County view for the API: never raises on a Census outage.
+
+    locationStatus is ok, partial (some road lookups failed) or unavailable
+    (no county boundaries, so every report stays unassigned as text).
+    """
+    try:
+        result = locate_reports(reports, county)
+    except (OSError, HTTPException, ValueError):
+        unassigned = _deduplicate([_record(report, "unavailable") for report in reports])
+        return {"reports": [], "unassigned": unassigned, "locationStatus": "unavailable"}
+    records = result["reports"] + result["unassigned"]
+    partial = any(record["locationStatus"] == "unavailable" for record in records)
+    return {**result, "locationStatus": "partial" if partial else "ok"}
