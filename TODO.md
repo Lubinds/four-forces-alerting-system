@@ -16,7 +16,7 @@
 - [x] NOAA Q4 tide predictions complete for both counties: 16:02:14–16:15:55 UTC on December 20, 2026; **13 min 41 s actual vs 45–60 min ETA**, 38 min 49 s under the 52 min 30 s target. Independent prediction API/cache, bilingual high/low tide popups and mobile sizing delivered. Both Python versions pass 391 tests; 33 Node tests and both replays pass. [Execution log](NOAA_IMPLEMENTATION_PLAN.md#q4-execution-log)
 - [x] P2 · USGS Water Data complete: [U1–U6 time log](USGS_IMPLEMENTATION_PLAN.md), **31 min 07 s actual vs 4–6 h ETA** (5 h target). U1 4:03; U2 4:27; U3 2:57; U4 5:18; U5 6:41; U6 7:41, including metadata-expiry correction/rechecks. Both Python versions pass 427 tests; 36 Node tests and both replays pass. Live/restarted local endpoints return 61 Miami-Dade and 18 Broward stations. Dedicated Water sub-item off by default, no paid searches, one class per Python file.
 - [ ] Verify the new USGS changes in remote GitHub CI after publication; all current verification is local.
-- [ ] P3 · NASA FIRMS, 3–5 h: verify access and coverage, then implement satellite detections under Fire with tests and documentation. Cumulative effort: 10–16 h.
+- [ ] P3 · NASA FIRMS underway for both counties: [F1–F6 plan/time log](FIRMS_IMPLEMENTATION_PLAN.md), ETA 3–5 h, target 4 h. F1 source/access verification started 17:49:05 UTC on December 20, 2026. Dedicated Fire sub-item off by default; one Python class per file.
 
 Estimates include a 30–60 minute source check for each integration. NWS alerts and FEMA risk zones are already integrated. [Priority rationale and assumptions](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion)
 
