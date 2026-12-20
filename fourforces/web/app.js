@@ -3,6 +3,8 @@
 //   GET /api/flood-warnings?county  county notices and warning boundaries
 //   GET /api/storm-reports?county   current NWS street flood reports for the county
 //   GET /api/road-closures?county   official closure links, and closure status per pinned report
+//   (Boil water pins come from the places named in boil-water findings, added by the server to each answer.)
+//   GET /api/beach-sites?county     Florida Healthy Beaches sampling sites (no results; each links to its page)
 //   GET /api/flood-zones?county&bbox  FEMA zones in view (fema-map.mjs)
 // The map shows both counties: each layer asks once per county and county-layers.mjs merges the answers.
 //   GET /api/brief?topic&area&lang   Server-Sent Events: step… → result | error
@@ -14,6 +16,8 @@
 import { countyRequests, combineWarnings, combineStreetReports } from "./county-layers.mjs";
 import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./water-layer.mjs";
 import { femaMap } from "./fema-map.mjs";
+import { boilDetails, boilStatus, createBoilOverlay, mergeBoilPlaces } from "./boil-water.mjs";
+import { beachDetails, beachStatus, combineBeachSites, createBeachOverlay } from "./beach-sites.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
 
 const UI = {
@@ -24,7 +28,10 @@ const UI = {
     element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para ver el tablero.", filteredBoard: "Ver tablero", topics: "temas",
     mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar",
     waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
-    waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
+    waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje.",
+    ripLayer: "Avisos de corrientes de resaca y oleaje",
+    beachLayer: "Puntos de muestreo de playas",
+    boilLayer: "Avisos de agua hervida (aproximado)",
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
     stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
     airHelp: "Morado para avisos de tormenta y gris discontinuo para avisos de humo o calidad del aire.",
@@ -56,7 +63,10 @@ const UI = {
     element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to view the board.", filteredBoard: "View board", topics: "topics",
     mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close",
     waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
-    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
+    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices.",
+    ripLayer: "Rip current and surf alerts",
+    beachLayer: "Beach water sampling sites",
+    boilLayer: "Boil-water notices (approximate)",
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
     airHelp: "Purple marks storm notices. Dashed gray marks smoke and air quality notices.",
@@ -86,7 +96,8 @@ const UI = {
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
-  config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null, selectedTopic: null };
+  config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null, selectedTopic: null,
+  boilPlaces: null };
 const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
@@ -223,7 +234,7 @@ function updateTopicButtons() {
   }
 }
 
-const waterLayers = Object.fromEntries(["storms", "smoke", "flood", "coastal", "heat", "wildfire"]
+const waterLayers = Object.fromEntries(["storms", "smoke", "flood", "coastal", "rip", "heat", "wildfire"]
   .map((id) => [id, new WaterLayer()]));
 const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
@@ -239,9 +250,12 @@ const LAYERS = {
   smoke: { force: "air", topics: ["smoke"] },
   flood: { force: "water", topics: ["rain_flooding"] },
   coastal: { force: "water", topics: ["coastal_flooding"] },
+  rip: { force: "water", topics: ["rip_currents"] },
   heat: { force: "fire", topics: ["heat"] },
   wildfire: { force: "fire", topics: ["wildfire"] },
   street: { force: "land", topics: ["street_flooding", "road_closures"] },
+  beach: { force: "water", topics: ["beach_water_quality"] },
+  boil: { force: "water", topics: ["boil_water"] },
 };
 const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
   (!state.selectedTopic || LAYERS[id].topics.includes(state.selectedTopic));
@@ -360,6 +374,41 @@ function renderWaterLayers() {
   if (streetFeed.visible && !street) resetStreetReports();
   streetFeed.visible = street;
   renderStreetReports();
+  renderBeachSites();
+  renderBoilPlaces();
+}
+
+// Boil water has no map feed: pins come from the places the results' findings name.
+function renderBoilPlaces() {
+  const shown = layerSelected("boil");
+  $('[data-layer="boil"]').classList.toggle("layer-on", shown);
+  MAP.overlays.boil?.(state.boilPlaces, { visible: shown, lang: state.lang });
+  text($("#boil-status"), boilStatus(state.boilPlaces, state.lang));
+}
+
+// Beach sampling sites load the first time the layer shows, then at most every six hours.
+// They carry no results: each pin links to the site's results page.
+const beachFeed = { data: null, status: "off", pending: false, refreshAt: 0 };
+
+function renderBeachSites() {
+  const shown = layerSelected("beach");
+  $('[data-layer="beach"]').classList.toggle("layer-on", shown);
+  MAP.overlays.beach?.(beachFeed.data, { visible: shown, lang: state.lang });
+  text($("#beach-status"), beachStatus(beachFeed, state.lang));
+  if (shown && state.validLink && !beachFeed.pending && Date.now() >= beachFeed.refreshAt) void loadBeachSites();
+}
+
+async function loadBeachSites() {
+  beachFeed.pending = true;
+  if (!beachFeed.data) {
+    beachFeed.status = "loading";
+    text($("#beach-status"), beachStatus(beachFeed, state.lang));
+  }
+  const data = combineBeachSites(await countyRequests("beach-sites", (body) => Array.isArray(body?.sites)));
+  beachFeed.pending = false;
+  if (data) Object.assign(beachFeed, { data, status: "ok", refreshAt: Date.now() + 6 * 3600000 });
+  else Object.assign(beachFeed, { status: beachFeed.data ? "ok" : "unavailable", refreshAt: Date.now() + 60000 });
+  renderBeachSites();
 }
 
 function renderStreetReports() {
@@ -588,6 +637,7 @@ function selectCounty(county) {
   }
   state.county = county;
   state.result = null;
+  state.boilPlaces = null;
   $("#area").value = "";
   $("#result").replaceChildren();
   MAP.status = {};
@@ -611,6 +661,8 @@ function initMap() {
   for (const id of Object.keys(waterLayers)) {
     MAP.overlays[id] = createWaterOverlay(L, view, id, (notice) => warningDetails(notice));
   }
+  MAP.overlays.boil = createBoilOverlay(L, view, (place) => boilDetails(document, place, state.lang));
+  MAP.overlays.beach = createBeachOverlay(L, view, (site) => beachDetails(document, site, state.lang));
   MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, closuresFor(report)));
   MAP.view = view;
   // Remember what opened a popup, so Escape from inside it returns focus there.
@@ -725,6 +777,7 @@ function resetProgress(kind) {
   box.querySelector(".board-progress").hidden = kind !== "board";
   $("#empty").hidden = true;
   state.result = null;
+  state.boilPlaces = null;
   $("#result").replaceChildren();
   box.querySelectorAll(".steps li").forEach((li) => { li.className = ""; text(li.querySelector(".time"), ""); });
   box.querySelector(".hosts").replaceChildren();
@@ -795,6 +848,8 @@ function request(path, query, handlers, signal) {
 function render({ html, data }) {
   const result = $("#result");
   state.result = { county: state.county, area: $("#area").value, data };
+  state.boilPlaces = mergeBoilPlaces([data]);
+  renderBoilPlaces();
   result.classList.remove("show");
   result.innerHTML = html; // Server-rendered and escaped by brief.py (_h).
   filterResult();
@@ -807,6 +862,8 @@ function renderCountyBriefs(results) {
   const result = $("#result");
   const first = results.find((entry) => entry.value)?.value;
   state.result = { county: state.county, area: "", data: first.data };
+  state.boilPlaces = mergeBoilPlaces(results.filter((entry) => entry.value).map((entry) => entry.value.data));
+  renderBoilPlaces();
   result.classList.remove("show");
   result.replaceChildren();
   for (const entry of results) {

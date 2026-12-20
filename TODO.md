@@ -127,6 +127,9 @@ Times measure each coding step through verification. Gaps between steps are excl
 | M4.7 | **Done · S2** · Choosing an element fetches its whole board once; topic chips in More narrow that board locally with no new search, and a chip of another element fetches that element first. Tests updated, not run locally. | 20–45 | 30 min | 2 min 8 s |
 | M4.8 | **Done · S2** · Fire map layer: the Heat and Wildfire chips draw active NWS heat and fire-weather notice areas from the county alert feed, and the notice list shows only the chosen element's notices. Tests updated, not run locally. | 30–60 | 45 min | 1 min 57 s |
 | M4.9 | **Done · S2** · Air map layers: the Storms and Smoke chips draw active NWS storm and smoke or air quality notice areas from the county alert feed, with Air's notices listed under the map. Tests updated, not run locally. | 20–45 | 30 min | 45 s |
+| M4.10 | **Done · S2** · Rip current map layer: the Water chip draws active NWS rip current, high surf and beach hazard notice areas as dotted lines from the county alert feed. Tests updated; alert and layer unit tests run locally, browser suite left to CI. | 15–30 | 20 min | 51 s |
+| M4.11 | **Done · S2** · Beach water quality pins: active Florida Healthy Beaches sampling sites from the Department of Health's public layer, each linking to its results page (no results in the source). New feed, route and tests; unit, API and the new browser tests run locally, the rest left to CI. | 45–90 | 60 min | 3 min 44 s |
+| M4.12 | **Done · S2** · Approximate Boil water pins: places named in boil-water findings, matched against the county's areas on the server and pinned as dashed rings with the findings quoted. Tests added; unit, API, JS and the new browser tests run locally, the rest left to CI. | 45–90 | 60 min | 3 min 2 s |
 
 - [x] **M4 complete** — A12 passed with overlapping warning and FEMA geometry, unknown and unmapped zones, localized dates and independent switches.
 

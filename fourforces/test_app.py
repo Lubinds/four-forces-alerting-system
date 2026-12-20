@@ -464,6 +464,21 @@ def test_offline_archive_feed_covers_every_record_kind_in_both_counties(server, 
     assert dade["agedCount"] == 4 and broward["agedCount"] == 1
 
 
+def test_beach_sites_answer_per_county_and_reject_unknown_counties(server):
+    for county, name in (("miami-dade", "HAULOVER BEACH SOUTH"), ("broward", "BAHIA MAR")):
+        status, _, body = get(server + f"/api/beach-sites?county={county}")
+        data = json.loads(body)
+        assert status == 200 and data["status"] == "ok" and data["county"] == county
+        assert [site["name"] for site in data["sites"]] == [name]
+    assert get(server + "/api/beach-sites?county=collier")[0] == 400
+
+
+def test_beach_sites_answer_503_when_the_layer_never_loaded(server, monkeypatch):
+    monkeypatch.setattr(app, "BEACH_SITES", app.BeachSiteFeed(lambda: (_ for _ in ()).throw(TimeoutError())))
+    status, _, body = get(server + "/api/beach-sites?county=broward")
+    assert status == 503 and json.loads(body)["sites"] == []
+
+
 def closures_view(server, county):
     status, _, body = get(server + f"/api/road-closures?county={county}")
     return status, json.loads(body) if status != 400 else body

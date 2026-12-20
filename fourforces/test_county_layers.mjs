@@ -28,7 +28,7 @@ test("warning snapshots keep the Air and Fire layers", () => {
     wildfire: { updatedAt: "2026-12-19T12:00:00Z", features: [] },
   } };
   const both = combineWarnings({ "miami-dade": fire, broward: fire });
-  assert.deepEqual(Object.keys(both.layers), ["storms", "smoke", "flood", "coastal", "heat", "wildfire"]);
+  assert.deepEqual(Object.keys(both.layers), ["storms", "smoke", "flood", "coastal", "rip", "heat", "wildfire"]);
   assert.equal(both.layers.storms.features.length, 0);
   assert.equal(both.layers.heat.features.length, 1);
   assert.equal(both.layers.wildfire.features.length, 0);

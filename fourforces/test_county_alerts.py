@@ -120,7 +120,7 @@ def test_only_configured_flood_events_are_selected_without_a_cap():
                "Storm Surge Watch", "Storm Surge Warning"]
     regional = "Broward County; Inland Miami-Dade County"
     features = [feature(i, event=event, areaDesc=regional) for i, event in enumerate(flood + coastal)]
-    unrelated = ["Hurricane Warning", "Rip Current Statement", "Tornado Warning"]
+    unrelated = ["Special Weather Statement", "Dense Fog Advisory", "Small Craft Advisory"]  # No map layer.
     features += [feature(i + 20, event=event) for i, event in enumerate(unrelated)]
     records = select_flood_alerts(features + [features[8]], CITY["topics"], now=NOW)
     assert [r["properties"]["event"] for r in records] == flood + coastal
@@ -133,11 +133,12 @@ def test_only_configured_flood_events_are_selected_without_a_cap():
 def test_air_and_fire_notices_get_their_own_layers():
     events = {"Tornado Warning": "storms", "Tropical Storm Warning": "storms", "Air Quality Alert": "smoke",
               "Dense Smoke Advisory": "smoke", "Heat Advisory": "heat", "Extreme Heat Warning": "heat",
-              "Red Flag Warning": "wildfire", "Fire Weather Watch": "wildfire", "Flood Warning": "flood"}
+              "Red Flag Warning": "wildfire", "Fire Weather Watch": "wildfire", "Flood Warning": "flood",
+              "Rip Current Statement": "rip", "High Surf Advisory": "rip", "Beach Hazards Statement": "rip"}
     features = [feature(i, event=event) for i, event in enumerate(events)]
     records = select_flood_alerts(features, CITY["topics"], now=NOW)
     assert {r["properties"]["event"]: r["properties"]["layer"] for r in records} == events
-    layers = {"storms", "smoke", "flood", "coastal", "heat", "wildfire"}
+    layers = {"storms", "smoke", "flood", "coastal", "rip", "heat", "wildfire"}
     assert set(flood_snapshot(features, CITY["topics"], now=NOW)["layers"]) == layers
 
 
@@ -187,7 +188,7 @@ def test_latest_duplicate_wins_and_nonofficial_links_are_rejected():
 def test_county_flood_entry_point_selects_only_eligible_local_notices(monkeypatch):
     serve(monkeypatch, {"features": [
         feature(1, areaDesc="Broward County"),
-        feature(2, event="Hurricane Warning"),
+        feature(2, event="Small Craft Advisory"),  # No map layer.
         feature(3, event="Flash Flood Warning", geocode={"SAME": ["012086"]}),
         feature(4, event="Storm Surge Watch", geocode={"SAME": ["012086"]}),
         feature(5, ends=NOW.isoformat()),

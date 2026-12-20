@@ -182,14 +182,17 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     panel.locator('.force-row[data-force="water"] .force-tile').focus()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
-    # No switches: the whole element shows both of its layers, listed as status rows.
+    # No switches: the whole element shows all five of its layers, listed as status rows.
     playwright.expect(panel.get_by_role("switch")).to_have_count(0)
     rows = panel.locator("#water-layers [data-layer]")
-    playwright.expect(rows).to_have_count(2)
+    playwright.expect(rows).to_have_count(5)
     playwright.expect(panel.locator("#flood-label")).to_have_text("Rain & flash floods")
     playwright.expect(panel.locator("#coastal-label")).to_have_text("Coastal flooding & storm surge")
-    playwright.expect(rows.first).to_have_class(LAYER_ON)
-    playwright.expect(rows.last).to_have_class(LAYER_ON)
+    playwright.expect(panel.locator("#rip-label")).to_have_text("Rip current and surf alerts")
+    playwright.expect(panel.locator("#beach-label")).to_have_text("Beach water sampling sites")
+    playwright.expect(panel.locator("#boil-label")).to_have_text("Boil-water notices (approximate)")
+    for row in rows.all():
+        playwright.expect(row).to_have_class(LAYER_ON)
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
       return panel.top >= 0 && panel.bottom <= innerHeight &&
@@ -532,6 +535,100 @@ def test_air_chips_show_storm_and_smoke_outlines_and_notices(page, monkeypatch):
     playwright.expect(smoke).to_have_count(0)
     playwright.expect(notices).to_have_count(1)
     playwright.expect(notices).to_contain_text("Heat Advisory")
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_boil_water_chip_pins_places_named_in_the_water_board(page, monkeypatch):
+    doral = next(area for area in app.CITY["neighborhoods"] if area["id"] == "doral")
+    named = "Boil water notice for parts of Doral after a water main break."
+
+    def with_places(data, city):
+        # The matching itself is covered in test_boil_water_places.py; here the board names Doral.
+        brief = data.get("briefs", {}).get("boil_water")
+        if brief is not None:
+            brief["places"] = [{**{k: doral[k] for k in ("id", "name", "lat", "lon")}, "findings": [named]}]
+        return data
+
+    monkeypatch.setattr(app, "add_boil_water_places", with_places)
+    pins = page.locator(".leaflet-marker-pane .boil-place-pin")
+    status = page.locator("#boil-status")
+
+    open_layers(page)
+    playwright.expect(status).to_have_text("Places appear after the Water results load.")
+    choose_force(page, "water")  # Loads the whole Water board, boil water included.
+    playwright.expect(pins).to_have_count(1)
+    playwright.expect(status).to_have_text("1 places named in findings · approximate")
+    choose_topic(page, "water", "boil_water")
+    playwright.expect(pins).to_have_count(1)
+    playwright.expect(page.locator(".leaflet-marker-pane .beach-site-pin")).to_have_count(0)
+    page.locator("#map-layers-close").click()
+    page.locator(".boil-place-pin[title='Doral']").focus()
+    page.keyboard.press("Enter")
+    popup = page.locator(".boil-place-detail")
+    playwright.expect(popup).to_contain_text("Approximate location")
+    playwright.expect(popup).to_contain_text(named)
+    choose_force(page, "fire")
+    playwright.expect(pins).to_have_count(0)
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_beach_chip_pins_sampling_sites_that_link_to_their_results(page, monkeypatch):
+    serve_alerts(monkeypatch, "Rip Current Statement")
+    pins = page.locator(".leaflet-marker-pane .beach-site-pin")
+    rip = page.locator(".leaflet-water-pane .water-rip")
+
+    # The whole Water element shows the sampling sites of both counties next to its alert layers.
+    choose_force(page, "water")
+    playwright.expect(pins).to_have_count(2)
+    playwright.expect(page.locator("#beach-status")).to_contain_text("2 sampling sites")
+    page.locator("#map-layers-close").click()
+    page.locator("#water-refresh").click()
+    playwright.expect(rip).to_have_count(1)
+    # The Beach water quality chip shows only the pins.
+    choose_topic(page, "water", "beach_water_quality")
+    playwright.expect(pins).to_have_count(2)
+    playwright.expect(rip).to_have_count(0)
+    playwright.expect(page.locator('[data-layer="beach"]')).to_have_class(LAYER_ON)
+    page.locator("#map-layers-close").click()
+    page.locator(".beach-site-pin[title='BAHIA MAR']").focus()
+    page.keyboard.press("Enter")  # Keyboard users open a pin's popup, wherever it sits in the view.
+    popup = page.locator(".beach-site-detail")
+    playwright.expect(popup).to_contain_text("this pin shows where water is tested")
+    link = popup.get_by_role("link", name="Latest results on floridahealth.gov")
+    assert link.get_attribute("href").startswith("https://www.floridahealth.gov/")
+    assert link.get_attribute("rel") == "noopener noreferrer"
+    # Another chip, or another element, removes the pins.
+    choose_topic(page, "water", "rip_currents")
+    playwright.expect(pins).to_have_count(0)
+    choose_force(page, "fire")
+    playwright.expect(pins).to_have_count(0)
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_rip_current_chip_shows_only_rip_and_surf_outlines(page, monkeypatch):
+    serve_alerts(monkeypatch, "Rip Current Statement", "Flood Warning", "Coastal Flood Advisory")
+    rip, flood, coastal = (page.locator(f".leaflet-water-pane .water-{layer}") for layer in ("rip", "flood", "coastal"))
+    notices = page.locator("#water-notice-list li")
+
+    # The whole Water element shows all three of its alert layers.
+    choose_force(page, "water")
+    page.locator("#map-layers-close").click()
+    page.locator("#water-refresh").click()
+    playwright.expect(rip).to_have_count(1)
+    playwright.expect(flood).to_have_count(1)
+    playwright.expect(coastal).to_have_count(1)
+    assert rip.get_attribute("stroke-dasharray") == "1 6"
+    playwright.expect(notices).to_have_count(3)
+    playwright.expect(page.locator("#water-help")).to_contain_text("Dotted lines mark rip current")
+    # The Rip current chip shows only its own layer.
+    choose_topic(page, "water", "rip_currents")
+    playwright.expect(rip).to_have_count(1)
+    playwright.expect(flood).to_have_count(0)
+    playwright.expect(coastal).to_have_count(0)
+    playwright.expect(page.locator('[data-layer="rip"]')).to_have_class(LAYER_ON)
     assert_layers_only_load_boards(page)
 
 

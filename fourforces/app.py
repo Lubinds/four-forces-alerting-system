@@ -24,6 +24,8 @@ from urllib.parse import parse_qs, urlsplit
 
 if __package__:
     from . import brief as ff, keys
+    from .beach_site_feed import BeachSiteFeed
+    from .boil_water_places import add_boil_water_places
     from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
     from .flood_risk_overview import FloodRiskOverview
@@ -34,6 +36,8 @@ if __package__:
 else:  # uv run fourforces/app.py
     import brief as ff
     import keys
+    from beach_site_feed import BeachSiteFeed
+    from boil_water_places import add_boil_water_places
     from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
     from flood_risk_overview import FloodRiskOverview
@@ -51,6 +55,8 @@ STATIC = {  # Only these files are served.
     "/fema-map.mjs": ("fema-map.mjs", "text/javascript; charset=utf-8"),
     "/fema-legend.mjs": ("fema-legend.mjs", "text/javascript; charset=utf-8"),
     "/street-reports.mjs": ("street-reports.mjs", "text/javascript; charset=utf-8"),
+    "/beach-sites.mjs": ("beach-sites.mjs", "text/javascript; charset=utf-8"),
+    "/boil-water.mjs": ("boil-water.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
     "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),
@@ -70,6 +76,7 @@ FLOOD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITY))
 BROWARD_WARNINGS = FloodWarningFeed(lambda: ff.fetch_county_flood_alerts(CITIES["broward"]))
 STORM_REPORTS = StormReportFeed()
 ROAD_CLOSURES = RoadClosureFeed()
+BEACH_SITES = BeachSiteFeed()  # Florida Healthy Beaches sampling sites, without results.
 FLOOD_RISK = FloodRiskOverview()  # Default high-risk zones for the county-wide view.
 
 
@@ -168,6 +175,15 @@ class Handler(BaseHTTPRequestHandler):
                 reports = {**reports, **locate_county(reports["reports"], county), "county": county}
             status = 503 if reports["status"] == "unavailable" else 200
             self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/beach-sites":
+            try:
+                county = county_id(query)
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
+            sites = BEACH_SITES.get(county)
+            status = 503 if sites["status"] == "unavailable" else 200
+            self.send(status, json.dumps(sites, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/road-closures":
             try:
                 county = county_id(query)
@@ -222,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
             on_step=lambda name: emit("step", {"step": name, "hosts": hosts if name == "search" else []}),
         )
         parts = [p for p in ff.brief_parts(data) if 'class="label"' not in p]  # The page header shows it once.
-        return {"data": data, "html": "\n".join(parts)}
+        return {"data": add_boil_water_places(data, city), "html": "\n".join(parts)}
 
     def run_board(self, query: dict, emit) -> dict:
         area, lang = self.params(query)
@@ -251,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
             with_claude=bool(keys.anthropic()),
         )
         parts = [p for p in ff.board_parts(b, selected_force=force) if 'class="label"' not in p]
-        return {"data": b, "html": "\n".join(parts)}
+        return {"data": add_boil_water_places(b, city), "html": "\n".join(parts)}
 
     def stream(self, work) -> None:
         """Run `work(emit)` in a thread and forward its events to the browser as they happen."""

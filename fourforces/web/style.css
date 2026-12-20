@@ -141,6 +141,22 @@ body.ff { min-height: 100vh; }
 }
 .leaflet-marker-icon.street-report-pin:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 50%; }
 .street-report-detail { max-width: 280px; }
+/* Beach sampling sites: a teal ring, not a warning color, since the map shows no results. */
+.beach-site-pin span {
+  display: block; width: 14px; height: 14px; margin: 2px; box-sizing: border-box;
+  background: var(--surface, #fff); border: 4px solid #0e7490; border-radius: 50%; box-shadow: 0 0 0 1px var(--text, #111);
+}
+.leaflet-marker-icon.beach-site-pin:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 50%; }
+.beach-site-detail { max-width: 260px; }
+/* Boil water places: a large dashed ring, so the pin reads as an approximate area rather than a point. */
+.boil-place-pin span {
+  display: block; width: 22px; height: 22px; margin: 1px; box-sizing: border-box;
+  background: rgb(180 83 9 / .18); border: 3px dashed #b45309; border-radius: 50%;
+}
+.leaflet-marker-icon.boil-place-pin:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 50%; }
+.boil-place-detail { max-width: 280px; }
+.boil-place-detail p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.beach-site-detail p { margin: 4px 0 0; }
 .street-report-detail p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .street-report-meta { color: var(--muted); font-size: 12px; }
 .street-report-reason { font-style: italic; }

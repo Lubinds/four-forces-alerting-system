@@ -45,6 +45,16 @@ def no_live_fema_overview(monkeypatch):
     return overview
 
 
+@pytest.fixture(autouse=True)
+def no_live_beach_sites(monkeypatch):
+    """No test reads the Department of Health layer: every test gets the same two synthetic sites."""
+    from fakes.beach_sites import beach_rows
+
+    feed = app.BeachSiteFeed(beach_rows)
+    monkeypatch.setattr(app, "BEACH_SITES", feed)
+    return feed
+
+
 @pytest.fixture
 def web_clients():
     """Per-test providers with call counts shared by every request to the local server."""

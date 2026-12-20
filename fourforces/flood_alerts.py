@@ -47,10 +47,10 @@ def _references(properties):
                 yield identifier
 
 
-# One map layer per topic: Air's storms and smoke, Water's two flood topics, Fire's heat and wildfire.
+# One map layer per topic: Air's storms and smoke, Water's two flood topics and rip currents, Fire's heat and wildfire.
 LAYER_TOPICS = {
     "storms": "storms", "smoke": "smoke", "flood": "rain_flooding", "coastal": "coastal_flooding",
-    "heat": "heat", "wildfire": "wildfire",
+    "rip": "rip_currents", "heat": "heat", "wildfire": "wildfire",
 }
 
 

@@ -449,6 +449,8 @@ def test_a13_broward_uses_broward_road_and_health_links():
     assert not ff.match_domain("https://d4fdot.com/project-category/palm-beach-county/", roads["official_domains"])
     assert any("d4fdot.com" in item["url"] for item in roads["lookup_links"])
     assert city["topics"]["beach_water_quality"]["official_domains"] == ["broward.floridahealth.gov"]
+    boil = [link["url"] for link in city["topics"]["boil_water"]["lookup_links"]]
+    assert "https://www.broward.org/Hurricane/Pages/BoilWaterAlerts.aspx" in boil  # No map feed exists; link the official page.
     assert all("miamidade" not in link["url"] and "miamibeach" not in link["url"]
                for topic in city["topics"].values() for link in topic.get("lookup_links", []))
 
