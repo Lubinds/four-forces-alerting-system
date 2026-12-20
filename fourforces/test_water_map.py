@@ -64,7 +64,9 @@ def view(page):
 
 
 def open_layers(page):
-    page.locator("#map-layers-toggle").click()
+    if page.locator("#map-layers-preview").is_hidden():
+        page.locator("#map-layers-toggle").click()
+    page.locator("#map-layers-more").click()
     playwright.expect(page.locator("#map-layers-panel")).to_be_visible()
 
 
@@ -106,18 +108,26 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     trigger = page.get_by_role("button", name="Layers", exact=True)
     panel = page.locator(".map-frame #map-layers-panel")
     assert panel.is_hidden() and trigger.get_attribute("aria-expanded") == "false"
-    page.locator("#board").focus()
+    page.locator("#go").focus()
     page.keyboard.press("Tab")
     playwright.expect(trigger).to_be_focused()
     page.keyboard.press("Enter")
     playwright.expect(trigger).to_have_attribute("aria-expanded", "true")
+    preview = page.locator("#map-layers-preview")
+    playwright.expect(preview).to_be_visible()
+    boxes = [button.bounding_box() for button in preview.locator("button").all()]
+    assert len(boxes) == 5 and max(box["y"] for box in boxes) - min(box["y"] for box in boxes) < 2
+    assert preview.evaluate("el => el.scrollWidth <= el.clientWidth")
+    for button in preview.locator("button").all():
+        page.keyboard.press("Tab")
+        playwright.expect(button).to_be_focused()
+    page.keyboard.press("Enter")
     # One map shows both counties; the chosen county still scopes searches.
     playwright.expect(panel.locator("#map-layers-county")).to_have_text("Miami-Dade · Broward")
     playwright.expect(page.locator("#map-scope")).to_have_text(county_name)
     playwright.expect(panel.get_by_role("switch")).to_have_count(0)
     assert page.locator("#force").input_value() == "air"
 
-    page.keyboard.press("Tab")
     playwright.expect(panel.get_by_role("button", name="Close", exact=True)).to_be_focused()
     # The element buttons come next, in menu order, with the current one pressed.
     elements = panel.locator("#layer-forces .force-tile")
@@ -194,7 +204,7 @@ def test_a13_one_map_markers_choose_county_and_area(page):
     ((1280, "light"), "miami-dade", "brief", "broward", "Broward County"),
     ((360, "dark"), "broward", "board", "miami-dade", "Miami-Dade County"),
 ], indirect=["page"])
-def test_a13_switch_county_during_delayed_search(page, old_county, kind, new_county, new_name, monkeypatch, web_clients):
+def test_a13_switch_county_during_delayed_search(page, server, old_county, kind, new_county, new_name, monkeypatch, web_clients):
     blocked, release, completed = Event(), Event(), Event()
     method = getattr(app.Handler, f"run_{kind}")
 
@@ -215,10 +225,13 @@ def test_a13_switch_county_during_delayed_search(page, old_county, kind, new_cou
     monkeypatch.setattr(app.Handler, f"run_{kind}", slow)
     if old_county == "broward":
         choose_county(page, "broward")
-    start = page.locator("#board" if kind == "board" else "#go")
+    start = page.locator("#go")
     try:
         with page.expect_response(lambda response: f"/api/{kind}?" in response.url):
-            start.press("Enter")
+            if kind == "board":
+                page.goto(server + f"/?county={old_county}&force=water&lang=en&run=board")
+            else:
+                start.press("Enter")
         assert blocked.wait(5)
         playwright.expect(start).to_be_disabled()
         # A marker in the other county switches county and cancels the search.
@@ -337,7 +350,11 @@ def test_force_preview_hides_initial_fema_layer(page, force):
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
+    assert page.locator("#topic").is_hidden()
+    size = page.locator("#map").bounding_box()
+    assert abs(size["width"] / size["height"] - 1.5) < 0.02
     choose_force(page, "air")
+    playwright.expect(page.locator("#selected-topics")).to_contain_text("storm · smoke")
     choices = page.locator('[data-force="air"] .force-topic')
     playwright.expect(choices).to_have_text(["Storms", "Smoke"])
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "true")
@@ -345,6 +362,8 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     assert page.locator('[data-force="fire"] .force-topic').count() == 3
     choices.nth(1).click()
     assert page.locator("#topic").input_value() == "smoke"
+    playwright.expect(page.locator("#selected-topics")).to_contain_text("smoke")
+    playwright.expect(page.locator("#selected-topics")).not_to_contain_text("storm")
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "false")
     assert all(not client.calls for client in web_clients)
@@ -355,6 +374,23 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     page.locator('[data-lang="es"]').click()
     playwright.expect(choices).to_have_text(["Tormentas", "Humo"])
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_water_topic_filters_visible_warning_outlines(page):
+    update(page, "flood", SAMPLE["flood"])
+    update(page, "coastal", SAMPLE["coastal"])
+    open_layers(page)
+    page.locator('[data-layer="flood"]').check()
+    page.locator('[data-layer="coastal"]').check()
+    playwright.expect(page.locator(".water-flood")).to_have_count(1)
+    playwright.expect(page.locator(".water-coastal")).to_have_count(1)
+    page.locator('[data-force="water"] [data-topic="coastal_flooding"]').click()
+    playwright.expect(page.locator(".water-flood")).to_have_count(0)
+    playwright.expect(page.locator(".water-coastal")).to_have_count(1)
+    page.locator('[data-force="water"] [data-topic="storms"]').click()
+    playwright.expect(page.locator(".water-flood")).to_have_count(1)
+    playwright.expect(page.locator(".water-coastal")).to_have_count(0)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)

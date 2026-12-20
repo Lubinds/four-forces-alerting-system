@@ -18,7 +18,7 @@ Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server listens only on 
 ## Checking flood notices today
 
 1. Start the [local server](#4-web-app) and open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). This loads the county warning feed.
-2. Pick **coastal flooding** for coastal flood and storm surge notices, or **storm** for flood and flash flood watches and warnings. Choose **Get brief** to check one topic. **View board · 5 topics** checks the full Water group.
+2. Pick **coastal flooding** for coastal flood and storm surge notices, or **storm** for flood and flash flood watches and warnings. Choose **Get brief** to check one topic.
 3. Open the cited notice to check its scope and dates. A colored dot shows the latest search outcome for an area. It cannot determine conditions on a particular street.
 4. For road closures, choose **Land → road closure**. Look for a current official notice covering the relevant segment and direction.
 
@@ -141,11 +141,11 @@ The board runs every topic in parallel (~10–30 s, up to 20 Tavily credits unca
 uv run fourforces/app.py            # http://127.0.0.1:8000
 ```
 
-The map shows Miami-Dade and Broward together. Select a marker to search that area. Its county becomes the selected county, shown under the map. **Show whole county** returns to the whole selected county. Open **Layers** and choose **Air**, **Water**, **Fire** or **Land** from the element buttons. The topic list, map statuses and any full board on screen update immediately. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose another element to change the filter.
+The map shows Miami-Dade and Broward together. Select a marker to search that area. Its county becomes the selected county, shown under the map. **Show whole county** returns to the whole selected county. Open **Layers** and choose **Air**, **Water**, **Fire** or **Land** from the element buttons. The selected element's topics appear above the map. Choose a topic in **More** to filter map statuses and applicable Water overlays. Existing board results update when they contain the selected topics. Storms appear under both Air and Water. Smoke appears under both Air and Fire. Choose another element to change the filter.
 
 During a search, markers in the same county wait for it to finish. A marker in the other county cancels the search. The page closes the previous result stream and lets you search the new county immediately. A server request that already started may finish and populate its own county cache.
 
-**Get brief** searches one topic. Select an element to enable the board button, which searches only that element’s topics. Changing the filter alone uses no API credits. Area markers in both counties stay selectable.
+**Get brief** searches one topic. Changing the filter alone uses no API credits. Area markers in both counties stay selectable.
 
 - [See how to check flood notices](#checking-flood-notices-today) using the map's **Layers** button.
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).

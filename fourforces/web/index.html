@@ -22,15 +22,15 @@
 <main class="wide">
   <section class="controls" aria-label="Search">
     <input type="hidden" id="area" value="">
-    <label><span data-i18n="topic"></span><select id="topic"></select></label>
+    <select id="topic" hidden aria-label="Topic"></select>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
-    <button type="button" id="board" class="secondary" data-i18n="board"></button>
   </section>
 
   <section class="map-panel" aria-label="Map">
+    <p id="selected-topics" class="meta" aria-live="polite" hidden></p>
     <div class="map-frame">
       <div class="map-layers-control">
-        <button type="button" id="map-layers-toggle" aria-expanded="false" aria-controls="map-layers-panel">
+        <button type="button" id="map-layers-toggle" aria-expanded="false" aria-controls="map-layers-preview map-layers-panel">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">
             <path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
           </svg>

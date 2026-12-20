@@ -56,7 +56,7 @@ body.ff { min-height: 100vh; }
 /* ------------------------------------------------ map */
 .map-panel { margin: 0 0 18px; }
 .map-frame { --map-height: 340px; position: relative; isolation: isolate; }
-.map { isolation: isolate; height: var(--map-height); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.map { isolation: isolate; width: 100%; aspect-ratio: 3 / 2; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 .map-layers-control { position: absolute; z-index: 1; inset-inline-start: 12px; inset-block-end: 22px; }
 .map-layers-control button {
   min-height: 36px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 7px;
@@ -71,12 +71,12 @@ body.ff { min-height: 100vh; }
 #map-layers-toggle svg { width: 20px; height: 20px; color: var(--link); }
 #map-layers-preview {
   position: absolute; inset-inline-start: 100%; inset-block-end: 0;
-  display: flex; gap: 5px; padding: 7px; max-width: min(520px, calc(100vw - 130px));
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; padding: 7px; max-width: min(520px, calc(100vw - 130px));
   overflow-x: auto; background: var(--surface); border: 1px solid var(--border);
   border-radius: 10px; box-shadow: 0 3px 14px #0003;
 }
 #map-layers-preview[hidden] { display: none; }
-#preview-forces { display: flex; gap: 5px; }
+#preview-forces { display: flex; align-items: center; gap: 5px; flex: none; }
 #map-layers-preview button { flex: 0 0 auto; width: 44px; height: 44px; padding: 4px; font-size: 22px; line-height: 1; }
 #map-layers-preview button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
 #map-layers-panel {
@@ -172,9 +172,12 @@ body.ff { min-height: 100vh; }
 }
 @media (max-width: 540px) {
   .map-frame { --map-height: 400px; }
+  #map-layers-preview { gap: 3px; padding: 5px; }
+  #preview-forces { gap: 3px; }
+  #map-layers-preview button { width: 30px; height: 40px; font-size: 18px; }
   #map-layers-panel {
-    inset-inline-start: 0; inset-block-end: calc(100% + 7px);
-    max-height: calc(var(--map-height) - 84px);
+    inset-inline-start: 0; inset-block-end: 0;
+    max-height: min(316px, calc((100vw - 60px) * 2 / 3 - 24px));
   }
 }
 

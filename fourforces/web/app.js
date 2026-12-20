@@ -156,7 +156,6 @@ function fillMenus() {
         state.selectedTopic = item.id;
         $("#topic").value = item.id;
         $("#topic").dispatchEvent(new Event("change"));
-        updateBoardControl();
       });
       topics.append(topicButton);
     }
@@ -185,7 +184,7 @@ function forceName(force) {
 }
 
 function fillTopics() {
-  const selected = $("#force").value, topic = $("#topic"), t = UI[state.lang];
+  const selected = $("#force").value, topic = $("#topic");
   updateLayerPreview();
   [...$("#layer-forces").children].forEach((row) => {
     row.querySelector(".force-tile").setAttribute("aria-pressed", String(row.dataset.force === selected));
@@ -203,7 +202,6 @@ function fillTopics() {
   }));
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
   updateTopicButtons();
-  updateBoardControl();
   renderWaterLayers();
 }
 
@@ -213,14 +211,6 @@ function updateTopicButtons() {
     button.setAttribute("aria-pressed", String(row.dataset.force === $("#force").value &&
       (!state.selectedTopic || button.dataset.topic === state.selectedTopic)));
   }
-}
-
-function updateBoardControl() {
-  const selected = $("#force").value, t = UI[state.lang];
-  const count = state.selectedTopic ? 1 : $("#topic").options.length;
-  text($("#board"), selected ? `${t.filteredBoard} · ${count} ${t.topics}` : t.chooseElement);
-  $("#board").disabled = state.busy || !selected;
-  $("#board").title = selected ? "" : t.chooseElement;
 }
 
 const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
@@ -241,6 +231,14 @@ function setLayersOpen(open, restoreFocus = false) {
   if (restoreFocus) toggle.focus();
 }
 
+let previewPinned = false;
+
+function setPreviewOpen(open) {
+  $("#map-layers-preview").hidden = !open;
+  $("#map-layers-toggle").setAttribute("aria-expanded", String(open || !$("#map-layers-panel").hidden));
+  if (!open) previewPinned = false;
+}
+
 function hideFemaZones() {
   const checkbox = $("#fema-enabled");
   if (checkbox.checked) {
@@ -253,16 +251,17 @@ function initLayerControl() {
   const control = $(".map-layers-control");
   const preview = $("#map-layers-preview");
   control.addEventListener("pointerenter", (event) => {
-    if (event.pointerType === "mouse" && $("#map-layers-panel").hidden) preview.hidden = false;
+    if (event.pointerType === "mouse" && $("#map-layers-panel").hidden) setPreviewOpen(true);
   });
   control.addEventListener("pointerleave", () => {
-    if (!preview.contains(document.activeElement)) preview.hidden = true;
+    if (!previewPinned && !preview.contains(document.activeElement)) setPreviewOpen(false);
   });
   control.addEventListener("focusout", (event) => {
-    if (!control.contains(event.relatedTarget) && !control.matches(":hover")) preview.hidden = true;
+    if (!previewPinned && !control.contains(event.relatedTarget) && !control.matches(":hover")) setPreviewOpen(false);
   });
   $("#map-layers-more").addEventListener("click", () => {
     hideFemaZones();
+    previewPinned = false;
     setLayersOpen(true);
     $("#map-layers-close").focus();
   });
@@ -276,7 +275,12 @@ function initLayerControl() {
   });
   $("#map-layers-toggle").addEventListener("click", () => {
     hideFemaZones();
-    setLayersOpen($("#map-layers-panel").hidden);
+    if (!$("#map-layers-panel").hidden) setLayersOpen(false);
+    if (previewPinned) setPreviewOpen(false);
+    else {
+      previewPinned = true;
+      setPreviewOpen(true);
+    }
   });
   $("#map-layers-close").addEventListener("click", () => setLayersOpen(false, true));
   $("#map-layers-water").addEventListener("click", () => {
@@ -288,7 +292,10 @@ function initLayerControl() {
     $('[data-layer="flood"]').focus(); // The first switch the Water choice revealed.
   });
   document.addEventListener("pointerdown", (event) => {
-    if (!control.contains(event.target) && !$("#map-layers-panel").hidden) setLayersOpen(false);
+    if (!control.contains(event.target)) {
+      if (!$("#map-layers-panel").hidden) setLayersOpen(false);
+      setPreviewOpen(false);
+    }
   });
 }
 
@@ -303,6 +310,12 @@ function updateLayerPreview() {
   for (const button of document.querySelectorAll("[data-preview]")) {
     button.setAttribute("aria-pressed", String(button.dataset.preview === $("#force").value));
   }
+  const selected = $("#force").value;
+  const topics = state.config.topics.filter((item) => item.forces.includes(selected) &&
+    (!state.selectedTopic || item.id === state.selectedTopic));
+  const names = topics.map((item) => item.labels[state.lang]).join(" · ");
+  $("#selected-topics").hidden = !selected;
+  text($("#selected-topics"), selected ? `${forceName(selected)} · ${names}` : "");
 }
 
 function renderWaterLayers() {
@@ -314,7 +327,10 @@ function renderWaterLayers() {
     const id = control.dataset.layer;
     const layer = waterLayers[id];
     // Always reconcile the map, including when leaving Water.
-    MAP.overlays[id]?.(layer, !panel.hidden);
+    const matchesTopic = !state.selectedTopic ||
+      (id === "flood" && state.selectedTopic === "storms") ||
+      (id === "coastal" && state.selectedTopic === "coastal_flooding");
+    MAP.overlays[id]?.(layer, !panel.hidden && matchesTopic);
     control.checked = layer.visible;
     text($(`#${id}-status`), layerDescription(layer, state.lang));
   }
@@ -323,12 +339,20 @@ function renderWaterLayers() {
 
 function renderStreetReports() {
   updateLayerPreview();
-  const shown = inWater() && streetFeed.visible;
+  const shown = inWater() && streetFeed.visible &&
+    (!state.selectedTopic || ["storms", "coastal_flooding"].includes(state.selectedTopic));
   $("#street-enabled").checked = streetFeed.visible;
   $("#street-reports").hidden = !shown;
   // Popups are built when opened, so they read the latest closures without redrawing markers.
-  MAP.overlays.street?.(streetFeed.data, { visible: shown, lang: state.lang });
-  const status = streetStatus(streetFeed, state.lang, "Miami-Dade · Broward");
+  const data = state.selectedTopic && streetFeed.data ? {
+    ...streetFeed.data,
+    reports: streetFeed.data.reports.filter((report) => state.selectedTopic === "coastal_flooding"
+      ? report.event === "Coastal Flood" : report.event !== "Coastal Flood"),
+    unassigned: streetFeed.data.unassigned.filter((report) => state.selectedTopic === "coastal_flooding"
+      ? report.event === "Coastal Flood" : report.event !== "Coastal Flood"),
+  } : streetFeed.data;
+  MAP.overlays.street?.(data, { visible: shown, lang: state.lang });
+  const status = streetStatus({ ...streetFeed, data }, state.lang, "Miami-Dade · Broward");
   text($("#street-status"), status.summary);
   text($("#street-feed-status"), status.summary);
   $("#street-reports").dataset.state = status.state;
@@ -337,7 +361,7 @@ function renderStreetReports() {
     text(item, note);
     return item;
   }));
-  if (shown) renderStreetList(document, $("#street-report-list"), streetFeed.data, state.lang, Date.now(), closuresFor);
+  if (shown) renderStreetList(document, $("#street-report-list"), data, state.lang, Date.now(), closuresFor);
 }
 
 // The closure answer for one report: null while loading. A county whose check failed
@@ -621,7 +645,9 @@ function refreshMap({ move = false, animate = true } = {}) {
   $("#reset-area").hidden = !area;
   if (!MAP.view) return;
   for (const [county, data] of Object.entries(state.config.counties)) for (const area of data.areas) {
-    const marker = MAP.markers[`${county}:${area.id}`], status = county === state.county ? MAP.status[area.id]?.[force] : null, isSel = county === state.county && area.id === selected;
+    const results = county === state.county ? MAP.status[area.id] : null;
+    const status = state.selectedTopic ? results?.topics?.[state.selectedTopic] : results?.[force];
+    const marker = MAP.markers[`${county}:${area.id}`], isSel = county === state.county && area.id === selected;
     marker.setStyle({
       radius: isSel ? 11 : status ? 8 : 6,
       color: "#ffffff", // A white ring reads on light and dark tiles.
@@ -647,11 +673,14 @@ function markResult(area, data) {
   // Remember the last result per element so switching filters never borrows an unrelated status.
   const briefs = data.briefs || { [data.topic]: data };
   const statuses = MAP.status[area] ??= {};
+  statuses.records ??= {};
+  Object.assign(statuses.records, briefs);
+  statuses.topics ??= {};
+  for (const [topic, brief] of Object.entries(briefs)) statuses.topics[topic] = boardState([brief]);
   for (const force of ["", ...state.config.forces]) {
-    const states = state.config.topics
-      .filter((x) => briefs[x.id] && (!force || x.forces.includes(force)))
-      .map((x) => briefs[x.id]);
-    if (states.length) statuses[force] = boardState(states);
+    const topics = state.config.topics.filter((item) => !force || item.forces.includes(force));
+    const states = topics.map((item) => statuses.records[item.id]);
+    if (states.length && states.every(Boolean)) statuses[force] = boardState(states);
   }
   refreshMap();
 }
@@ -839,7 +868,6 @@ function runBoard() {
 function setBusy(busy) {
   state.busy = busy;
   document.querySelectorAll(".controls button:not([data-county]), .controls select, #reset-area, #force, #map-layers-water, .langs button").forEach((el) => { el.disabled = busy; });
-  $("#board").disabled = busy || !$("#force").value;
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -953,7 +981,7 @@ document.addEventListener("keydown", (e) => {
     setLayersOpen(false, true);
   } else if (!$("#map-layers-preview").hidden) {
     e.preventDefault();
-    $("#map-layers-preview").hidden = true;
+    setPreviewOpen(false);
     $("#map-layers-toggle").focus();
   } else if (params.get("demo") === "1") {
     location.search = "";
@@ -1007,10 +1035,10 @@ async function start() {
   $("#topic").addEventListener("change", () => {
     if (state.selectedTopic) state.selectedTopic = $("#topic").value;
     updateTopicButtons();
+    renderWaterLayers();
     selectionChanged();
   });
   $("#go").addEventListener("click", () => runBrief());
-  $("#board").addEventListener("click", () => runBoard());
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).
   state.validLink = params.get("demo") === "1" || (
     (!params.has("force") || params.get("force") === $("#force").value) &&

@@ -150,8 +150,10 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
     trigger = page.locator("#map-layers-toggle")
     trigger.focus()
     page.keyboard.press("Enter")
+    page.locator("#map-layers-more").focus()
+    page.keyboard.press("Enter")
     street = page.get_by_role("switch", name=switch_name)
-    for _ in range(16):  # Tab through the panel, past the element buttons, to the fourth switch.
+    for _ in range(30):
         if street.evaluate("el => el === document.activeElement"):
             break
         page.keyboard.press("Tab")
