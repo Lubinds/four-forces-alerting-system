@@ -149,9 +149,8 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     playwright.expect(flood).to_be_focused()  # The first switch the Water choice revealed.
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
-      const map = document.querySelector('#map').getBoundingClientRect();
-      return panel.top >= map.top && panel.bottom <= map.bottom &&
-        panel.left >= map.left && panel.right <= map.right;
+      return panel.top >= 0 && panel.bottom <= innerHeight &&
+        panel.left >= 0 && panel.right <= innerWidth;
     }""")
 
     page.keyboard.press("Space")
@@ -352,7 +351,7 @@ def test_force_preview_hides_initial_fema_layer(page, force):
 def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     assert page.locator("#topic").is_hidden()
     size = page.locator("#map").bounding_box()
-    assert abs(size["width"] / size["height"] - 1.5) < 0.02
+    assert abs(size["width"] / size["height"] - 16 / 9) < 0.02
     choose_force(page, "air")
     playwright.expect(page.locator("#selected-topics")).to_contain_text("storm · smoke")
     choices = page.locator('[data-force="air"] .force-topic')

@@ -225,6 +225,7 @@ const streetFeed = { visible: false, status: "off", data: null, failed: false, p
 
 function setLayersOpen(open, restoreFocus = false) {
   const toggle = $("#map-layers-toggle");
+  $(".map-layers-control").classList.toggle("details-open", open);
   toggle.setAttribute("aria-expanded", String(open));
   $("#map-layers-panel").hidden = !open;
   if (open) $("#map-layers-preview").hidden = true;

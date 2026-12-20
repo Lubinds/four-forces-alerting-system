@@ -56,7 +56,7 @@ body.ff { min-height: 100vh; }
 /* ------------------------------------------------ map */
 .map-panel { margin: 0 0 18px; }
 .map-frame { --map-height: 340px; position: relative; isolation: isolate; }
-.map { isolation: isolate; width: 100%; aspect-ratio: 3 / 2; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.map { isolation: isolate; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 .map-layers-control { position: absolute; z-index: 1; inset-inline-start: 12px; inset-block-end: 22px; }
 .map-layers-control button {
   min-height: 36px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 7px;
@@ -79,10 +79,12 @@ body.ff { min-height: 100vh; }
 #preview-forces { display: flex; align-items: center; gap: 5px; flex: none; }
 #map-layers-preview button { flex: 0 0 auto; width: 44px; height: 44px; padding: 4px; font-size: 22px; line-height: 1; }
 #map-layers-preview button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
+.map-layers-control.details-open { inset: 12px auto 12px 12px; width: min(480px, calc(100% - 24px)); pointer-events: none; }
+.details-open #map-layers-toggle { visibility: hidden; }
 #map-layers-panel {
-  position: absolute; inset-inline-start: 0; inset-block-end: 0;
-  box-sizing: border-box; width: min(360px, calc(100vw - 64px)); max-height: calc(var(--map-height) - 30px);
-  overflow: auto; overscroll-behavior: contain; padding: 16px;
+  position: absolute; inset: 0 0 auto; pointer-events: auto;
+  box-sizing: border-box; width: 100%; max-height: min(520px, calc(100vh - 120px));
+  overflow-y: auto; overscroll-behavior: contain; padding: 20px;
   border: 1px solid var(--border); border-radius: 10px;
   background: var(--surface); box-shadow: 0 3px 14px #0003; line-height: 1.35;
 }
@@ -176,8 +178,7 @@ body.ff { min-height: 100vh; }
   #preview-forces { gap: 3px; }
   #map-layers-preview button { width: 30px; height: 40px; font-size: 18px; }
   #map-layers-panel {
-    inset-inline-start: 0; inset-block-end: 0;
-    max-height: min(316px, calc((100vw - 60px) * 2 / 3 - 24px));
+    position: fixed; inset: 76px 12px 20px; width: auto; height: auto; max-height: none;
   }
 }
 
@@ -259,10 +260,10 @@ body.ff { min-height: 100vh; }
 
 .layer-force { display: grid; gap: 5px; margin-bottom: 10px; font-size: 13px; }
 
-#layer-forces { display: grid; grid-template-columns: 1fr; gap: 7px; }
-#layer-forces .force-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
-#layer-forces .force-topics { display: flex; gap: 5px; overflow-x: auto; min-width: 0; padding: 2px; }
-#layer-forces .force-topic { flex: none; white-space: nowrap; }
-#layer-forces .force-tile { display: flex; align-items: center; gap: 10px; padding: 6px 9px; background: var(--surface-2); font-size: 13px; text-align: start; }
+#layer-forces { display: grid; grid-template-columns: 1fr; gap: 12px; }
+#layer-forces .force-row { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; }
+#layer-forces .force-topics { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+#layer-forces .force-topic { white-space: normal; text-align: start; }
+#layer-forces .force-tile { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--surface-2); font-size: 13px; text-align: start; }
 .force-tile-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; font-size: 20px; background: color-mix(in srgb, var(--link) 14%, var(--surface)); }
 #layer-forces button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
