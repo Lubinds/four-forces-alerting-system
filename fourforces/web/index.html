@@ -57,6 +57,20 @@
             <input id="fema-enabled" type="checkbox" checked tabindex="-1">
             <span id="fema-status"></span>
           </div>
+          <div id="air-layers" role="group" aria-labelledby="map-layers-title" hidden>
+            <div class="water-option" data-layer="storms">
+              <span>
+                <span id="storms-label" data-i18n="stormsLayer"></span>
+                <span id="storms-status" class="meta" role="status"></span>
+              </span>
+            </div>
+            <div class="water-option" data-layer="smoke">
+              <span>
+                <span id="smoke-label" data-i18n="smokeLayer"></span>
+                <span id="smoke-status" class="meta" role="status"></span>
+              </span>
+            </div>
+          </div>
           <div id="water-layers" role="group" aria-labelledby="map-layers-title" hidden>
             <div class="water-option" data-layer="flood">
               <span>

@@ -130,13 +130,15 @@ def test_only_configured_flood_events_are_selected_without_a_cap():
     assert records[8]["properties"]["url"] == features[8]["properties"]["@id"]
 
 
-def test_heat_and_wildfire_notices_get_their_own_layers():
-    events = {"Heat Advisory": "heat", "Extreme Heat Warning": "heat", "Red Flag Warning": "wildfire",
-              "Fire Weather Watch": "wildfire", "Flood Warning": "flood"}
+def test_air_and_fire_notices_get_their_own_layers():
+    events = {"Tornado Warning": "storms", "Tropical Storm Warning": "storms", "Air Quality Alert": "smoke",
+              "Dense Smoke Advisory": "smoke", "Heat Advisory": "heat", "Extreme Heat Warning": "heat",
+              "Red Flag Warning": "wildfire", "Fire Weather Watch": "wildfire", "Flood Warning": "flood"}
     features = [feature(i, event=event) for i, event in enumerate(events)]
     records = select_flood_alerts(features, CITY["topics"], now=NOW)
     assert {r["properties"]["event"]: r["properties"]["layer"] for r in records} == events
-    assert set(flood_snapshot(features, CITY["topics"], now=NOW)["layers"]) == {"flood", "coastal", "heat", "wildfire"}
+    layers = {"storms", "smoke", "flood", "coastal", "heat", "wildfire"}
+    assert set(flood_snapshot(features, CITY["topics"], now=NOW)["layers"]) == layers
 
 
 def test_cancelled_and_superseded_notices_disappear_regardless_of_order():

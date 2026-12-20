@@ -481,24 +481,63 @@ def test_element_board_loads_once_and_chips_filter_it(page, web_clients):
     assert_layers_only_load_boards(page)
 
 
-@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
-def test_fire_chips_show_heat_and_wildfire_outlines_and_notices(page, monkeypatch):
+def serve_alerts(monkeypatch, *events):
+    """Serve one active NWS alert per event to both counties, each drawn over the same sample area."""
     from flood_alerts import flood_snapshot
 
     now = datetime.now(timezone.utc)
     shape = SAMPLE["flood"]["features"][0]["geometry"]
 
     def alert(number, event):
-        url = f"https://api.weather.gov/alerts/urn:oid:fire.{number}"
+        url = f"https://api.weather.gov/alerts/urn:oid:test-alert.{number}"
         return {"type": "Feature", "id": url, "geometry": shape, "properties": {
-            "@id": url, "id": f"urn:oid:fire.{number}", "status": "Actual", "messageType": "Alert", "event": event,
-            "areaDesc": "Inland Miami-Dade County", "headline": event,
+            "@id": url, "id": f"urn:oid:test-alert.{number}", "status": "Actual", "messageType": "Alert",
+            "event": event, "areaDesc": "Inland Miami-Dade County", "headline": event,
             "sent": now.isoformat(), "expires": (now + timedelta(hours=2)).isoformat()}}
 
-    features = [alert(1, "Heat Advisory"), alert(2, "Red Flag Warning"), alert(3, "Flood Warning")]
+    features = [alert(number, event) for number, event in enumerate(events)]
     feed = app.FloodWarningFeed(lambda: flood_snapshot(features, app.CITY["topics"], now=now))
     monkeypatch.setattr(app, "FLOOD_WARNINGS", feed)
     monkeypatch.setattr(app, "BROWARD_WARNINGS", feed)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_air_chips_show_storm_and_smoke_outlines_and_notices(page, monkeypatch):
+    serve_alerts(monkeypatch, "Tornado Warning", "Air Quality Alert", "Heat Advisory")
+    storms, smoke, heat = (page.locator(f".leaflet-water-pane .water-{layer}") for layer in ("storms", "smoke", "heat"))
+    notices = page.locator("#water-notice-list li")
+
+    # The whole Air element shows both of its layers and only its own notices.
+    choose_force(page, "air")
+    page.locator("#map-layers-close").click()
+    page.locator("#water-refresh").click()
+    playwright.expect(storms).to_have_count(1)
+    playwright.expect(smoke).to_have_count(1)
+    playwright.expect(heat).to_have_count(0)
+    assert smoke.get_attribute("stroke-dasharray") and not storms.get_attribute("stroke-dasharray")
+    playwright.expect(notices).to_have_count(2)
+    playwright.expect(page.locator("#water-help")).to_contain_text("Purple marks storm notices")
+    # Each Air chip shows only its own layer.
+    choose_topic(page, "air", "storms")
+    playwright.expect(storms).to_have_count(1)
+    playwright.expect(smoke).to_have_count(0)
+    choose_topic(page, "air", "smoke")
+    playwright.expect(storms).to_have_count(0)
+    playwright.expect(smoke).to_have_count(1)
+    playwright.expect(page.locator('[data-layer="smoke"]')).to_have_class(LAYER_ON)
+    # Fire shows its own outline and notice, never Air's.
+    choose_force(page, "fire")
+    playwright.expect(heat).to_have_count(1)
+    playwright.expect(storms).to_have_count(0)
+    playwright.expect(smoke).to_have_count(0)
+    playwright.expect(notices).to_have_count(1)
+    playwright.expect(notices).to_contain_text("Heat Advisory")
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_fire_chips_show_heat_and_wildfire_outlines_and_notices(page, monkeypatch):
+    serve_alerts(monkeypatch, "Heat Advisory", "Red Flag Warning", "Flood Warning")
     heat, wildfire, flood = (page.locator(f".leaflet-water-pane .water-{layer}") for layer in ("heat", "wildfire", "flood"))
     notices = page.locator("#water-notice-list li")
 

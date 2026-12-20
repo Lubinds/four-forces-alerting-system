@@ -26,6 +26,8 @@ const UI = {
     waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
+    stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
+    airHelp: "Morado para avisos de tormenta y gris discontinuo para avisos de humo o calidad del aire.",
     fireHelp: "Naranja para avisos de calor y rojo discontinuo para avisos de incendio.", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
     streetReports: "Reportes de inundación en calles", streetTitle: "Reportes de inundación en calles del NWS",
@@ -56,6 +58,8 @@ const UI = {
     waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
+    stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
+    airHelp: "Purple marks storm notices. Dashed gray marks smoke and air quality notices.",
     fireHelp: "Orange marks heat notices. Dashed red marks fire-weather notices.", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
     streetReports: "Street flood reports", streetTitle: "NWS street flood reports",
@@ -219,16 +223,20 @@ function updateTopicButtons() {
   }
 }
 
-const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer(), heat: new WaterLayer(), wildfire: new WaterLayer() };
+const waterLayers = Object.fromEntries(["storms", "smoke", "flood", "coastal", "heat", "wildfire"]
+  .map((id) => [id, new WaterLayer()]));
 const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
 const inFire = () => $("#force").value === "fire";
-// The NWS notice feed serves Water's and Fire's outline layers.
-const inWarnings = () => inWater() || inFire();
+const inAir = () => $("#force").value === "air";
+// The NWS notice feed serves the outline layers of Air, Water and Fire.
+const inWarnings = () => inAir() || inWater() || inFire();
 // Each map layer belongs to one element and is shown by its chips; choosing the whole element shows all its layers.
 const LAYERS = {
+  storms: { force: "air", topics: ["storms"] },
+  smoke: { force: "air", topics: ["smoke"] },
   flood: { force: "water", topics: ["rain_flooding"] },
   coastal: { force: "water", topics: ["coastal_flooding"] },
   heat: { force: "fire", topics: ["heat"] },
@@ -333,6 +341,7 @@ function updateLayerPreview() {
 }
 
 function renderWaterLayers() {
+  $("#air-layers").hidden = !inAir();
   $("#water-layers").hidden = !inWater();
   $("#fire-layers").hidden = !inFire();
   $("#water-notices").hidden = !inWarnings();
@@ -470,7 +479,7 @@ function renderWarningList() {
   const notices = waterFeed.notices.filter((notice) => LAYERS[notice.layer]?.force === force);
   const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale", partial: "waterPartial",
     ok: notices.length ? "waterOk" : "waterEmpty" };
-  text($("#water-help"), UI[state.lang][force === "fire" ? "fireHelp" : "waterHelp"]);
+  text($("#water-help"), UI[state.lang][{ air: "airHelp", fire: "fireHelp" }[force] ?? "waterHelp"]);
   text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]].replace("{county}", "Miami-Dade · Broward"));
   $("#water-refresh").disabled = waterFeed.pending;
   const list = JSON.stringify([state.lang, notices]);
