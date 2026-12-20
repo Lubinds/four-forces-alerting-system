@@ -13,11 +13,13 @@
 - [x] P1 · NOAA Q1–Q3 implemented: [timing and evidence](NOAA_IMPLEMENTATION_PLAN.md#q1q3-execution-log). Q1: 1 min 11 s vs 45 min target; Q2: 1 min 27 s vs 37.5 min; Q3: 3 min 37 s vs 52.5 min. Subtotal 6 min 15 s vs 135 min. Both coastal stations show dated, attributed observations with units, datum and quality. Focused checks: 22 Python/browser and 31 Node tests pass.
 - [x] NOAA final regression/documentation close-out: 15:50:40–15:56:32 UTC, 5 min 52 s versus 60 min target (45–75 min allowance). Total Q1–Q3 release: 12 min 07 s versus 150–240 min estimate. Both Python versions pass 370 tests; 31 Node tests, both replays and live adapter/local endpoint checks pass. One class per new Python file verified.
 - [ ] Confirm the new NOAA changes in GitHub CI after publication; current verification is local.
-- [ ] NOAA tide predictions remain a later increment under the full N1 plan.
+- [x] NOAA Q4 tide predictions complete for both counties: 16:02:14–16:15:55 UTC on December 20, 2026; **13 min 41 s actual vs 45–60 min ETA**, 38 min 49 s under the 52 min 30 s target. Independent prediction API/cache, bilingual high/low tide popups and mobile sizing delivered. Both Python versions pass 391 tests; 33 Node tests and both replays pass. [Execution log](NOAA_IMPLEMENTATION_PLAN.md#q4-execution-log)
 - [ ] P2 · USGS Water Data, 4–6 h: verify local gauges, then implement observations, map display, tests and documentation. Cumulative effort after P1: 7–11 h.
 - [ ] P3 · NASA FIRMS, 3–5 h: verify access and coverage, then implement satellite detections under Fire with tests and documentation. Cumulative effort: 10–16 h.
 
 Estimates include a 30–60 minute source check for each integration. NWS alerts and FEMA risk zones are already integrated. [Priority rationale and assumptions](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion)
+
+- [x] Move NOAA into its own Water sub-item, off by default and independent of coastal warnings. Selecting it loads both counties directly without a searched board; shared links preserve the filter. Verified: 62 map browser checks, 13 street-map checks and 33 Node tests pass; final board-cache checks pass on desktop/mobile.
 
 ## CI maintenance
 

@@ -274,3 +274,7 @@ body.ff { min-height: 100vh; }
 /* NOAA stations: neutral coastal measurements, independent of warning severity. */
 .noaa-water-pin { color: #fff; background: #086b83; border: 2px solid #fff; border-radius: 50%; text-align: center; font: bold 20px/20px system-ui; box-shadow: 0 1px 4px #0007; }
 .noaa-water-detail p { margin: .4rem 0; }
+.noaa-tides { border-top: 1px solid #8886; margin-top: .7rem; padding-top: .3rem; }
+.noaa-tides h4 { margin: .4rem 0; }
+.noaa-tides ul { padding-left: 1.1rem; }
+.noaa-tides li { margin-bottom: .4rem; }

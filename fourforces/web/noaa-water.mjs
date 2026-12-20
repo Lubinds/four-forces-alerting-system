@@ -1,4 +1,4 @@
-// NOAA station points share the Coastal flooding & storm surge topic.
+// NOAA station points are an opt-in Water sub-item, separate from searched topics.
 const TEXT = {
   en: { title: "NOAA coastal water levels", loading: "Loading NOAA observations…",
     note: "Measurement at this coastal station; not street flood depth.", source: "Open NOAA station", unavailable: "Observation unavailable" },
@@ -14,6 +14,80 @@ const LABELS = {
     observed: "Nivel observado", time: "Observado", retrieved: "Consultado", preliminary: "Preliminar", verified: "Verificado",
     flags: "Indicadores de calidad de NOAA", flagged: "NOAA incluye indicadores de calidad; consulte la fuente.", failed: "La última actualización falló.", datum: "MLLW: bajamar media inferior; referencia de la estación." },
 };
+
+const TIDES = {
+  en: { title: "Upcoming tide predictions", high: "High tide", low: "Low tide", loading: "Loading tide predictions…",
+    ok: "Astronomical tide predictions", stale: "Predictions outdated / refresh failed", empty: "No upcoming tides returned",
+    unavailable: "Tide predictions unavailable", through: "Coverage through", retrieved: "Predictions retrieved",
+    note: "Predicted tides are not observations. Weather and storm surge can change actual water levels.", link: "NOAA tide predictions" },
+  es: { title: "Próximas mareas previstas", high: "Pleamar", low: "Bajamar", loading: "Cargando predicciones de mareas…",
+    ok: "Predicciones de mareas astronómicas", stale: "Predicciones desactualizadas / actualización fallida", empty: "Sin próximas mareas en la respuesta",
+    unavailable: "Predicciones de mareas no disponibles", through: "Cobertura hasta", retrieved: "Predicciones consultadas",
+    note: "Las mareas previstas no son observaciones. El tiempo y la marejada pueden cambiar el nivel real del agua.", link: "Predicciones de mareas de NOAA" },
+};
+
+export function predictionView(data, now = Date.now(), stationId) {
+  if (data === undefined) return { status: "loading", events: [] };
+  const bad = { status: "unavailable", events: [] };
+  if (!data || !["ok", "stale", "empty"].includes(data.status) || data.units !== "m" || data.datum !== "MLLW" ||
+      (stationId && data.stationId !== stationId) || !Array.isArray(data.events)) return bad;
+  const retrieved = Date.parse(data.retrievedAt), through = Date.parse(data.validThrough), start = Date.parse(data.startsAt);
+  const age = now - retrieved;
+  if (![retrieved, through, start].every(Number.isFinite) || age < -300000 || age > 6 * 3600000 || through <= now || start > now || through <= start) return bad;
+  if (data.events.some((event) => !Number.isFinite(event.value) || !["high", "low"].includes(event.type) ||
+      !Number.isFinite(Date.parse(event.at)) || Date.parse(event.at) < start || Date.parse(event.at) > through)) return bad;
+  const events = data.events.filter((event) => Date.parse(event.at) > now).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return { status: data.status === "stale" || data.refreshFailed || age > 3600000 ? "stale" : events.length ? "ok" : "empty", events };
+}
+
+function tideDetails(doc, station, lang) {
+  const t = TIDES[lang] ?? TIDES.en;
+  const data = station.predictions;
+  const view = predictionView(data, Date.now(), station.id);
+  const section = doc.createElement("section");
+  section.className = "noaa-tides";
+  const title = doc.createElement("h4");
+  title.textContent = t.title;
+  const status = doc.createElement("p");
+  status.textContent = t[view.status];
+  section.append(title, status);
+  if (["ok", "stale", "empty"].includes(view.status)) {
+    const list = doc.createElement("ul");
+    for (const event of view.events) {
+      const item = doc.createElement("li");
+      item.append(`${t[event.type]} · ${event.value.toFixed(3)} m · MLLW · `, tideTime(doc, event.at, lang));
+      list.append(item);
+    }
+    if (!view.events.length && view.status === "stale") {
+      const empty = doc.createElement("li");
+      empty.textContent = t.empty;
+      list.append(empty);
+    }
+    section.append(list);
+    for (const [label, value] of [[t.through, data.validThrough], [t.retrieved, data.retrievedAt]]) {
+      const line = doc.createElement("p");
+      line.append(`${label}: `, tideTime(doc, value, lang));
+      section.append(line);
+    }
+  }
+  const note = doc.createElement("p");
+  note.textContent = t.note;
+  const link = doc.createElement("a");
+  link.href = `https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${station.id}`;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = t.link;
+  section.append(note, link);
+  return section;
+}
+
+function tideTime(doc, value, lang) {
+  const time = doc.createElement("time");
+  time.dateTime = value;
+  time.dataset.source = "prediction";
+  time.textContent = `${new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }).format(new Date(value))} · America/New_York`;
+  return time;
+}
 
 export function observationState(station, now = Date.now()) {
   const observation = station.observation;
@@ -61,6 +135,7 @@ export function noaaDetails(doc, station, lang) {
       if (!value || !Number.isFinite(Date.parse(value))) continue;
       const line = doc.createElement("p");
       const time = doc.createElement("time");
+      time.dataset.source = "observation";
       time.dateTime = value;
       time.textContent = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }).format(new Date(value));
       line.append(`${label}: `, time, " · America/New_York");
@@ -75,7 +150,7 @@ export function noaaDetails(doc, station, lang) {
     failed.textContent = labels.failed;
     box.append(failed);
   }
-  box.append(note, link);
+  box.append(note, link, tideDetails(doc, station, lang));
   return box;
 }
 
@@ -85,7 +160,8 @@ export function noaaStatus(data, lang) {
   const labels = LABELS[lang] ?? LABELS.en;
   return [t.title, ...["miami-dade", "broward"].map((county) => {
     const station = data.stations.find((item) => item.county === county);
-    return `${county === "broward" ? "Broward" : "Miami-Dade"}: ${labels[station ? observationState(station) : "unavailable"]}`;
+    const tideState = station ? predictionView(station.predictions, Date.now(), station.id).status : "unavailable";
+    return `${county === "broward" ? "Broward" : "Miami-Dade"}: ${labels[station ? observationState(station) : "unavailable"]} / ${TIDES[lang]?.[tideState] ?? TIDES.en[tideState]}`;
   })].join(" · ");
 }
 
@@ -93,15 +169,26 @@ export function createNoaaOverlay(L, map, popup) {
   const group = L.layerGroup();
   const icon = L.divIcon({ className: "noaa-water-pin", html: '<span aria-hidden="true">≈</span>',
     iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10] });
+  const markers = new Map(), current = new Map();
   let drawn = "";
   return (data, { visible, lang }) => {
     if (!visible || !data) { group.remove(); return; }
-    const key = JSON.stringify([lang, data, data.stations.map((station) => observationState(station))]);
+    const key = JSON.stringify([lang, data, data.stations.map((station) => [observationState(station), predictionView(station.predictions)])]);
     if (key !== drawn) {
-      group.clearLayers();
+      const ids = new Set(data.stations.map((station) => station.id));
+      for (const [id, marker] of markers) {
+        if (!ids.has(id)) { group.removeLayer(marker); markers.delete(id); current.delete(id); }
+      }
       for (const station of data.stations) {
-        L.marker([station.lat, station.lon], { icon, title: `NOAA · ${station.name}`, alt: `NOAA · ${station.name}`, keyboard: true })
-          .bindPopup(() => popup(station), { autoPan: false }).addTo(group);
+        current.set(station.id, station);
+        if (!markers.has(station.id)) {
+          markers.set(station.id, L.marker([station.lat, station.lon], { icon, title: `NOAA · ${station.name}`, alt: `NOAA · ${station.name}`, keyboard: true })
+            .bindPopup(() => popup(current.get(station.id)), { autoPan: true, autoPanPadding: [10, 10],
+              maxWidth: Math.max(120, Math.min(300, map.getSize().x - 70)),
+              maxHeight: Math.max(80, Math.min(320, map.getSize().y - 65)) }).addTo(group));
+        } else if (markers.get(station.id).isPopupOpen()) {
+          markers.get(station.id).setPopupContent(popup(station));
+        }
       }
       drawn = key;
     }

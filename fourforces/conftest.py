@@ -79,6 +79,20 @@ def no_live_noaa_water(monkeypatch):
     return calls
 
 
+@pytest.fixture(autouse=True)
+def no_live_noaa_tides(monkeypatch):
+    from fakes.noaa_water import prediction_response
+
+    calls = []
+
+    def fetch(station, start, end):
+        calls.append(station)
+        return prediction_response(station, start, end)
+
+    monkeypatch.setattr(app, "NOAA_TIDES", app.NoaaPredictionFeed(fetch))
+    return calls
+
+
 @pytest.fixture
 def server(monkeypatch, web_clients):
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-secret-value")

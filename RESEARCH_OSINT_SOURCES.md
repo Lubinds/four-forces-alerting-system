@@ -16,7 +16,7 @@ Reviewed December 19, 2026. Publicly available information can supplement the ex
 |---|---|---|---|
 | [NWS API](https://www.weather.gov/documentation/services-web-api) | GeoJSON, JSON-LD, CAP XML, Atom, depending on endpoint | Warning boundaries and weather observations for both counties; alerts may require zone geometry lookup. | Alerts already integrated. |
 | [FEMA NFHL](https://msc.fema.gov/msccontent/FEMA_Hazard_Products_Direct_Download.pdf) | Downloadable GIS geodatabases; map services provide online access | Effective flood-risk boundaries. Risk maps describe mapped hazard rather than current flood observations. | Already integrated through the existing FEMA adapter. |
-| [NOAA CO-OPS](https://www.tidesandcurrents.noaa.gov/web_services_info.html) | JSON, CSV, XML through the data API | Observed water levels and tide predictions at supported stations. Verify suitable station coverage for each county, datum, units, timestamps and quality flags. | Observed levels implemented in Q1–Q3; predictions remain planned. |
+| [NOAA CO-OPS](https://www.tidesandcurrents.noaa.gov/web_services_info.html) | JSON, CSV, XML through the data API | Observed levels and astronomical high/low tides at Virginia Key and South Port Everglades, with matching units and datum. | Observations and predictions implemented and locally verified in Q1–Q4. |
 | [USGS Water Data](https://api.waterdata.usgs.gov/docs/ogcapi) | GeoJSON through OGC APIs | Sensor measurements and monitoring-location metadata. Verify active local stations and parameters; a gauge reading alone does not establish flooding on a particular street. Higher rate limits require an API key. | Candidate; recommended second investigation. |
 | [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/usfs/api/) | CSV area queries and KML fire-detection footprints | Satellite fire detections for Fire. Filter to the counties and retain detection time, sensor and confidence. Detections do not establish an incident perimeter. | Candidate; requires a MAP_KEY. |
 
@@ -36,9 +36,9 @@ These estimates cover one developer verifying coverage, implementing adapters an
 
 Start with NOAA because it adds measured coastal conditions alongside existing warnings. USGS follows after checking useful local gauges; FIRMS expands Fire coverage. Each new source starts with a 30–60 minute source check included in its estimate. City 311 and crowdsourcing investigations remain separate candidates, with no integration ETA until access and data suitability are established.
 
-NOAA's observed-level portion (Q1–Q3) is now delivered for Virginia Key and South Port Everglades. The 3–5 hour estimate above is the original full-scope baseline including predictions, which remain planned. Actual execution and final verification are tracked separately in the NOAA plan.
+NOAA observations (Q1–Q3) and high/low tide predictions (Q4) are implemented for Virginia Key and South Port Everglades. The 3–5 hour estimate above remains the original full-scope baseline. Actual execution and final verification are tracked separately in the NOAA plan; Q4 has its own 45–60 minute ETA.
 
-The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) splits P1 into seven steps with completion criteria, ETA and actual-time tracking. NOAA Q1–Q3 deliver station pins and latest observed levels; tide predictions remain planned.
+The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) preserves the original P1 steps and records Q1–Q4 delivery and actual time. Predictions are retrieved independently of observations and retain explicit coverage, retrieval and expiry information.
 
 ## Other public-report investigations
 
