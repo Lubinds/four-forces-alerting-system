@@ -46,7 +46,7 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     pins = page.locator(".leaflet-marker-pane .street-report-pin")
     section = page.locator("#street-reports")
 
-    open_layers(page)
+    choose_force(page, "land")
     playwright.expect(page.locator("#street-status")).to_have_text("Off")
     assert not requests and section.is_hidden() and pins.count() == 0
 
@@ -97,14 +97,14 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
 
 
 @pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
-def test_street_layer_hides_outside_water_and_fails_on_its_own(page, monkeypatch, archive, no_live_nws):
-    open_layers(page)
+def test_street_layer_hides_outside_land_and_fails_on_its_own(page, monkeypatch, archive, no_live_nws):
+    choose_force(page, "land")
     page.locator("#street-enabled").check()
     playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
     choose_force(page, "air")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
     playwright.expect(page.locator("#street-reports")).to_be_hidden()
-    choose_force(page, "water")
+    choose_force(page, "land")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(2)
 
     def down():
@@ -115,6 +115,7 @@ def test_street_layer_hides_outside_water_and_fails_on_its_own(page, monkeypatch
     playwright.expect(page.locator("#street-status")).to_have_text("Reports unavailable · No successful update yet")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
     # The NWS notice feed and the other switches keep working.
+    choose_force(page, "water")
     playwright.expect(page.locator("#water-refresh")).to_be_enabled()
     page.locator('[data-layer="flood"]').check()
     assert page.locator('[data-layer="flood"]').is_checked()
@@ -128,7 +129,7 @@ def test_street_layer_reports_partial_street_lookup(page, monkeypatch, archive):
         raise TimeoutError("Census roads down")
 
     monkeypatch.setattr(locations, "_roads", roads_down)
-    open_layers(page)
+    choose_force(page, "land")
     page.locator("#street-enabled").check()
     playwright.expect(page.locator("#street-notes")).to_contain_text("Some street lookups failed")
     playwright.expect(page.locator(".street-report-pin")).to_have_count(0)
@@ -147,6 +148,8 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
     choose_county(page, county)
     if lang == "es":
         page.locator('[data-lang="es"]').click()
+    choose_force(page, "land")
+    page.locator("#map-layers-close").click()
     trigger = page.locator("#map-layers-toggle")
     trigger.focus()
     page.keyboard.press("Enter")
@@ -191,7 +194,7 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
 def test_closure_line_links_only_then_matched_then_down(page, monkeypatch, archive):
     from fakes.closure_notices import closure_notices
 
-    open_layers(page)
+    choose_force(page, "land")
     page.locator("#street-enabled").check()
     playwright.expect(page.locator("#street-report-list")).to_contain_text("Closure status unknown")
     list_links = page.locator("#street-report-list a.street-closure-link[href='https://www.fl511.com/']")
@@ -251,7 +254,7 @@ def test_closure_line_by_county_and_language(page, monkeypatch, archive, web_cli
     monkeypatch.setattr(app, "ROAD_CLOSURES", app.RoadClosureFeed(lambda: closure_notices(now)))
     if lang == "es":
         page.locator('[data-lang="es"]').click()
-    open_layers(page)
+    choose_force(page, "land")
     page.locator("#street-enabled").check()
     pin = page.locator(PIN[county])
     pin.wait_for()

@@ -337,7 +337,7 @@ def test_board_requires_an_element(server, web_clients):
 @pytest.mark.parametrize(("force", "topics"), [
     ("air", {"storms", "smoke"}),
     ("water", {"storms", "coastal_flooding", "boil_water", "beach_water_quality", "rip_currents"}),
-    ("fire", {"heat", "wildfire", "smoke"}),
+    ("fire", {"heat", "wildfire"}),
     ("land", {"power_outages", "road_closures"}),
 ])
 def test_element_limits_board_searches_progress_and_cards(server, force, topics):

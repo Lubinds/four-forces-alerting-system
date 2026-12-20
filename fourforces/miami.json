@@ -481,8 +481,7 @@
     },
     "smoke": {
       "forces": [
-        "air",
-        "fire"
+        "air"
       ],
       "query_terms": "air quality alert smoke advisory PM2.5",
       "official_domains": [

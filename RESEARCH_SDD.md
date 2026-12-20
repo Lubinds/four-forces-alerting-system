@@ -17,7 +17,7 @@ The element filter groups topics by the `forces` array in [miami.json](fourforce
 | Storms | Air, Water | Active tropical storms, wind and tornado notices, flood and surge notices. Preserve the geographic scope of each warning. |
 | Heat | Fire | Observed heat index, forecast peak and effective heat advisories. Clearly distinguish observations from forecasts. |
 | Wildfire | Fire | Dated fire-agency incident updates. Identify a named wildfire or report containment only when the incident source supports it. |
-| Smoke | Air, Fire | Air-quality readings and smoke advisories. Attribute poor air quality to a particular fire only when a source makes that connection. |
+| Smoke | Air | Air-quality readings and smoke advisories. Attribute poor air quality to a particular fire only when a source makes that connection. |
 | Power outages | Land | Utility or emergency-management reports for the requested area. Customer counts and restoration estimates require an attributable update and timestamp. |
 | Road closures | Land | Transportation or local-government notices with road, segment, direction and effective period when available. A news report of flooding supports a flooding report. Closure status requires a closure notice. |
 | Coastal flooding | Water | NWS coastal flood statements, advisories, watches and warnings, storm surge watches and warnings, and reports of king-tide flooding. Preserve the notice type, time window and affected shoreline. |

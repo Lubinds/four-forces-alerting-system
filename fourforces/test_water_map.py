@@ -94,7 +94,7 @@ def choose_county(page, county):
     reset = page.locator("#reset-area")
     if reset.is_visible():
         reset.click()
-    playwright.expect(page.locator("#map-scope")).to_have_text(COUNTY_NAME[county])
+    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
 
 
 @pytest.mark.parametrize(("page", "county", "county_name"), [
@@ -124,7 +124,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     page.keyboard.press("Enter")
     # One map shows both counties; the chosen county still scopes searches.
     playwright.expect(panel.locator("#map-layers-county")).to_have_text("Miami-Dade · Broward")
-    playwright.expect(page.locator("#map-scope")).to_have_text(county_name)
+    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
     playwright.expect(panel.get_by_role("switch")).to_have_count(0)
     assert page.locator("#force").input_value() == "air"
 
@@ -144,7 +144,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     playwright.expect(water).to_be_focused()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
-    playwright.expect(panel.get_by_role("switch")).to_have_count(3)
+    playwright.expect(panel.get_by_role("switch")).to_have_count(2)
     flood = panel.get_by_role("switch", name="Floods and flash floods")
     playwright.expect(flood).to_be_focused()  # The first switch the Water choice revealed.
     assert panel.evaluate("""el => {
@@ -169,7 +169,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     playwright.expect(page.get_by_role("button", name="Capas", exact=True)).to_be_visible()
     open_layers(page)
     playwright.expect(panel.get_by_role("switch", name="Inundaciones y crecidas repentinas")).to_be_checked()
-    # Four switches can exceed the phone-width panel; it scrolls, so the last one stays reachable.
+    choose_force(page, "land")
     panel.locator("#street-enabled").scroll_into_view_if_needed()
     assert panel.evaluate("""el => {
       const lastSwitch = el.querySelector('#street-label').getBoundingClientRect();
@@ -196,7 +196,7 @@ def test_a13_one_map_markers_choose_county_and_area(page):
     assert page.locator("#area").input_value() == "doral" and "county=miami-dade" in page.url
     page.locator("#reset-area").click()
     assert page.locator("#area").input_value() == ""
-    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade County")
+    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
 
 
 @pytest.mark.parametrize(("page", "old_county", "kind", "new_county", "new_name"), [
@@ -300,7 +300,7 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     monkeypatch.setattr(app, "flood_zones", zones)
     monkeypatch.setattr(app, "firm_panels", panels)
     page.wait_for_function("() => testMap.getZoom() === 12")
-    page.evaluate("() => testMap.setView([25.8195, -80.3553], 14, {animate:false})")
+    page.evaluate("() => testMap.setView([25.811, -80.363], 14, {animate:false})")
     assert calls == []
     open_layers(page)
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
@@ -308,7 +308,7 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     path = page.locator(".leaflet-fema-pane path.fema-zone")
     playwright.expect(path).to_have_count(1)
     assert {county for county, _ in calls} == {"miami-dade", "broward"}
-    assert calls[-1][1][0] < -80.3553 < calls[-1][1][2]
+    assert calls[-1][1][0] < -80.363 < calls[-1][1][2]
     path.press("Enter")
     popup = page.locator(".leaflet-popup-content")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", "2009-09-11")
@@ -348,6 +348,37 @@ def test_force_preview_hides_initial_fema_layer(page, force):
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_county_wide_brief_fetches_both_counties(page, web_clients):
+    page.locator("#reset-area").click()
+    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
+    page.locator("#go").click()
+    result = page.locator("#result")
+    playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
+    playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
+    queries = [call["query"] for call in web_clients[0].calls]
+    assert any("Miami-Dade County" in query for query in queries)
+    assert any("Broward County" in query for query in queries)
+
+
+@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
+def test_county_wide_brief_keeps_success_if_one_county_fails(page, monkeypatch):
+    run_brief = app.Handler.run_brief
+
+    def fail_broward(handler, query, emit):
+        if query.get("county") == "broward":
+            raise ValueError("Broward test outage")
+        return run_brief(handler, query, emit)
+
+    monkeypatch.setattr(app.Handler, "run_brief", fail_broward)
+    page.locator("#reset-area").click()
+    page.locator("#go").click()
+    result = page.locator("#result")
+    playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
+    playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
+    playwright.expect(result).to_contain_text("Broward test outage")
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     assert page.locator("#topic").is_hidden()
     size = page.locator("#map").bounding_box()
@@ -358,7 +389,7 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     playwright.expect(choices).to_have_text(["Storms", "Smoke"])
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "true")
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
-    assert page.locator('[data-force="fire"] .force-topic').count() == 3
+    assert page.locator('[data-force="fire"] .force-topic').count() == 2
     choices.nth(1).click()
     assert page.locator("#topic").input_value() == "smoke"
     playwright.expect(page.locator("#selected-topics")).to_contain_text("smoke")
@@ -622,7 +653,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     playwright.expect(legend.locator("summary")).to_have_text("Flood map legend")
     # One merged set of A and V rows, the same blues at every zoom; nothing else.
     playwright.expect(legend.locator("[data-legend=zones] li")).to_have_text(
-        ["A zones · Special flood hazard", "V zones · Coastal high hazard"])
+        ["A family · Special flood hazard", "V family · Coastal high hazard"])
     for gone in ("Open water", "Unmapped", "Unknown", "Moderate", "County view", "Zoomed in"):
         playwright.expect(legend).not_to_contain_text(gone)
     assert legend.locator("[data-legend=warnings] li").count() == 2
@@ -646,7 +677,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     # Leaflet leaves an outgoing popup in the DOM during its fade-out.
     playwright.expect(page.locator(".leaflet-popup")).to_have_count(1)
     popup = page.locator(".leaflet-popup-content").filter(has_text="FEMA zone AE")
-    playwright.expect(popup).to_contain_text("A zones · Special flood hazard")
+    playwright.expect(popup).to_contain_text("A family · Special flood hazard")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
     playwright.expect(popup).to_contain_text(panel)
 
@@ -656,7 +687,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     playwright.expect(legend).not_to_contain_text("Agua abierta")
     coastal_outline.press("Enter")
     popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA VE")
-    playwright.expect(popup).to_contain_text("Zonas V · Peligro costero alto")
+    playwright.expect(popup).to_contain_text("Familia V · Peligro costero alto")
     playwright.expect(popup).to_contain_text("Fecha de vigencia del panel")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", effective)
     page.locator(".leaflet-popup").filter(has_text="Zona FEMA VE").locator(".leaflet-popup-close-button").click()

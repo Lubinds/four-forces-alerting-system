@@ -44,6 +44,7 @@ const UI = {
     invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
     map_hint: "Selecciona un punto del mapa para consultar esa zona.",
     map_county_hint: "Las consultas cubren todo el condado seleccionado.",
+    bothCounties: "Miami-Dade y Broward", countySearchHint: "Las consultas cubren ambos condados. Selecciona un punto para consultar esa zona.",
   },
   en: {
     area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
@@ -72,6 +73,7 @@ const UI = {
     invalidLink: "This link does not match a supported county, area or filter.",
     map_hint: "Select a map marker to search that area.",
     map_county_hint: "Searches cover the selected county.",
+    bothCounties: "Miami-Dade and Broward", countySearchHint: "Searches cover both counties. Select a map marker to search that area.",
   },
 };
 
@@ -218,7 +220,8 @@ const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
-// Street reports load only while the switch is on in Water, separately from
+const inLand = () => $("#force").value === "land";
+// Street reports load only while the switch is on in Land, separately from
 // the NWS notices, FEMA zones and the brief. They never start a search.
 const streetFeed = { visible: false, status: "off", data: null, failed: false, pending: false, generation: 0, closures: null,
   refreshAt: 0, timer: null, stopExpiry: () => {} };
@@ -322,6 +325,7 @@ function updateLayerPreview() {
 function renderWaterLayers() {
   const panel = $("#water-layers");
   panel.hidden = $("#water-notices").hidden = !inWater();
+  $("#land-layers").hidden = !inLand();
   $("#map-layers-prompt").hidden = inWater();
   text($("#map-layers-county"), "Miami-Dade · Broward");
   for (const control of panel.querySelectorAll("[data-layer]")) {
@@ -340,18 +344,11 @@ function renderWaterLayers() {
 
 function renderStreetReports() {
   updateLayerPreview();
-  const shown = inWater() && streetFeed.visible &&
-    (!state.selectedTopic || ["storms", "coastal_flooding"].includes(state.selectedTopic));
+  const shown = inLand() && streetFeed.visible;
   $("#street-enabled").checked = streetFeed.visible;
   $("#street-reports").hidden = !shown;
   // Popups are built when opened, so they read the latest closures without redrawing markers.
-  const data = state.selectedTopic && streetFeed.data ? {
-    ...streetFeed.data,
-    reports: streetFeed.data.reports.filter((report) => state.selectedTopic === "coastal_flooding"
-      ? report.event === "Coastal Flood" : report.event !== "Coastal Flood"),
-    unassigned: streetFeed.data.unassigned.filter((report) => state.selectedTopic === "coastal_flooding"
-      ? report.event === "Coastal Flood" : report.event !== "Coastal Flood"),
-  } : streetFeed.data;
+  const data = streetFeed.data;
   MAP.overlays.street?.(data, { visible: shown, lang: state.lang });
   const status = streetStatus({ ...streetFeed, data }, state.lang, "Miami-Dade · Broward");
   text($("#street-status"), status.summary);
@@ -383,7 +380,7 @@ function closuresFor(report) {
 function scheduleStreetReports() {
   clearTimeout(streetFeed.timer);
   streetFeed.stopExpiry();
-  if (!inWater() || !streetFeed.visible) return;
+  if (!inLand() || !streetFeed.visible) return;
   streetFeed.stopExpiry = watchExpiry(streetFeed.data, renderStreetReports);
   if (!streetFeed.pending) {
     streetFeed.timer = setTimeout(refreshStreetReports, Math.max(0, streetFeed.refreshAt - Date.now()));
@@ -391,7 +388,7 @@ function scheduleStreetReports() {
 }
 
 async function refreshStreetReports() {
-  if (!state.validLink || !inWater() || !streetFeed.visible || streetFeed.pending) return;
+  if (!state.validLink || !inLand() || !streetFeed.visible || streetFeed.pending) return;
   streetFeed.pending = true;
   const generation = streetFeed.generation;
   if (!streetFeed.data) streetFeed.status = "loading";
@@ -504,7 +501,7 @@ function syncWaterFeed() {
   }
   if (inWater() && !waterFeed.pending && Date.now() >= waterFeed.refreshAt) void refreshWarnings();
   scheduleWarnings();
-  if (inWater() && streetFeed.visible && Date.now() >= streetFeed.refreshAt) void refreshStreetReports();
+  if (inLand() && streetFeed.visible && Date.now() >= streetFeed.refreshAt) void refreshStreetReports();
   else scheduleStreetReports();
 }
 
@@ -641,8 +638,8 @@ function tooltip(area, status) {
 function refreshMap({ move = false, animate = true } = {}) {
   const selected = $("#area").value, force = $("#force").value;
   const area = countyView().areas.find((item) => item.id === selected);
-  text($("#map-scope"), area ? `${area.name} · ${countyView().name}` : countyView().name);
-  text($("#map-hint"), UI[state.lang][countyView().areas.length ? "map_hint" : "map_county_hint"]);
+  text($("#map-scope"), area ? `${area.name} · ${countyView().name}` : UI[state.lang].bothCounties);
+  text($("#map-hint"), UI[state.lang][area ? "map_hint" : "countySearchHint"]);
   $("#reset-area").hidden = !area;
   if (!MAP.view) return;
   for (const [county, data] of Object.entries(state.config.counties)) for (const area of data.areas) {
@@ -783,6 +780,38 @@ function render({ html, data }) {
   markResult(state.result.area, data);
 }
 
+function renderCountyBriefs(results) {
+  const result = $("#result");
+  const first = results.find((entry) => entry.value)?.value;
+  state.result = { area: "", data: first.data };
+  result.classList.remove("show");
+  result.replaceChildren();
+  for (const entry of results) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h2");
+    heading.textContent = state.config.counties[entry.county].name;
+    section.append(heading);
+    if (entry.value) {
+      const content = document.createElement("div");
+      content.innerHTML = entry.value.html;
+      for (const node of content.querySelectorAll("[id]")) node.id = `${entry.county}-${node.id}`;
+      for (const link of content.querySelectorAll('a[href^="#"]')) {
+        link.setAttribute("href", `#${entry.county}-${link.getAttribute("href").slice(1)}`);
+      }
+      section.append(content);
+    } else {
+      const message = document.createElement("p");
+      message.className = "error";
+      message.textContent = `${UI[state.lang].error}: ${entry.error}`;
+      section.append(message);
+    }
+    result.append(section);
+  }
+  filterResult();
+  void result.offsetWidth;
+  result.classList.add("show");
+}
+
 function filterResult() {
   const result = $("#result"), last = state.result, force = $("#force").value;
   const topics = new Set(state.selectedTopic ? [state.selectedTopic] : [...$("#topic").options].map((o) => o.value));
@@ -830,6 +859,20 @@ async function runSearch(kind, query, handlers) {
   resetProgress(kind);
   if (kind === "brief") startStep("search");
   try {
+    if (kind === "brief" && !query.area && params.get("demo") !== "1") {
+      const counties = Object.keys(state.config.counties);
+      const settled = await Promise.allSettled(counties.map((county) =>
+        request("/api/brief", { ...query, county }, handlers, search.signal)));
+      if (search.signal.aborted) return;
+      const results = settled.map((answer, index) => ({ county: counties[index],
+        value: answer.status === "fulfilled" ? answer.value : null,
+        error: answer.status === "rejected" ? answer.reason.message : "" }));
+      const first = results.find((entry) => entry.value)?.value;
+      if (!first) throw new Error(results.map((entry) => `${state.config.counties[entry.county].name}: ${entry.error}`).join(" · "));
+      finishSteps(first.data);
+      renderCountyBriefs(results);
+      return first;
+    }
     const res = await request(`/api/${kind}`, query, handlers, search.signal);
     if (search.signal.aborted) return;
     if (kind === "brief") finishSteps(res.data);
@@ -1012,15 +1055,17 @@ async function start() {
   }));
   initMap();
   initLayerControl();
-  $("#water-layers").addEventListener("change", (event) => {
+  $("#land-layers").addEventListener("change", (event) => {
     const control = event.target;
     if (control.id === "street-enabled") {
       streetFeed.visible = control.checked;
       if (!control.checked) resetStreetReports();
       renderStreetReports();
       syncWaterFeed();
-      return;
     }
+  });
+  $("#water-layers").addEventListener("change", (event) => {
+    const control = event.target;
     if (!Object.hasOwn(waterLayers, control.dataset.layer)) return;
     waterLayers[control.dataset.layer].visible = control.checked;
     renderWaterLayers();
