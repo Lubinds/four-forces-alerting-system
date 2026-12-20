@@ -560,7 +560,7 @@ def test_high_risk_flood_zones_start_on_and_hide_when_selecting_layers_or_elemen
     playwright.expect(overview).to_have_count(4)
     page.locator('[data-lang="es"]').click()
     playwright.expect(status).to_contain_text("mayores zonas")
-    assert not tavily.calls and not claude.calls
+    assert_layers_only_load_boards(page)  # Choosing Air loaded its board, nothing else.
 
 
 @pytest.mark.parametrize(("page", "county", "lon", "lat"), [

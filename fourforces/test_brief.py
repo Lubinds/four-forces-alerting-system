@@ -1076,7 +1076,7 @@ def test_nws_alert_becomes_official_evidence_even_when_tavily_finds_nothing():
 def test_nws_ids_follow_tavily_sources():
     case = CASES["A1_storm_geography"]
     data = ff.brief("storms", "doral", "en", tavily_client=FakeTavily(tavily_results(case)),
-                    claude_client=FakeClaude(claude_output(case)), nws_client=lambda s, c: [nws_alert("Flood Watch")])
+                    claude_client=FakeClaude(claude_output(case)), nws_client=lambda s, c: [nws_alert("Tornado Warning")])
     assert [s["id"] for s in data["sources"] if s["kind"] != "lookup"] == ["S1", "S2"]
     assert data["sources"][1]["publisher"] == "weather.gov"
 

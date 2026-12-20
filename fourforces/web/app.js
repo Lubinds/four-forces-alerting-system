@@ -151,12 +151,12 @@ function fillMenus() {
       topicButton.textContent = text.charAt(0).toLocaleUpperCase(state.lang) + text.slice(1);
       topicButton.addEventListener("click", () => {
         hideFemaZones();
+        // Choose the topic before the element, so the whole element's layers never load in between.
+        state.selectedTopic = item.id;
         if (force.value !== value) {
-          state.selectedTopic = null;
           force.value = value;
           force.dispatchEvent(new Event("change"));
         }
-        state.selectedTopic = item.id;
         $("#topic").value = item.id;
         $("#topic").dispatchEvent(new Event("change"));
         void loadElementBoard(); // Searches only when the element's board isn't loaded yet.

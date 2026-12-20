@@ -405,7 +405,7 @@
       "forces": [
         "air"
       ],
-      "query_terms": "tropical storm hurricane flood warning tornado warning storm surge",
+      "query_terms": "tropical storm hurricane tornado warning severe thunderstorm high wind",
       "official_domains": [
         "weather.gov",
         "forecast.weather.gov",

@@ -57,7 +57,7 @@ def test_county_keeps_full_features_and_briefs_keep_point_and_limit(monkeypatch,
     props = real_fetch_nws({"lat": 25.8195, "lon": -80.3553}, CITY["county"]["name"])
     assert queries == [{"area": ["FL"]}, {"point": ["25.8195,-80.3553"]}]
     assert props == [item["properties"] for item in features]
-    sources = brief.nws_sources(CITY, "storms", props, now=NOW, first_id=1)
+    sources = brief.nws_sources(CITY, "rain_flooding", props, now=NOW, first_id=1)
     assert len(sources) == 5
 
 
@@ -91,10 +91,10 @@ def test_a13_county_briefs_and_warning_feed_keep_shared_notice_scope(
     remote = feature(4, areaDesc="Neighboring warning area", geocode={"SAME": [other_code]})
     serve(monkeypatch, {"features": [regional, local_zone, local, remote]})
     city = brief.load_county(county)
-    scope = brief.resolve_scope(city, "storms", None, "en")
+    scope = brief.resolve_scope(city, "rain_flooding", None, "en")
     raw = real_fetch_nws(scope, city["county"]["name"])
     assert raw == [item["properties"] for item in (regional, local_zone, local)]
-    sources = brief.nws_sources(city, "storms", raw, now=NOW, first_id=1)
+    sources = brief.nws_sources(city, "rain_flooding", raw, now=NOW, first_id=1)
     snapshot = brief.fetch_county_flood_alerts(city, now=NOW)
     assert [source.scope for source in sources] == [notice["area"] for notice in snapshot["notices"]]
     assert sources[0].scope == regional["properties"]["areaDesc"]
