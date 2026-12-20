@@ -21,7 +21,9 @@
     ],
     "nws_same_code": "012011",
     "nws_county_zone": "FLC011",
-    "nws_forecast_zones": ["FLZ172"]
+    "nws_forecast_zones": [
+      "FLZ172"
+    ]
   },
   "neighborhoods": [
     {
@@ -383,6 +385,12 @@
           "title": "FDOT Broward construction lane closures",
           "url": "https://d4fdot.com/project-category/broward-county/?project_type=lane-closures"
         }
+      ]
+    },
+    "street_flooding": {
+      "official_domains": [
+        "weather.gov",
+        "broward.org"
       ]
     },
     "coastal_flooding": {

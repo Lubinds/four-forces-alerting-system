@@ -1,5 +1,6 @@
 """Map browser checks. Run with Chrome and uv run --group browser pytest -q fourforces/test_water_map.py."""
 
+import re
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -94,7 +95,7 @@ def choose_county(page, county):
     reset = page.locator("#reset-area")
     if reset.is_visible():
         reset.click()
-    playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
+    playwright.expect(page.locator("#map-scope")).to_have_text(re.compile(r"^Miami-Dade (and|y) Broward$"))
 
 
 @pytest.mark.parametrize(("page", "county", "county_name"), [
@@ -694,8 +695,8 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     legend.scroll_into_view_if_needed()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-    open_layers(page)
-    page.evaluate("() => document.querySelector('#fema-enabled').click()")
+    open_layers(page)  # Opening Layers hides the FEMA zones.
+    playwright.expect(page.locator("#fema-enabled")).not_to_be_checked()
     playwright.expect(legend).to_be_hidden()
     playwright.expect(known_outline).to_have_count(0)
     playwright.expect(flood_outline).to_have_count(1)
@@ -705,6 +706,20 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     playwright.expect(flood_outline).to_have_count(0)
     playwright.expect(known_outline).to_have_count(1)
     assert all(not client.calls for client in web_clients)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_more_panel_lists_each_elements_topics_on_one_line(page):
+    page.locator("#map-layers-toggle").click()
+    page.locator("#map-layers-more").click()
+    expected = {"air": ["Storms", "Smoke"], "fire": ["Heat", "Wildfire"],
+                "land": ["Power outage", "Road closure", "Street flood"]}
+    for force, topics in expected.items():
+        playwright.expect(page.locator(f'#layer-forces .force-row[data-force="{force}"] .force-topic')).to_have_text(topics)
+    lines = page.evaluate("""() => [...document.querySelectorAll('#layer-forces .force-row')].map(row =>
+        new Set([...row.querySelectorAll('.force-topic')].map(b => b.offsetTop)).size)""")
+    assert lines == [1] * len(lines)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)

@@ -338,7 +338,7 @@ def test_board_requires_an_element(server, web_clients):
     ("air", {"storms", "smoke"}),
     ("water", {"storms", "coastal_flooding", "boil_water", "beach_water_quality", "rip_currents"}),
     ("fire", {"heat", "wildfire"}),
-    ("land", {"power_outages", "road_closures"}),
+    ("land", {"power_outages", "road_closures", "street_flooding"}),
 ])
 def test_element_limits_board_searches_progress_and_cards(server, force, topics):
     stream = events(get(f"{server}/api/board?area=doral&lang=es&force={force}")[2])

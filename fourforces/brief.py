@@ -113,6 +113,7 @@ TOPIC_LABELS = {
     "smoke": {"en": "smoke", "es": "humo"},
     "power_outages": {"en": "power outage", "es": "cortes de luz"},
     "road_closures": {"en": "road closure", "es": "cierres de vías"},
+    "street_flooding": {"en": "street flood", "es": "calles inundadas"},
     "coastal_flooding": {"en": "coastal flooding", "es": "inundación costera"},
     "boil_water": {"en": "boil water", "es": "hervir el agua"},
     "beach_water_quality": {"en": "beach water quality", "es": "calidad del agua en playas"},

@@ -541,6 +541,33 @@
       "time_range": "week",
       "freshness_hours": 168
     },
+    "street_flooding": {
+      "forces": [
+        "land"
+      ],
+      "query_terms": "street flooding flooded roads standing water road flooding",
+      "official_domains": [
+        "weather.gov",
+        "miamidade.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "NWS Miami-South Florida",
+          "url": "https://www.weather.gov/mfl/"
+        }
+      ],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "week",
+      "freshness_hours": 48,
+      "nws_events": [
+        "Flood Advisory",
+        "Flood Statement",
+        "Flood Warning",
+        "Flash Flood Statement",
+        "Flash Flood Warning"
+      ]
+    },
     "coastal_flooding": {
       "forces": [
         "water"
