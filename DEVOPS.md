@@ -26,3 +26,7 @@ Both HTML files must be nonempty and contain `FourForces Watch`. To match CI wit
 - Inspect remote failures with `gh run list --workflow ci.yml` and `gh run view <run-id> --log-failed`. Local success does not establish that an unpublished change passed on GitHub.
 
 CI validates the app; it does not deploy it. Start localhost using the [application guide](fourforces/README.md#4-web-app). Keep credentials in `.env` and out of logs and commits.
+
+## Latest local verification
+
+December 20, 2026 UTC: Python 3.11 passed 348 tests in 133.68 seconds; Python 3.13 passed 348 in 138.48 seconds. All 28 Node tests passed. Both saved replays produced nonempty HTML containing the application title. Workflow YAML parsing, the Python matrix check and `git diff --check` passed. These runs used local macOS Chrome; the modified Linux workflow still needs a GitHub run after publication.

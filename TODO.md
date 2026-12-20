@@ -17,6 +17,8 @@
 - [x] Diagnose the latest failed GitHub run: beach-site retrieval preceded invalid-link validation; retain the browser request-isolation fix.
 - [x] Explicitly install Chrome and system dependencies in CI, lock replay dependencies and check both generated HTML titles.
 - [x] Document CI reproduction and troubleshooting in [DEVOPS.md](DEVOPS.md).
+- [x] Verify the final local matrix: 348 Python tests pass on each of 3.11 and 3.13; 28 Node tests and both replay exports pass.
+- [ ] Confirm the updated Linux workflow on GitHub after the changes are published.
 
 ## Flood map roadmap
 
