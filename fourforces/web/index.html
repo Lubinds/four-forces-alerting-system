@@ -71,6 +71,20 @@
               </span>
             </div>
           </div>
+          <div id="fire-layers" role="group" aria-labelledby="map-layers-title" hidden>
+            <div class="water-option" data-layer="heat">
+              <span>
+                <span id="heat-label" data-i18n="heatLayer"></span>
+                <span id="heat-status" class="meta" role="status"></span>
+              </span>
+            </div>
+            <div class="water-option" data-layer="wildfire">
+              <span>
+                <span id="wildfire-label" data-i18n="wildfireLayer"></span>
+                <span id="wildfire-status" class="meta" role="status"></span>
+              </span>
+            </div>
+          </div>
           <div id="land-layers" role="group" aria-labelledby="map-layers-title" hidden>
             <div class="water-option" data-layer="street">
               <span>
@@ -102,7 +116,7 @@
         <button type="button" id="water-refresh" class="secondary" data-i18n="waterRefresh"></button>
       </div>
       <p id="water-feed-status" class="meta" role="status"></p>
-      <p class="meta water-notice-detail" data-i18n="waterHelp"></p>
+      <p id="water-help" class="meta water-notice-detail"></p>
       <ul id="water-notice-list"></ul>
     </section>
     <section id="street-reports" aria-labelledby="street-reports-title" hidden>

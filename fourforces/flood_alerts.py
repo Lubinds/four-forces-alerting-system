@@ -47,11 +47,14 @@ def _references(properties):
                 yield identifier
 
 
+# One map layer per topic: Water's two flood topics and Fire's heat and wildfire topics.
+LAYER_TOPICS = {"flood": "rain_flooding", "coastal": "coastal_flooding", "heat": "heat", "wildfire": "wildfire"}
+
+
 def select_flood_alerts(features: list[dict], topics: dict, *, now: datetime) -> list[dict]:
     """Return current notices and their source geometry for later validation."""
-    # One map layer per Water topic: coastal flooding and storm surge, and rain and flash floods.
-    coastal = set(topics["coastal_flooding"].get("nws_events", ()))
-    allowed = coastal | set(topics["rain_flooding"].get("nws_events", ()))
+    layer_of = {event: layer for layer, topic in LAYER_TOPICS.items() for event in topics[topic].get("nws_events", ())}
+    allowed = set(layer_of)
 
     latest = {}
     withdrawn = set()
@@ -93,7 +96,7 @@ def select_flood_alerts(features: list[dict], topics: dict, *, now: datetime) ->
             "geometry": feature.get("geometry"),
             "properties": {
                 "event": event,
-                "layer": "coastal" if event in coastal else "flood",
+                "layer": layer_of[event],
                 "area": area if isinstance(area, str) else "",
                 "headline": headline if isinstance(headline, str) and headline else event,
                 "endsAt": (ends or active_until).isoformat(),
@@ -149,10 +152,10 @@ def warning_geometry(geometry) -> dict | None:
 
 
 def flood_snapshot(features: list[dict], topics: dict, *, now: datetime) -> dict:
-    """Return two drawable feature collections and every current text notice."""
+    """Return one drawable feature collection per layer and every current text notice."""
     layers = {
         key: {"type": "FeatureCollection", "features": [], "updatedAt": now.isoformat()}
-        for key in ("flood", "coastal")
+        for key in LAYER_TOPICS
     }
     notices = []
     for feature in select_flood_alerts(features, topics, now=now):

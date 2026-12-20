@@ -25,7 +25,8 @@ const UI = {
     mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar",
     waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
-    waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
+    waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
+    fireHelp: "Naranja para avisos de calor y rojo discontinuo para avisos de incendio.", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
     streetReports: "Reportes de inundación en calles", streetTitle: "Reportes de inundación en calles del NWS",
     streetHelp: "Reportes preliminares del NWS de las últimas horas. Solo los cruces de calles verificados aparecen en el mapa; los demás se listan aquí.",
@@ -54,14 +55,15 @@ const UI = {
     mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close",
     waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
-    waterNotices: "NWS flood notices", waterRefresh: "Check notices",
+    waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
+    fireHelp: "Orange marks heat notices. Dashed red marks fire-weather notices.", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
     streetReports: "Street flood reports", streetTitle: "NWS street flood reports",
     streetHelp: "Preliminary NWS reports from the last few hours. Only verified street junctions appear on the map; the rest are listed here.",
    
    
    
-    waterEmpty: "NWS returned no active flood notices for {county}. Local conditions remain uncertain.",
+    waterEmpty: "NWS returned no active notices for {county}. Local conditions remain uncertain.",
     waterPartial: "Incomplete coverage: one county could not be refreshed.",
     waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
     waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
@@ -217,15 +219,20 @@ function updateTopicButtons() {
   }
 }
 
-const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer() };
+const waterLayers = { flood: new WaterLayer(), coastal: new WaterLayer(), heat: new WaterLayer(), wildfire: new WaterLayer() };
 const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
+const inFire = () => $("#force").value === "fire";
+// The NWS notice feed serves Water's and Fire's outline layers.
+const inWarnings = () => inWater() || inFire();
 // Each map layer belongs to one element and is shown by its chips; choosing the whole element shows all its layers.
 const LAYERS = {
   flood: { force: "water", topics: ["rain_flooding"] },
   coastal: { force: "water", topics: ["coastal_flooding"] },
+  heat: { force: "fire", topics: ["heat"] },
+  wildfire: { force: "fire", topics: ["wildfire"] },
   street: { force: "land", topics: ["street_flooding", "road_closures"] },
 };
 const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
@@ -326,19 +333,19 @@ function updateLayerPreview() {
 }
 
 function renderWaterLayers() {
-  const panel = $("#water-layers");
-  panel.hidden = $("#water-notices").hidden = !inWater();
+  $("#water-layers").hidden = !inWater();
+  $("#fire-layers").hidden = !inFire();
+  $("#water-notices").hidden = !inWarnings();
   $("#land-layers").hidden = !inLand();
   text($("#map-layers-county"), "Miami-Dade · Broward");
-  for (const row of panel.querySelectorAll("[data-layer]")) {
-    const id = row.dataset.layer;
-    const layer = waterLayers[id];
-    // Always reconcile the map, including when leaving Water.
+  for (const [id, layer] of Object.entries(waterLayers)) {
+    // Always reconcile the map, including when leaving the element.
     layer.visible = layerSelected(id);
-    row.classList.toggle("layer-on", layer.visible);
-    MAP.overlays[id]?.(layer, !panel.hidden);
+    $(`[data-layer="${id}"]`).classList.toggle("layer-on", layer.visible);
+    MAP.overlays[id]?.(layer, layer.visible);
     text($(`#${id}-status`), layerDescription(layer, state.lang));
   }
+  renderWarningList(); // The notice list shows only the chosen element's notices.
   // Leaving the street layer clears its reports, so choosing it again loads them fresh.
   const street = layerSelected("street");
   if (streetFeed.visible && !street) resetStreetReports();
@@ -459,14 +466,17 @@ function warningDetails(notice, textOnly = false) {
 }
 
 function renderWarningList() {
+  const force = $("#force").value;
+  const notices = waterFeed.notices.filter((notice) => LAYERS[notice.layer]?.force === force);
   const status = { loading: "waterLoading", unavailable: "waterUnavailable", stale: "waterStale", partial: "waterPartial",
-    ok: waterFeed.notices.length ? "waterOk" : "waterEmpty" };
+    ok: notices.length ? "waterOk" : "waterEmpty" };
+  text($("#water-help"), UI[state.lang][force === "fire" ? "fireHelp" : "waterHelp"]);
   text($("#water-feed-status"), UI[state.lang][status[waterFeed.status]].replace("{county}", "Miami-Dade · Broward"));
   $("#water-refresh").disabled = waterFeed.pending;
-  const list = JSON.stringify([state.lang, waterFeed.notices]);
+  const list = JSON.stringify([state.lang, notices]);
   if (waterFeed.renderedList === list) return;
   waterFeed.renderedList = list;
-  $("#water-notice-list").replaceChildren(...waterFeed.notices.map((notice) => {
+  $("#water-notice-list").replaceChildren(...notices.map((notice) => {
     const row = document.createElement("li");
     row.append(warningDetails(notice, !notice.hasGeometry));
     return row;
@@ -492,7 +502,7 @@ function applyWarningSnapshot(snapshot) {
 
 function scheduleWarnings() {
   clearTimeout(waterFeed.timer);
-  if (!inWater()) return;
+  if (!inWarnings()) return;
   const expiry = Math.min(...waterFeed.notices.map((notice) => Date.parse(notice.expiresAt)));
   const due = Math.min(expiry, waterFeed.pending ? Infinity : waterFeed.refreshAt);
   if (Number.isFinite(due)) waterFeed.timer = setTimeout(syncWaterFeed, Math.max(0, due - Date.now()));
@@ -500,17 +510,17 @@ function scheduleWarnings() {
 
 function syncWaterFeed() {
   if (!state.validLink) return;
-  if (inWater() && waterFeed.notices.some((notice) => Date.parse(notice.expiresAt) <= Date.now())) {
+  if (inWarnings() && waterFeed.notices.some((notice) => Date.parse(notice.expiresAt) <= Date.now())) {
     applyWarningSnapshot(waterFeed.snapshot);
   }
-  if (inWater() && !waterFeed.pending && Date.now() >= waterFeed.refreshAt) void refreshWarnings();
+  if (inWarnings() && !waterFeed.pending && Date.now() >= waterFeed.refreshAt) void refreshWarnings();
   scheduleWarnings();
   if (inLand() && streetFeed.visible && Date.now() >= streetFeed.refreshAt) void refreshStreetReports();
   else scheduleStreetReports();
 }
 
 async function refreshWarnings() {
-  if (!state.validLink || !inWater() || waterFeed.pending) return;
+  if (!state.validLink || !inWarnings() || waterFeed.pending) return;
   waterFeed.pending = true;
   const generation = waterFeed.generation;
   if (!waterFeed.snapshot) {

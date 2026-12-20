@@ -42,8 +42,8 @@ export function createWaterOverlay(leaflet, map, id, popup) {
   const group = leaflet.geoJSON(null, {
     pane: "water", className: `water-${id}`,
     weight: 3, fillOpacity: 0.16,
-    color: id === "coastal" ? "#04756f" : "#244ec7",
-    dashArray: id === "coastal" ? "8 6" : null,
+    color: { coastal: "#04756f", heat: "#c2410c", wildfire: "#b91c1c" }[id] ?? "#244ec7",
+    dashArray: { coastal: "8 6", wildfire: "4 4" }[id] ?? null,
     filter: (feature) => ["Polygon", "MultiPolygon"].includes(feature.geometry?.type),
     onEachFeature: (feature, path) => path.bindPopup(() => popup(feature.properties), { autoPan: false }),
   });

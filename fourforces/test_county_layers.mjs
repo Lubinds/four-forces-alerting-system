@@ -22,6 +22,17 @@ test("warning snapshots retain both counties and deduplicate shared alerts", () 
   assert.deepEqual(stale.layers.flood.features.map((x) => x.id), ["new"]);
 });
 
+test("warning snapshots keep Fire's heat and wildfire layers", () => {
+  const fire = { status: "ok", notices: [{ id: "heat" }], layers: {
+    heat: { updatedAt: "2026-12-19T12:00:00Z", features: [{ id: "heat" }] },
+    wildfire: { updatedAt: "2026-12-19T12:00:00Z", features: [] },
+  } };
+  const both = combineWarnings({ "miami-dade": fire, broward: fire });
+  assert.deepEqual(Object.keys(both.layers), ["flood", "coastal", "heat", "wildfire"]);
+  assert.equal(both.layers.heat.features.length, 1);
+  assert.equal(both.layers.wildfire.features.length, 0);
+});
+
 test("street records prefer assigned reports over repeated unassigned records", () => {
   const shared = { sourceIds: [7], locationStatus: "located" };
   const first = { status: "ok", locationStatus: "ok", reports: [], unassigned: [shared],

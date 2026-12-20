@@ -21,7 +21,7 @@ export function combineWarnings(results) {
     for (const notice of data.notices) notices.set(notice.id, notice);
   }
   const layers = {};
-  for (const id of ["flood", "coastal"]) {
+  for (const id of ["flood", "coastal", "heat", "wildfire"]) {
     const features = new Map();
     for (const data of available) {
       for (const feature of data.layers[id]?.features ?? []) features.set(feature.id, feature);

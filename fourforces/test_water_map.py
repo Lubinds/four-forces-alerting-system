@@ -482,6 +482,55 @@ def test_element_board_loads_once_and_chips_filter_it(page, web_clients):
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_fire_chips_show_heat_and_wildfire_outlines_and_notices(page, monkeypatch):
+    from flood_alerts import flood_snapshot
+
+    now = datetime.now(timezone.utc)
+    shape = SAMPLE["flood"]["features"][0]["geometry"]
+
+    def alert(number, event):
+        url = f"https://api.weather.gov/alerts/urn:oid:fire.{number}"
+        return {"type": "Feature", "id": url, "geometry": shape, "properties": {
+            "@id": url, "id": f"urn:oid:fire.{number}", "status": "Actual", "messageType": "Alert", "event": event,
+            "areaDesc": "Inland Miami-Dade County", "headline": event,
+            "sent": now.isoformat(), "expires": (now + timedelta(hours=2)).isoformat()}}
+
+    features = [alert(1, "Heat Advisory"), alert(2, "Red Flag Warning"), alert(3, "Flood Warning")]
+    feed = app.FloodWarningFeed(lambda: flood_snapshot(features, app.CITY["topics"], now=now))
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", feed)
+    monkeypatch.setattr(app, "BROWARD_WARNINGS", feed)
+    heat, wildfire, flood = (page.locator(f".leaflet-water-pane .water-{layer}") for layer in ("heat", "wildfire", "flood"))
+    notices = page.locator("#water-notice-list li")
+
+    # The whole Fire element shows both of its layers and only its own notices.
+    choose_force(page, "fire")
+    page.locator("#map-layers-close").click()
+    page.locator("#water-refresh").click()
+    playwright.expect(heat).to_have_count(1)
+    playwright.expect(wildfire).to_have_count(1)
+    playwright.expect(flood).to_have_count(0)
+    assert wildfire.get_attribute("stroke-dasharray")
+    playwright.expect(notices).to_have_count(2)
+    playwright.expect(page.locator("#water-help")).to_contain_text("Orange marks heat notices")
+    # Each Fire chip shows only its own layer.
+    choose_topic(page, "fire", "heat")
+    playwright.expect(heat).to_have_count(1)
+    playwright.expect(wildfire).to_have_count(0)
+    choose_topic(page, "fire", "wildfire")
+    playwright.expect(heat).to_have_count(0)
+    playwright.expect(wildfire).to_have_count(1)
+    playwright.expect(page.locator('[data-layer="wildfire"]')).to_have_class(LAYER_ON)
+    # Water shows its own outline and notice, never Fire's.
+    choose_force(page, "water")
+    playwright.expect(flood).to_have_count(1)
+    playwright.expect(heat).to_have_count(0)
+    playwright.expect(wildfire).to_have_count(0)
+    playwright.expect(notices).to_have_count(1)
+    playwright.expect(notices).to_contain_text("Flood Warning")
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_water_topic_filters_visible_warning_outlines(page):
     update(page, "flood", SAMPLE["flood"])
     update(page, "coastal", SAMPLE["coastal"])

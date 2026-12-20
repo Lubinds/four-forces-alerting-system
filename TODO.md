@@ -125,6 +125,7 @@ Times measure each coding step through verification. Gaps between steps are excl
 | M4.5 | **Done · S2** · Show only A, V and open water when zoomed in: drop moderate, minimal, undetermined, unmapped and unrecognized zones from the FEMA query and the legend. Repair self-intersecting zones instead of reporting partial coverage. | 20–45 | 30 min | 10 min 21 s |
 | M4.6 | **Done · S2** · One hazard, one chip, one map layer: Storms is wind only under Air; Water gets **Coastal flooding & storm surge** and the new **Rain & flash floods**, each driving its NWS outline layer; **Street flood** under Land drives the report pins. Chips replace the layer switches. Tests updated, not run locally. | 30–60 | 45 min | 4 min 32 s |
 | M4.7 | **Done · S2** · Choosing an element fetches its whole board once; topic chips in More narrow that board locally with no new search, and a chip of another element fetches that element first. Tests updated, not run locally. | 20–45 | 30 min | 2 min 8 s |
+| M4.8 | **Done · S2** · Fire map layer: the Heat and Wildfire chips draw active NWS heat and fire-weather notice areas from the county alert feed, and the notice list shows only the chosen element's notices. Tests updated, not run locally. | 30–60 | 45 min | 1 min 57 s |
 
 - [x] **M4 complete** — A12 passed with overlapping warning and FEMA geometry, unknown and unmapped zones, localized dates and independent switches.
 

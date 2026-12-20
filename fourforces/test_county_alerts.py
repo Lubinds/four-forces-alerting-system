@@ -130,6 +130,15 @@ def test_only_configured_flood_events_are_selected_without_a_cap():
     assert records[8]["properties"]["url"] == features[8]["properties"]["@id"]
 
 
+def test_heat_and_wildfire_notices_get_their_own_layers():
+    events = {"Heat Advisory": "heat", "Extreme Heat Warning": "heat", "Red Flag Warning": "wildfire",
+              "Fire Weather Watch": "wildfire", "Flood Warning": "flood"}
+    features = [feature(i, event=event) for i, event in enumerate(events)]
+    records = select_flood_alerts(features, CITY["topics"], now=NOW)
+    assert {r["properties"]["event"]: r["properties"]["layer"] for r in records} == events
+    assert set(flood_snapshot(features, CITY["topics"], now=NOW)["layers"]) == {"flood", "coastal", "heat", "wildfire"}
+
+
 def test_cancelled_and_superseded_notices_disappear_regardless_of_order():
     cancelled, superseded, test_ref = feature(1), feature(2), feature(3)
     update = feature(4, messageType="Update", references=[{"@id": superseded["id"]}])
