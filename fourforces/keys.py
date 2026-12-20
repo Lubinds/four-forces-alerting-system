@@ -18,6 +18,11 @@ def anthropic() -> str | None:
     return os.getenv("ANTHROPIC_API_KEY") or None
 
 
+def usgs() -> str | None:
+    """Optional USGS/api.data.gov key; only sent in a server-side header."""
+    return os.getenv("USGS_API_KEY") or None
+
+
 def status() -> dict[str, bool]:
     """The only credential information sent to the browser."""
     return {"tavily": bool(tavily()), "anthropic": bool(anthropic())}

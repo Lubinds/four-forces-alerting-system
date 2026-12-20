@@ -1,0 +1,86 @@
+"""USGS is an opt-in direct-data Water sub-item; both counties stay visible."""
+
+import pytest
+
+import app
+from test_water_map import chrome, page, open_layers, choose_topic, choose_force, playwright  # noqa: F401
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_usgs_subitem_is_off_by_default_bilingual_and_never_starts_a_paid_search(page, no_live_usgs_water, web_clients):
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(0)
+    assert no_live_usgs_water == []
+    open_layers(page)
+    chip = page.locator('[data-force="water"] [data-topic="usgs_water"]')
+    playwright.expect(chip).to_have_text("USGS water levels & flow")
+    playwright.expect(chip).to_have_attribute("aria-pressed", "false")
+    chip.click()
+    playwright.expect(chip).to_have_attribute("aria-pressed", "true")
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(2)
+    playwright.expect(page.locator(".noaa-water-pin")).to_have_count(0)
+    playwright.expect(page.locator("#go")).to_be_hidden()
+    assert set(no_live_usgs_water) == {"miami-dade", "broward"}
+    assert web_clients[0].calls == [] and web_clients[1].calls == []
+    page.locator('[title="USGS · C-8 CANAL AT NORTH MIAMI (TEST)"]').press("Enter")
+    popup = page.locator(".leaflet-popup-content").last
+    playwright.expect(popup).to_contain_text("2.64 ft")
+    playwright.expect(popup).to_contain_text("-15.20 ft³/s")
+    playwright.expect(popup).to_contain_text("station's gage zero")
+    playwright.expect(popup).to_contain_text("Provisional")
+    playwright.expect(popup).not_to_contain_text("NAVD88")
+    playwright.expect(popup.locator("time")).to_have_count(3)
+    playwright.expect(popup.locator("a")).to_have_attribute("href", "https://waterdata.usgs.gov/monitoring-location/USGS-02286328/")
+    page.keyboard.press("Escape")
+    page.locator('[data-lang="es"]').click()
+    page.locator('[title="USGS · N. NEW RIVER CANAL (TEST)"]').press("Enter")
+    popup = page.locator(".leaflet-popup-content").last
+    playwright.expect(popup).to_contain_text("Altura del medidor")
+    playwright.expect(popup).to_contain_text("Caudal")
+    playwright.expect(popup).to_contain_text("Respecto al cero de esta estación")
+    page.wait_for_function("""() => {
+      const box = document.querySelector('.leaflet-popup').getBoundingClientRect();
+      const map = document.querySelector('#map').getBoundingClientRect();
+      return box.left >= map.left-2 && box.right <= map.right+2 && box.top >= map.top-2 && box.bottom <= map.bottom+2;
+    }""")
+    page.keyboard.press("Escape")
+    page.reload()
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(2)
+    assert web_clients[0].calls == [] and web_clients[1].calls == []
+    choose_topic(page, "water", "noaa_water")
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(0)
+    playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
+    choose_topic(page, "water", "coastal_flooding")
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(0)
+    playwright.expect(page.locator("#go")).to_be_visible()
+    playwright.expect(page.locator("#result")).to_be_visible()
+    searches = len(web_clients[0].calls)
+    choose_force(page, "water")
+    playwright.expect(page.locator("#result")).to_be_visible()
+    assert len(web_clients[0].calls) == searches
+
+
+@pytest.mark.parametrize("page", [(360, "dark")], indirect=True)
+@pytest.mark.parametrize("failed", ["miami-dade", "broward"])
+def test_usgs_county_outage_keeps_other_countys_station_and_readings(page, monkeypatch, failed):
+    from fakes.usgs_water import snapshot
+
+    def fetch(county, now, metadata):
+        if county == failed:
+            raise OSError("USGS county outage")
+        return snapshot(county, now, metadata)
+
+    monkeypatch.setattr(app, "USGS_WATER", app.UsgsWaterFeed(fetch, authenticated=lambda: False))
+    choose_topic(page, "water", "usgs_water")
+    playwright.expect(page.locator(".usgs-water-pin")).to_have_count(1)
+    playwright.expect(page.locator("#usgs-status")).to_contain_text("unavailable")
+    page.locator(".usgs-water-pin").press("Enter")
+    playwright.expect(page.locator(".leaflet-popup-content").last).to_contain_text("2.64 ft")
+
+
+@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
+def test_invalid_usgs_shared_link_does_not_retrieve_data(page, no_live_usgs_water, web_clients):
+    url = page.url.split("?", 1)[0]
+    page.goto(url + "?force=water&board_topic=usgs_water&county=unknown&lang=en")
+    playwright.expect(page.locator("#result .error")).to_be_visible()
+    assert no_live_usgs_water == []
+    assert web_clients[0].calls == [] and web_clients[1].calls == []

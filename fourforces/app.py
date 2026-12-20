@@ -27,6 +27,7 @@ if __package__:
     from .beach_site_feed import BeachSiteFeed
     from .noaa_water_feed import NoaaWaterFeed
     from .noaa_prediction_feed import NoaaPredictionFeed
+    from .usgs_water_feed import UsgsWaterFeed
     from .boil_water_places import add_boil_water_places
     from .counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from .fema_zones import firm_panels, flood_zones, map_point, viewport
@@ -41,6 +42,7 @@ else:  # uv run fourforces/app.py
     from beach_site_feed import BeachSiteFeed
     from noaa_water_feed import NoaaWaterFeed
     from noaa_prediction_feed import NoaaPredictionFeed
+    from usgs_water_feed import UsgsWaterFeed
     from boil_water_places import add_boil_water_places
     from counties import COUNTY_BOUNDS, DEFAULT_COUNTY, load_county
     from fema_zones import firm_panels, flood_zones, map_point, viewport
@@ -61,6 +63,7 @@ STATIC = {  # Only these files are served.
     "/street-reports.mjs": ("street-reports.mjs", "text/javascript; charset=utf-8"),
     "/beach-sites.mjs": ("beach-sites.mjs", "text/javascript; charset=utf-8"),
     "/noaa-water.mjs": ("noaa-water.mjs", "text/javascript; charset=utf-8"),
+    "/usgs-water.mjs": ("usgs-water.mjs", "text/javascript; charset=utf-8"),
     "/boil-water.mjs": ("boil-water.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
@@ -84,6 +87,7 @@ ROAD_CLOSURES = RoadClosureFeed()
 BEACH_SITES = BeachSiteFeed()  # Florida Healthy Beaches sampling sites, without results.
 NOAA_WATER = NoaaWaterFeed()
 NOAA_TIDES = NoaaPredictionFeed()
+USGS_WATER = UsgsWaterFeed()
 FLOOD_RISK = FloodRiskOverview()  # Default high-risk zones for the county-wide view.
 
 
@@ -182,6 +186,13 @@ class Handler(BaseHTTPRequestHandler):
                 reports = {**reports, **locate_county(reports["reports"], county), "county": county}
             status = 503 if reports["status"] == "unavailable" else 200
             self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/usgs-water":
+            try:
+                county = county_id(query)
+            except ValueError as exc:
+                self.send(400, str(exc).encode(), "text/plain; charset=utf-8")
+                return
+            self.send(200, json.dumps(USGS_WATER.get(county)).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/noaa-tides":
             try:
                 county = county_id(query)

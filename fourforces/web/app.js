@@ -19,6 +19,7 @@ import { femaMap } from "./fema-map.mjs";
 import { boilDetails, boilStatus, createBoilOverlay, mergeBoilPlaces } from "./boil-water.mjs";
 import { beachDetails, beachStatus, combineBeachSites, createBeachOverlay } from "./beach-sites.mjs";
 import { createNoaaOverlay, noaaDetails, noaaStatus } from "./noaa-water.mjs";
+import { createUsgsOverlay, usgsDetails, usgsStatus } from "./usgs-water.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
 
 const UI = {
@@ -32,7 +33,7 @@ const UI = {
     waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje.",
     ripLayer: "Avisos de corrientes de resaca y oleaje",
     beachLayer: "Puntos de muestreo de playas",
-    noaaLayer: "Estaciones costeras de NOAA",
+    noaaLayer: "Estaciones costeras de NOAA", usgsLayer: "Mediciones de agua de USGS",
     boilLayer: "Avisos de agua hervida (aproximado)",
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
     stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
@@ -68,7 +69,7 @@ const UI = {
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices.",
     ripLayer: "Rip current and surf alerts",
     beachLayer: "Beach water sampling sites",
-    noaaLayer: "NOAA coastal stations",
+    noaaLayer: "NOAA coastal stations", usgsLayer: "USGS water measurements",
     boilLayer: "Boil-water notices (approximate)",
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
@@ -100,6 +101,10 @@ const $ = (sel) => document.querySelector(sel);
 // A direct-data map item, separate from topics that generate searched briefs.
 const NOAA_TOPIC = { id: "noaa_water", forces: ["water"], mapOnly: true,
   labels: { en: "NOAA tides & water levels", es: "NOAA: mareas y niveles de agua" } };
+const USGS_TOPIC = { id: "usgs_water", forces: ["water"], mapOnly: true,
+  labels: { en: "USGS water levels & flow", es: "USGS: niveles de agua y caudal" } };
+const MAP_TOPICS = [NOAA_TOPIC, USGS_TOPIC];
+const isMapTopic = (id) => MAP_TOPICS.some((item) => item.id === id);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
   config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null, selectedTopic: null,
@@ -233,7 +238,7 @@ function fillTopics() {
     return group;
   }));
   if ([...topic.options].some((o) => o.value === keepTopic)) topic.value = keepTopic;
-  if (topic.value === NOAA_TOPIC.id && state.selectedTopic !== NOAA_TOPIC.id) topic.selectedIndex = 0;
+  if (isMapTopic(topic.value) && state.selectedTopic !== topic.value) topic.selectedIndex = 0;
   updateTopicButtons();
   renderWaterLayers();
 }
@@ -242,9 +247,9 @@ function updateTopicButtons() {
   for (const button of document.querySelectorAll("#layer-forces .force-topic")) {
     const row = button.closest(".force-row");
     button.setAttribute("aria-pressed", String(row.dataset.force === $("#force").value &&
-      (state.selectedTopic ? button.dataset.topic === state.selectedTopic : button.dataset.topic !== NOAA_TOPIC.id)));
+      (state.selectedTopic ? button.dataset.topic === state.selectedTopic : !isMapTopic(button.dataset.topic))));
   }
-  $("#go").hidden = state.selectedTopic === NOAA_TOPIC.id;
+  $("#go").hidden = isMapTopic(state.selectedTopic);
 }
 
 const waterLayers = Object.fromEntries(["storms", "smoke", "flood", "coastal", "rip", "heat", "wildfire"]
@@ -256,7 +261,7 @@ const inWater = () => $("#force").value === "water";
 const inFire = () => $("#force").value === "fire";
 const inAir = () => $("#force").value === "air";
 // The NWS notice feed serves the outline layers of Air, Water and Fire.
-const inWarnings = () => state.selectedTopic !== NOAA_TOPIC.id && (inAir() || inWater() || inFire());
+const inWarnings = () => !isMapTopic(state.selectedTopic) && (inAir() || inWater() || inFire());
 // Each map layer belongs to one element and is shown by its chips; choosing the whole element shows all its layers.
 const LAYERS = {
   storms: { force: "air", topics: ["storms"] },
@@ -269,10 +274,11 @@ const LAYERS = {
   street: { force: "land", topics: ["street_flooding", "road_closures"] },
   beach: { force: "water", topics: ["beach_water_quality"] },
   boil: { force: "water", topics: ["boil_water"] },
-  noaa: { force: "water", topics: [NOAA_TOPIC.id] },
+  noaa: { force: "water", topics: [NOAA_TOPIC.id], mapOnly: true },
+  usgs: { force: "water", topics: [USGS_TOPIC.id], mapOnly: true },
 };
 const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
-  (id === "noaa" ? state.selectedTopic === NOAA_TOPIC.id :
+  (LAYERS[id].mapOnly ? LAYERS[id].topics.includes(state.selectedTopic) :
     (!state.selectedTopic || LAYERS[id].topics.includes(state.selectedTopic)));
 const inLand = () => $("#force").value === "land";
 // Street reports load only while the switch is on in Land, separately from
@@ -392,7 +398,36 @@ function renderWaterLayers() {
   renderStreetReports();
   renderBeachSites();
   renderNoaaWater();
+  renderUsgsWater();
   renderBoilPlaces();
+}
+
+const usgsFeed = { data: null, pending: false, refreshAt: 0, timer: null };
+
+function renderUsgsWater() {
+  const visible = layerSelected("usgs");
+  const row = $('[data-layer="usgs"]');
+  row.hidden = !visible;
+  row.classList.toggle("layer-on", visible);
+  clearTimeout(usgsFeed.timer);
+  MAP.overlays.usgs?.(usgsFeed.data, { visible, lang: state.lang });
+  text($("#usgs-status"), visible ? usgsStatus(usgsFeed.data, state.lang) : "");
+  if (!visible || !state.linkChecked || !state.validLink || usgsFeed.pending) return;
+  if (Date.now() >= usgsFeed.refreshAt) void loadUsgsWater();
+  else usgsFeed.timer = setTimeout(renderUsgsWater, Math.min(60000, Math.max(1000, usgsFeed.refreshAt - Date.now())));
+}
+
+async function loadUsgsWater() {
+  usgsFeed.pending = true;
+  const results = await countyRequests("usgs-water", (data) => Array.isArray(data?.stations));
+  const stations = Object.values(results).filter(Boolean).flatMap((data) => data.stations.map((station) => ({
+    ...station, retrievedAt: data.retrievedAt, refreshFailed: data.refreshFailed, coverageLimited: data.coverageLimited,
+  })));
+  usgsFeed.data = { stations, counties: results };
+  usgsFeed.pending = false;
+  const dates = Object.values(results).map((data) => Date.parse(data?.nextCheckAt)).filter(Number.isFinite);
+  usgsFeed.refreshAt = Math.max(Date.now() + 1000, dates.length ? Math.min(...dates) : Date.now() + 60000);
+  renderUsgsWater();
 }
 
 const noaaFeed = { data: null, pending: false, refreshAt: 0, timer: null,
@@ -723,6 +758,7 @@ function initMap() {
   MAP.overlays.boil = createBoilOverlay(L, view, (place) => boilDetails(document, place, state.lang));
   MAP.overlays.beach = createBeachOverlay(L, view, (site) => beachDetails(document, site, state.lang));
   MAP.overlays.noaa = createNoaaOverlay(L, view, (station) => noaaDetails(document, station, state.lang));
+  MAP.overlays.usgs = createUsgsOverlay(L, view, (station) => usgsDetails(document, station, state.lang));
   MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, closuresFor(report)));
   MAP.view = view;
   // Remember what opened a popup, so Escape from inside it returns focus there.
@@ -959,12 +995,12 @@ function renderCountyBriefs(results) {
 
 function filterResult() {
   const result = $("#result"), last = state.result, force = $("#force").value;
-  if (state.selectedTopic === NOAA_TOPIC.id) {
+  if (isMapTopic(state.selectedTopic)) {
     result.hidden = true;
     $("#empty").hidden = true;
     return;
   }
-  const topics = new Set(state.selectedTopic ? [state.selectedTopic] : [...$("#topic").options].map((o) => o.value).filter((id) => id !== NOAA_TOPIC.id));
+  const topics = new Set(state.selectedTopic ? [state.selectedTopic] : [...$("#topic").options].map((o) => o.value).filter((id) => !isMapTopic(id)));
   // A full board can be narrowed locally. Don't present a partial board as a complete one.
   const show = last && last.area === $("#area").value && last.data.language === state.lang &&
     (last.data.briefs ? [...topics].every((id) => last.data.briefs[id]) : last.data.topic === $("#topic").value);
@@ -1043,7 +1079,7 @@ async function runSearch(kind, query, handlers) {
 }
 
 function runBrief({ fresh = false } = {}) {
-  if (state.selectedTopic === NOAA_TOPIC.id) return;
+  if (isMapTopic(state.selectedTopic)) return;
   const query = { county: state.county, topic: $("#topic").value, area: $("#area").value, lang: state.lang };
   if (fresh) query.fresh = "1";
   return runSearch("brief", query, {
@@ -1052,7 +1088,7 @@ function runBrief({ fresh = false } = {}) {
 }
 
 function runBoard() {
-  if (!$("#force").value || state.selectedTopic === NOAA_TOPIC.id) return;
+  if (!$("#force").value || isMapTopic(state.selectedTopic)) return;
   // Always the whole element: a chosen topic only narrows the result locally.
   const query = { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value };
   return runSearch("board", query, {
@@ -1205,7 +1241,7 @@ document.addEventListener("keydown", (e) => {
 
 async function start() {
   state.config = await (await fetch("/api/config")).json();
-  state.config.topics.push(NOAA_TOPIC);
+  state.config.topics.push(...MAP_TOPICS);
   const boardTopic = params.get("board_topic");
   if (state.config.topics.some((item) => item.id === boardTopic && item.forces.includes(params.get("force")))) {
     state.selectedTopic = boardTopic;

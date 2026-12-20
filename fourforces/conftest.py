@@ -93,6 +93,21 @@ def no_live_noaa_tides(monkeypatch):
     return calls
 
 
+@pytest.fixture(autouse=True)
+def no_live_usgs_water(monkeypatch):
+    """No CI test reaches USGS; both county snapshots are synthetic."""
+    from fakes.usgs_water import snapshot
+
+    calls = []
+
+    def fetch(county, now, metadata):
+        calls.append(county)
+        return snapshot(county, now, metadata)
+
+    monkeypatch.setattr(app, "USGS_WATER", app.UsgsWaterFeed(fetch, authenticated=lambda: False))
+    return calls
+
+
 @pytest.fixture
 def server(monkeypatch, web_clients):
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-secret-value")

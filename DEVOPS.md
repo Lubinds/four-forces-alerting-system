@@ -35,7 +35,17 @@ Q4 adds an autouse `no_live_noaa_tides` fixture and `test_noaa_predictions.py` f
 
 For a manual live check, run the local app and inspect `/api/noaa-water?county=miami-dade` and `/api/noaa-water?county=broward`. Expect one verified station per county. A successful directory response may explicitly report missing or unavailable observations; do not interpret HTTP 200 alone as a fresh reading. Choose Water → NOAA tides & water levels to show both pins. NOAA remains off until that dedicated map sub-item is selected. No Tavily or Claude credits are used by the station endpoint.
 
+## USGS checks and operation
+
+`test_usgs_water.py` covers the modern API adapter, county/series identity, units and gauge reference, signed flow, timestamps and quality, duplicate/conflicting records, per-record metadata expiry, bounded pagination, quota/backoff, independent caches and API behavior. `test_usgs_water_map.py` checks the opt-in Water sub-item, both counties, English/Spanish popups, keyboard/mobile layout, county outages, invalid/shared links, switching to NOAA/normal topics and the absence of paid searches. `test_usgs_water.mjs` checks browser-side age, units/reference and source status. All tests use the `no_live_usgs_water` fixture or injected request functions; no USGS key or upstream access is needed by CI.
+
+Manual local checks: `/api/usgs-water?county=miami-dade` and `/api/usgs-water?county=broward`. Read `status`, timestamps and coverage fields rather than treating HTTP 200 as fresh data. In the map, open Layers → More → Water → USGS water levels & flow. Both counties load without municipality selection, and the item remains off until selected. Keyless operation checks hourly; optional `USGS_API_KEY` enables 15-minute checks. The key is read by `keys.usgs()` and sent in `X-Api-Key` only. Keep it in `.env` and restart the server after edits. It is never included in API responses, source links or logs.
+
+The source fetches recent surface-water values and joins station and time-series metadata. It does not use USGS's legacy WaterServices endpoint, sensor operational thresholds as flood thresholds, or station altitude as a measurement datum. County caches isolate source failures; 429 responses have a one-hour backoff. See [USGS operations and timing](USGS_IMPLEMENTATION_PLAN.md) for bounds, freshness and remaining coverage limitations.
+
 ## Latest local verification
+
+USGS U1–U6, December 20, 2026: **427 tests passed on Python 3.11 (153.85 s) and Python 3.13 (156.12 s)** after the final per-record metadata-expiry fix. All **36 Node tests**, both replay exports, JavaScript syntax, whitespace and one-class-per-file checks passed. The restarted local endpoints returned usable data at 61 Miami-Dade and 18 Broward stations, with zero rejected rows. Total measured delivery: 31 min 07 s vs 4–6 h ETA. These are local results; remote CI awaits publication.
 
 NOAA Q4, December 20, 2026: Python 3.11 passed 391 tests in 143.50 s and Python 3.13 passed 391 in 148.91 s. Six targeted 3.11 browser checks passed after correcting mobile popup width; the final full 3.13 run includes that correction. All 33 Node tests and both replay HTML checks passed. Live prediction adapters and all four local NOAA endpoints returned usable data for both counties. Q4 elapsed time was 13 min 41 s against its 45–60 minute ETA. One class per new Python file, JavaScript syntax and `git diff --check` checks passed. Remote GitHub verification awaits publication.
 
