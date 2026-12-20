@@ -10,7 +10,11 @@
 - [ ] Verify City of Miami 311 and Broward crowdsourcing feed access, coverage, timestamps, moderation and reuse terms before proposing an integration.
 - [ ] If the feeds qualify, design attributed, time-limited observations and offline tests for incomplete coverage, stale data and uncertain locations.
 - [x] Document structured formats for NWS, FEMA, NOAA CO-OPS, USGS and NASA FIRMS. [Source formats](RESEARCH_OSINT_SOURCES.md#structured-open-data-formats)
-- [ ] Inspect NOAA coastal stations first, then USGS local gauges, for coverage in each county before planning integration.
+- [ ] P1 · NOAA Tides & Currents, 3–5 h (target 4 h): execute [N1.1–N1.7](NOAA_IMPLEMENTATION_PLAN.md), starting with station and product verification for both counties. All steps planned; actual time unmeasured.
+- [ ] P2 · USGS Water Data, 4–6 h: verify local gauges, then implement observations, map display, tests and documentation. Cumulative effort after P1: 7–11 h.
+- [ ] P3 · NASA FIRMS, 3–5 h: verify access and coverage, then implement satellite detections under Fire with tests and documentation. Cumulative effort: 10–16 h.
+
+Estimates include a 30–60 minute source check for each integration. NWS alerts and FEMA risk zones are already integrated. [Priority rationale and assumptions](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion)
 
 ## CI maintenance
 
@@ -18,7 +22,7 @@
 - [x] Explicitly install Chrome and system dependencies in CI, lock replay dependencies and check both generated HTML titles.
 - [x] Document CI reproduction and troubleshooting in [DEVOPS.md](DEVOPS.md).
 - [x] Verify the final local matrix: 348 Python tests pass on each of 3.11 and 3.13; 28 Node tests and both replay exports pass.
-- [ ] Confirm the updated Linux workflow on GitHub after the changes are published.
+- [x] Confirm the updated Linux workflow on GitHub: [run 50582792260](https://github.com/Lubinds/four-forces-alerting-system/actions/runs/50582792260) passed both Python jobs, Node tests and replay checks.
 
 ## Flood map roadmap
 

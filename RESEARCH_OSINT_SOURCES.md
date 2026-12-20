@@ -22,7 +22,23 @@ Reviewed December 19, 2026. Publicly available information can supplement the ex
 
 Use GeoJSON as the common map representation for vector features. Backend adapters can convert JSON or CSV observations to points, retaining source IDs, observation time, retrieval time, units and quality flags. WMS supplies rendered map images rather than the underlying vector features. Direct structured feeds avoid Tavily and Claude calls for routine retrieval, but provider access conditions and rate limits still apply. No new source in this table has been integrated during this documentation update.
 
-## Recommended next steps
+## Delivery priority and estimated completion
+
+These estimates cover one developer verifying coverage, implementing adapters and map behavior, testing and documenting both Miami-Dade and Broward. They are planning estimates of engineering effort, not measured durations or calendar commitments. Source access and usable local coverage remain assumptions.
+
+| Priority | Source | Deliverable | Effort | Cumulative effort |
+|---|---|---|---|---|
+| P1 | NOAA Tides & Currents | Observed coastal water levels and tide predictions under Water | 3–5 h | 3–5 h |
+| P2 | USGS Water Data | Water-level and flow observations under Water, where stations support them | 4–6 h | 7–11 h |
+| P3 | NASA FIRMS | Satellite fire-detection points under Fire | 3–5 h | 10–16 h |
+| Existing | NWS alerts | Integrated warnings for both counties | Complete | — |
+| Existing | FEMA NFHL | Integrated flood-risk zones for both counties | Complete | — |
+
+Start with NOAA because it adds measured coastal conditions alongside existing warnings. USGS follows after checking useful local gauges; FIRMS expands Fire coverage. Each new source starts with a 30–60 minute source check included in its estimate. City 311 and crowdsourcing investigations remain separate candidates, with no integration ETA until access and data suitability are established.
+
+The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) splits P1 into seven steps with completion criteria, ETA and actual-time tracking. NOAA implementation has not started.
+
+## Other public-report investigations
 
 1. Inspect the City of Miami 311 and Broward crowdsourcing feeds with representative records; document field meanings, lag, coverage, access, retention and reuse terms. Keep both counties' coverage explicit.
 2. If suitable, prototype each source separately as attributed, time-stamped **reported observations**, distinct from FEMA risk zones, NWS warnings and official road closures. Avoid personal information and do not republish user photos without permission.

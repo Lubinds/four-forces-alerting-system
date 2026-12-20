@@ -30,3 +30,5 @@ CI validates the app; it does not deploy it. Start localhost using the [applicat
 ## Latest local verification
 
 December 20, 2026 UTC: Python 3.11 passed 348 tests in 133.68 seconds; Python 3.13 passed 348 in 138.48 seconds. All 28 Node tests passed. Both saved replays produced nonempty HTML containing the application title. Workflow YAML parsing, the Python matrix check and `git diff --check` passed. These runs used local macOS Chrome; the modified Linux workflow still needs a GitHub run after publication.
+
+Remote verification subsequently completed: [GitHub run 50582792260](https://github.com/Lubinds/four-forces-alerting-system/actions/runs/50582792260) passed on Linux for Python 3.11 and 3.13, including Chrome installation, acceptance tests, Node tests and both report replays.

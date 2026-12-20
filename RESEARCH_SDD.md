@@ -128,6 +128,8 @@ The app applies the county response to both layers. A9 also injects [test polygo
 
 ### Planned map layers
 
+Future structured feeds are prioritized separately: NOAA Tides & Currents (3–5 h), USGS Water Data (4–6 h), then NASA FIRMS (3–5 h). These estimates assume suitable access and county coverage. See the [source roadmap](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion) and [NOAA steps N1.1–N1.7](NOAA_IMPLEMENTATION_PLAN.md) for proposed contracts, dependencies and acceptance criteria. These feeds remain planned and add no current app behavior.
+
 ```mermaid
 flowchart TD
     C["Miami-Dade and Broward<br/>One map, area markers choose the county"] --> W["M1 · On-map Layers panel"]

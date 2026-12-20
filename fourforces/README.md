@@ -151,6 +151,8 @@ During a search, markers in the same county wait for it to finish. A marker in t
 
 Public reports can supplement official data. NWS Local Storm Reports already include some public observations; additional 311 and crowdsourcing candidates and their limitations are documented in the [OSINT source review](../RESEARCH_OSINT_SOURCES.md).
 
+Planned structured additions are NOAA water levels and tide predictions first (3–5 h), USGS gauge observations second (4–6 h), and NASA satellite fire detections third (3–5 h). These are implementation estimates, subject to local coverage checks. NOAA's [seven-step plan](../NOAA_IMPLEMENTATION_PLAN.md) includes verification, backend integration, Water map controls, tests and documentation; this functionality is not yet implemented.
+
 - [See how to check flood notices](#checking-flood-notices-today) using the map's **Layers** button.
 - `http://127.0.0.1:8000/?area=doral&topic=road_closures&lang=es&run=brief` opens a brief directly (`run=board` opens the board).
 - `http://127.0.0.1:8000/?county=broward&area=fort_lauderdale&force=water&lang=en` opens Fort Lauderdale with Water selected.
