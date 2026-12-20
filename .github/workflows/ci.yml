@@ -36,17 +36,20 @@ jobs:
       - name: Install dependencies including browser tests (from uv.lock)
         run: uv sync --locked --group browser
 
+      - name: Install Chrome and browser system dependencies
+        run: uv run --locked --group browser playwright install --with-deps chrome
+
       - name: Offline acceptance tests (A1–A13, street reports, security, cache)
-        run: uv run --locked --group browser pytest -q fourforces
+        run: uv run --locked --group browser pytest -q fourforces --junitxml=test-results.xml
 
       - name: Offline browser module tests (layers, legend, street reports)
         run: node --test fourforces/test_*.mjs
 
       - name: Demo replay smoke test (no API calls)
-        run: uv run fourforces/brief.py --replay fourforces/demo.json --html demo.html
+        run: uv run --locked fourforces/brief.py --replay fourforces/demo.json --html demo.html
 
       - name: Check the HTML report was written
         run: test -s demo.html && grep -q "FourForces Watch" demo.html
 
       - name: Board replay smoke test (no API calls)
-        run: uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html && test -s board.html
+        run: uv run --locked fourforces/brief.py --replay fourforces/demo_board.json --html board.html && test -s board.html && grep -q "FourForces Watch" board.html

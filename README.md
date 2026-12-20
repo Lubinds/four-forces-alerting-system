@@ -133,6 +133,8 @@ flowchart TD
 
 For detailed evidence checks and failure handling, see the [brief workflow](fourforces/README.md#how-it-works).
 
+See [development and CI operations](DEVOPS.md) for reproducible checks and [structured public data sources](RESEARCH_OSINT_SOURCES.md#structured-open-data-formats) for potential NOAA, USGS and NASA integrations.
+
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es              # one brief
 uv run fourforces/brief.py --board --area doral --lang es --html board.html          # all topics, four forces board

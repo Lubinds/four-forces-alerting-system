@@ -1,0 +1,31 @@
+# Public-source intelligence for FourForces
+
+Reviewed December 19, 2026. Publicly available information can supplement the existing map and briefs for Miami-Dade and Broward. A publicly viewable page is not automatically a reusable or real-time data feed. This review identifies candidates; no new feed has been integrated.
+
+| Candidate | Coverage and potential | Decision and outstanding checks |
+|---|---|---|
+| [NWS Local Storm Reports](https://www.weather.gov/bgm/helpLocalStormReports) | Already used for street-flood reports. NWS includes reports from the public, spotters, officials and other sources, then publishes a quality-controlled but preliminary product. Miami's NWS office serves both counties. | Continue using the existing dated and attributed layer. A report is not proof a road is currently flooded or closed; location and source coverage can be incomplete. See [street-flood research](RESEARCH_STREET_FLOOD_SOURCES.md). |
+| [City of Miami 311 service requests](https://www.miami.gov/Maps-Data/Data-Explorer) | Public point dataset for the City of Miami, not all of Miami-Dade; the [city inventory](https://www.miami.gov/files/assets/public/v/1/document-resources/pdf-docs/data/city-of-miami-data-inventory-2025_508.pdf#page=3) lists daily updates. | Candidate for corroboration or historical patterns, not a real-time county-wide layer. Verify a supported extract, flood categories, event versus submission time, location precision and reuse terms. A service request is not a verified road condition. |
+| [Broward Document the Floods](https://crowdsource.broward.org/) | County crowdsourcing project for flood locations and photos. The landing page redirected to an ArcGIS hub that was not readable in this review. | Candidate for corroboration. Verify a supported public feed, dates, geographic accuracy, moderation, terms and photo permissions before integration. Do not infer current flooding from an old submission. |
+| [RiskMap.US](https://riskmap.mit.edu/usa) | MIT describes a Broward-supported platform for crowdsourced flood information. | Investigate whether it remains operational and offers an authorized public feed, timestamps, review status and permitted reuse; county-wide or real-time coverage is unconfirmed. |
+| [AirNow Fire and Smoke Map](https://fire.airnow.gov/) | Public smoke, air-monitor and fire information may complement the existing Air and Fire warning layers in both counties. | Candidate only: check supported feeds, licenses and local coverage. Satellite smoke may be above ground and is not visible through clouds or at night; it does not establish ground-level air quality. |
+
+## Structured open-data formats
+
+| Source | Published formats | Fit for this project | Integration status |
+|---|---|---|---|
+| [NWS API](https://www.weather.gov/documentation/services-web-api) | GeoJSON, JSON-LD, CAP XML, Atom, depending on endpoint | Warning boundaries and weather observations for both counties; alerts may require zone geometry lookup. | Alerts already integrated. |
+| [FEMA NFHL](https://msc.fema.gov/msccontent/FEMA_Hazard_Products_Direct_Download.pdf) | Downloadable GIS geodatabases; map services provide online access | Effective flood-risk boundaries. Risk maps describe mapped hazard rather than current flood observations. | Already integrated through the existing FEMA adapter. |
+| [NOAA CO-OPS](https://www.tidesandcurrents.noaa.gov/web_services_info.html) | JSON, CSV, XML through the data API | Observed water levels and tide predictions at supported stations. Verify suitable station coverage for each county, datum, units, timestamps and quality flags. | Candidate; recommended first investigation. |
+| [USGS Water Data](https://api.waterdata.usgs.gov/docs/ogcapi) | GeoJSON through OGC APIs | Sensor measurements and monitoring-location metadata. Verify active local stations and parameters; a gauge reading alone does not establish flooding on a particular street. Higher rate limits require an API key. | Candidate; recommended second investigation. |
+| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/usfs/api/) | CSV area queries and KML fire-detection footprints | Satellite fire detections for Fire. Filter to the counties and retain detection time, sensor and confidence. Detections do not establish an incident perimeter. | Candidate; requires a MAP_KEY. |
+
+Use GeoJSON as the common map representation for vector features. Backend adapters can convert JSON or CSV observations to points, retaining source IDs, observation time, retrieval time, units and quality flags. WMS supplies rendered map images rather than the underlying vector features. Direct structured feeds avoid Tavily and Claude calls for routine retrieval, but provider access conditions and rate limits still apply. No new source in this table has been integrated during this documentation update.
+
+## Recommended next steps
+
+1. Inspect the City of Miami 311 and Broward crowdsourcing feeds with representative records; document field meanings, lag, coverage, access, retention and reuse terms. Keep both counties' coverage explicit.
+2. If suitable, prototype each source separately as attributed, time-stamped **reported observations**, distinct from FEMA risk zones, NWS warnings and official road closures. Avoid personal information and do not republish user photos without permission.
+3. Before release, add offline fixtures and tests for stale, duplicate, unlocated, unverified and unavailable reports, partial county coverage, and misleading closure claims. Show observation and retrieval times and link to the original source.
+
+Tavily MCP and CLI were unavailable during this review; source pages were checked using the available web search. The Broward ArcGIS landing page and Miami's flood-reporting page could not be read directly, so their detailed fields and access conditions remain unverified.

@@ -395,7 +395,7 @@ function renderBeachSites() {
   $('[data-layer="beach"]').classList.toggle("layer-on", shown);
   MAP.overlays.beach?.(beachFeed.data, { visible: shown, lang: state.lang });
   text($("#beach-status"), beachStatus(beachFeed, state.lang));
-  if (shown && state.validLink && !beachFeed.pending && Date.now() >= beachFeed.refreshAt) void loadBeachSites();
+  if (shown && state.linkChecked && state.validLink && !beachFeed.pending && Date.now() >= beachFeed.refreshAt) void loadBeachSites();
 }
 
 async function loadBeachSites() {
@@ -601,6 +601,7 @@ function selectionChanged(move = false) {
   const wasInvalid = !state.validLink;
   state.validLink = true;
   if (wasInvalid) MAP.fema?.update(); // A corrected selection may now show the flood zones.
+  if (wasInvalid) renderWaterLayers();
   const force = $("#force").value;
   $("#progress").hidden = true;
   filterResult();
@@ -861,7 +862,7 @@ function render({ html, data }) {
 function renderCountyBriefs(results) {
   const result = $("#result");
   const first = results.find((entry) => entry.value)?.value;
-  state.result = { county: state.county, area: "", data: first.data };
+  state.result = { county: state.county, area: "", data: first.data, countyResults: results };
   state.boilPlaces = mergeBoilPlaces(results.filter((entry) => entry.value).map((entry) => entry.value.data));
   renderBoilPlaces();
   result.classList.remove("show");
@@ -874,6 +875,11 @@ function renderCountyBriefs(results) {
     if (entry.value) {
       const content = document.createElement("div");
       content.innerHTML = entry.value.html;
+      for (const topic of content.querySelectorAll("section.topic")) topic.dataset.topicId = topic.id;
+      for (const card of content.querySelectorAll(".card")) {
+        const link = card.querySelector("h3 a");
+        if (link) card.dataset.topicId = link.hash.slice(1);
+      }
       for (const node of content.querySelectorAll("[id]")) node.id = `${entry.county}-${node.id}`;
       for (const link of content.querySelectorAll('a[href^="#"]')) {
         link.setAttribute("href", `#${entry.county}-${link.getAttribute("href").slice(1)}`);
@@ -902,21 +908,23 @@ function filterResult() {
   $("#empty").hidden = Boolean(show);
   if (!show || !last.data.briefs) return;
 
-  const grid = result.querySelector(".grid");
-  grid.classList.toggle("filtered", Boolean(force));
-  grid.querySelectorAll(".force").forEach((col) => {
-    col.querySelector("h2").hidden = Boolean(force) && col.dataset.force !== force;
+  result.querySelectorAll(".grid").forEach((grid) => {
+    grid.classList.toggle("filtered", Boolean(force));
+    grid.querySelectorAll(".force").forEach((col) => {
+      col.querySelector("h2").hidden = Boolean(force) && col.dataset.force !== force;
+    });
+    grid.querySelectorAll(".card").forEach((card) => {
+      card.hidden = !topics.has(card.dataset.topicId || card.querySelector("h3 a").hash.slice(1));
+    });
   });
-  grid.querySelectorAll(".card").forEach((card) => {
-    card.hidden = !topics.has(card.querySelector("h3 a").hash.slice(1));
+  result.querySelectorAll("section.topic").forEach((section) => {
+    section.hidden = !topics.has(section.dataset.topicId || section.id);
   });
-  result.querySelectorAll("section.topic").forEach((section) => { section.hidden = !topics.has(section.id); });
-  const details = result.querySelector(".empty-topics");
-  if (details) {
+  result.querySelectorAll(".empty-topics").forEach((details) => {
     const count = details.querySelectorAll("section.topic:not([hidden])").length;
     details.hidden = count === 0;
     text(details.querySelector("summary"), `${state.config.labels[state.lang].empty_topics} (${count})`);
-  }
+  });
 }
 
 function fail(err) {
@@ -939,17 +947,18 @@ async function runSearch(kind, query, handlers) {
   resetProgress(kind);
   if (kind === "brief") startStep("search");
   try {
-    if (kind === "brief" && !query.area && params.get("demo") !== "1") {
+    if (!query.area && params.get("demo") !== "1") {
       const counties = Object.keys(state.config.counties);
       const settled = await Promise.allSettled(counties.map((county) =>
-        request("/api/brief", { ...query, county }, handlers, search.signal)));
+        request(`/api/${kind}`, { ...query, county }, handlers, search.signal)));
       if (search.signal.aborted) return;
       const results = settled.map((answer, index) => ({ county: counties[index],
         value: answer.status === "fulfilled" ? answer.value : null,
         error: answer.status === "rejected" ? answer.reason.message : "" }));
       const first = results.find((entry) => entry.value)?.value;
       if (!first) throw new Error(results.map((entry) => `${state.config.counties[entry.county].name}: ${entry.error}`).join(" · "));
-      finishSteps(first.data);
+      if (kind === "brief") finishSteps(first.data);
+      else $("#progress").hidden = true;
       renderCountyBriefs(results);
       return first;
     }
@@ -994,7 +1003,8 @@ function boardCovers(force) {
   const last = state.result;
   const ids = state.config.topics.filter((item) => item.forces.includes(force)).map((item) => item.id);
   return Boolean(last?.data?.briefs) && last.county === state.county && last.area === $("#area").value &&
-    last.data.language === state.lang && ids.every((id) => last.data.briefs[id]);
+    last.data.language === state.lang && ids.every((id) => last.data.briefs[id]) &&
+    (!last.countyResults || last.countyResults.every((entry) => entry.value && ids.every((id) => entry.value.data.briefs[id])));
 }
 
 function loadElementBoard() {
@@ -1180,6 +1190,7 @@ async function start() {
     return;
   }
   MAP.fema?.update(); // Show the known high-risk flood zones by default.
+  renderWaterLayers();
   syncWaterFeed();
   if (params.get("demo") === "1") demo();
   else if (params.get("run") === "brief") runBrief();

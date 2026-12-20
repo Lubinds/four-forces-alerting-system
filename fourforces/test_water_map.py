@@ -306,9 +306,12 @@ def test_a13_switch_county_during_delayed_search(page, server, old_county, kind,
     ((360, "dark"), "county=broward&area=doral"),
 ], indirect=["page"])
 def test_a13_invalid_link_stops_automatic_county_retrieval(page, invalid_query, web_clients):
+    url = page.url.split("?", 1)[0]
+    # Finish the fixture's valid-page navigation before tracking the invalid link.
+    page.goto("about:blank")
     api_requests = []
     page.on("request", lambda req: api_requests.append(req.url) if "/api/" in req.url else None)
-    page.goto(page.url.split("?", 1)[0] + f"?force=water&topic=storms&lang=en&run=brief&{invalid_query}")
+    page.goto(url + f"?force=water&topic=storms&lang=en&run=brief&{invalid_query}")
     playwright.expect(page.locator("#result .error")).to_contain_text("does not match a supported county")
     assert api_requests and all(url.endswith("/api/config") for url in api_requests)
     assert all(not client.calls for client in web_clients)
@@ -426,6 +429,41 @@ def test_county_wide_brief_keeps_success_if_one_county_fails(page, monkeypatch):
     playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
     playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
     playwright.expect(result).to_contain_text("Broward test outage")
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_county_wide_element_board_fetches_and_filters_both_counties(page, web_clients):
+    page.locator("#reset-area").click()
+    choose_force(page, "air")
+    result = page.locator("#result")
+    playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
+    playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
+    queries = [call["query"] for call in web_clients[0].calls]
+    assert any("Miami-Dade County" in query for query in queries)
+    assert any("Broward County" in query for query in queries)
+    choose_topic(page, "air", "smoke")
+    playwright.expect(result).to_be_visible()
+    for section in result.locator(":scope > section").all():
+        assert section.locator(".card:not([hidden])").count() == 1
+
+
+@pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
+def test_county_wide_element_board_keeps_success_if_one_county_fails(page, monkeypatch):
+    run_board = app.Handler.run_board
+
+    def fail_broward(handler, query, emit):
+        if query.get("county") == "broward":
+            raise ValueError("Broward board test outage")
+        return run_board(handler, query, emit)
+
+    monkeypatch.setattr(app.Handler, "run_board", fail_broward)
+    page.locator("#reset-area").click()
+    choose_force(page, "air")
+    result = page.locator("#result")
+    playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
+    playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
+    playwright.expect(result).to_contain_text("Broward board test outage")
+    playwright.expect(result.locator("section").first.locator(".card").first).to_be_visible()
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -752,6 +790,7 @@ def test_high_risk_flood_zones_start_on_and_hide_when_selecting_layers_or_elemen
     ((1280, "light"), "miami-dade", -80.13, 25.79), ((360, "dark"), "broward", -80.14, 26.12),
 ], indirect=["page"])
 def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, county, lon, lat, monkeypatch, web_clients):
+    open_layers(page)  # Stop the initial FEMA request before installing the scripted responses.
     page.evaluate("([lat, lon]) => testMap.setView([lat, lon], 14, {animate:false})", [lat, lon])
     page.clock.install()
     # Both counties are asked each time; both follow the same script, so the view's state is clear.
@@ -777,7 +816,6 @@ def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, co
 
     monkeypatch.setattr(app, "flood_zones", zones)
     monkeypatch.setattr(app, "firm_panels", lambda selected, point: {"status": "empty", "panels": []})
-    open_layers(page)
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
     status = page.locator("#fema-status")
     outlines = page.locator(".leaflet-fema-pane path.fema-zone")
@@ -785,6 +823,7 @@ def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, co
     playwright.expect(outlines).to_have_attribute("aria-label", "FEMA zone AE")
     outlines.press("Enter")
     playwright.expect(page.locator(".leaflet-popup-content")).to_contain_text("FEMA returned no panel at this point")
+    page.keyboard.press("Escape")
     page.clock.fast_forward(30_000)
     playwright.expect(outlines).to_have_attribute("aria-label", "FEMA zone VE")
     playwright.expect(status).to_contain_text("Effective FEMA flood zones")

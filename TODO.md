@@ -4,6 +4,20 @@
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
+## Public-source data investigation
+
+- [x] Review public-source intelligence candidates for both counties and document existing NWS use and source limitations. [OSINT review](RESEARCH_OSINT_SOURCES.md)
+- [ ] Verify City of Miami 311 and Broward crowdsourcing feed access, coverage, timestamps, moderation and reuse terms before proposing an integration.
+- [ ] If the feeds qualify, design attributed, time-limited observations and offline tests for incomplete coverage, stale data and uncertain locations.
+- [x] Document structured formats for NWS, FEMA, NOAA CO-OPS, USGS and NASA FIRMS. [Source formats](RESEARCH_OSINT_SOURCES.md#structured-open-data-formats)
+- [ ] Inspect NOAA coastal stations first, then USGS local gauges, for coverage in each county before planning integration.
+
+## CI maintenance
+
+- [x] Diagnose the latest failed GitHub run: beach-site retrieval preceded invalid-link validation; retain the browser request-isolation fix.
+- [x] Explicitly install Chrome and system dependencies in CI, lock replay dependencies and check both generated HTML titles.
+- [x] Document CI reproduction and troubleshooting in [DEVOPS.md](DEVOPS.md).
+
 ## Flood map roadmap
 
 The app and CLI support 35 Miami-Dade areas, 31 Broward municipalities and whole-county searches. One map shows both counties, and a marker selects its county. The element buttons in **Layers** change the topics, board and marker statuses. The same panel governs NWS flood and storm surge notices, FEMA zones and street reports for both counties.
