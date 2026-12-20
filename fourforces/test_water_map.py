@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Event
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -12,6 +13,7 @@ import app
 
 playwright = pytest.importorskip("playwright.sync_api", reason="Map tests use the optional browser group")
 SAMPLE = json.loads((Path(__file__).parent / "fakes/water_layers.json").read_text())
+SEARCHES = {}  # Each page's brief and board requests, in order.
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +31,9 @@ def page(chrome, server, request):
     tab.set_default_timeout(5000)
     errors = []
     tab.on("pageerror", lambda error: errors.append(str(error)))
+    searches = SEARCHES[tab] = []
+    tab.on("request", lambda req: searches.append(req.url)
+           if "/api/brief?" in req.url or "/api/board?" in req.url else None)
     # Keep map tiles and all other external requests offline.
     tab.route("**/*", lambda route: route.continue_() if route.request.url.startswith(server + "/") else route.abort())
     # Observe the actual Leaflet instance without adding a test global to the app.
@@ -69,6 +74,23 @@ def open_layers(page):
         page.locator("#map-layers-toggle").click()
     page.locator("#map-layers-more").click()
     playwright.expect(page.locator("#map-layers-panel")).to_be_visible()
+
+
+def settle(page):
+    """Wait for any search to finish: controls are disabled while one runs."""
+    page.wait_for_function("() => !document.querySelector('#force').disabled")
+
+
+def board_forces(page):
+    """The element of each board the page fetched, in order."""
+    return [parse_qs(urlsplit(url).query)["force"][0] for url in SEARCHES[page] if "/api/board?" in url]
+
+
+def assert_layers_only_load_boards(page):
+    """Layers may fetch an element's whole board, never a single brief or one topic."""
+    for url in SEARCHES[page]:
+        query = parse_qs(urlsplit(url).query)
+        assert "/api/board?" in url and "topic" not in query, url
 
 
 LAYER_ON = re.compile(r"\blayer-on\b")
@@ -200,7 +222,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
       const lastSwitch = el.querySelector('#street-label').getBoundingClientRect();
       return lastSwitch.bottom <= el.getBoundingClientRect().bottom;
     }""")
-    assert all(not client.calls for client in web_clients)
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -358,7 +380,7 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     assert page.locator("#fema-panel").is_hidden()
     playwright.expect(page.locator("#fema-enabled")).not_to_be_checked()
     playwright.expect(page.locator("#fema-legend")).to_be_hidden()
-    assert all(not client.calls for client in web_clients)
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize("force", ["air", "water", "fire", "land"])
@@ -404,7 +426,7 @@ def test_county_wide_brief_keeps_success_if_one_county_fails(page, monkeypatch):
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
-def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
+def test_air_topics_in_layers_reuse_the_element_board(page, web_clients):
     assert page.locator("#topic").is_hidden()
     size = page.locator("#map").bounding_box()
     assert abs(size["width"] / size["height"] - 16 / 9) < 0.02
@@ -421,7 +443,8 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     playwright.expect(page.locator("#selected-topics")).not_to_contain_text("storm")
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "false")
-    assert all(not client.calls for client in web_clients)
+    settle(page)
+    assert board_forces(page) == ["air"]  # The Smoke chip reused the Air board.
     page.locator('[data-force="land"] [data-topic="power_outages"]').click()
     assert page.locator("#force").input_value() == "land"
     assert page.locator("#topic").input_value() == "power_outages"
@@ -429,6 +452,33 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
     page.locator('[data-lang="es"]').click()
     playwright.expect(choices).to_have_text(["Tormentas", "Humo"])
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
+    settle(page)
+    # A chip of another element loads that element's whole board; returning to Air loads Air again.
+    assert board_forces(page) == ["air", "land", "air"]
+    assert_layers_only_load_boards(page)
+
+
+@pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
+def test_element_board_loads_once_and_chips_filter_it(page, web_clients):
+    tavily, claude = web_clients
+    choose_force(page, "water")
+    result = page.locator("#result")
+    playwright.expect(result).to_be_visible()
+    settle(page)
+    water = {"coastal_flooding", "rain_flooding", "boil_water", "beach_water_quality", "rip_currents"}
+    assert board_forces(page) == ["water"]
+    assert {card.get_attribute("href")[1:] for card in result.locator(".card h3 a").all()} == water
+    calls = (len(tavily.calls), len(claude.calls))
+    # Each chip shows its own card from the loaded board, with no new search.
+    for topic in water:
+        choose_topic(page, "water", topic)
+        playwright.expect(result.locator(".card:not([hidden])")).to_have_count(1)
+        assert result.locator(".card:not([hidden]) h3 a").get_attribute("href") == f"#{topic}"
+    choose_force(page, "water")
+    playwright.expect(result.locator(".card:not([hidden])")).to_have_count(len(water))
+    settle(page)
+    assert board_forces(page) == ["water"] and (len(tavily.calls), len(claude.calls)) == calls
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -566,17 +616,16 @@ def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, co
 def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     tavily, claude = web_clients
     paths = page.locator(".leaflet-water-pane path")
-    finding = page.locator("#result .finding").first
+    result = page.locator("#result")
     assert not tavily.calls and not claude.calls
     assert paths.count() == 0
 
-    # Set up a real rendered brief using the two fakes. Only this explicit
-    # action may use the providers. Start measuring after the response.
-    page.locator("#go").click()
-    finding.wait_for()
-    assert len(tavily.calls) == len(claude.calls) == 1
-    tavily.calls.clear()
-    claude.calls.clear()
+    # Choosing Water loads its whole board once. Start measuring after the response.
+    choose_force(page, "water")
+    playwright.expect(result).to_be_visible()
+    settle(page)
+    assert board_forces(page) == ["water"]
+    calls = (len(tavily.calls), len(claude.calls))
     no_live_nws.clear()
     requests = []
     page.on("request", lambda req: requests.append(req.url) if "/api/" in req.url else None)
@@ -584,12 +633,12 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     # that flight can schedule a zoom snap after the test sets its viewport.
     page.wait_for_function("() => testMap.getZoom() === 12")
     page.evaluate("() => { testMap.setView([25.81, -80.26], 10, {animate: false}); }")
-    original = view(page)
+    original = view(page)[:3]
     assert original[0] == "doral"
 
     update(page, "flood", SAMPLE["flood"])
     update(page, "coastal", SAMPLE["coastal"])
-    # The whole Water element shows both layers; each chip shows only its own.
+    # The whole Water element shows both layers; each chip shows only its own, from the same board.
     playwright.expect(paths).to_have_count(2)
     for path in paths.all():
         assert path.bounding_box()["width"] > 0
@@ -599,38 +648,41 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     choose_topic(page, "water", "coastal_flooding")
     playwright.expect(paths).to_have_count(1)
     assert page.locator(".water-coastal").get_attribute("stroke-dasharray")
-    choose_topic(page, "water", "rain_flooding")  # Back to the brief's own topic.
     choose_force(page, "water")
     playwright.expect(paths).to_have_count(2)
-    assert view(page) == original and finding.is_visible()
+    assert view(page)[:3] == original and result.is_visible()
 
     page.locator('[data-lang="es"]').click()
-    assert paths.count() == 2 and view(page) == original
+    assert paths.count() == 2 and view(page)[:3] == original
     update(page, "flood", None)
     assert "Datos desactualizados" in page.locator("#flood-status").inner_text()
     assert "Disponible" in page.locator("#coastal-status").inner_text()
     assert paths.count() == 1 and page.locator(".water-coastal").count() == 1
     page.locator('[data-lang="en"]').click()
-    assert view(page) == original and finding.is_visible()
+    assert view(page)[:3] == original and result.is_visible()
     choose_topic(page, "water", "rain_flooding")  # The flood layer has no current data.
     playwright.expect(paths).to_have_count(0)
     choose_force(page, "water")
     playwright.expect(paths).to_have_count(1)
+    # Chips and language changes never search while the board covers them.
+    assert board_forces(page) == ["water"] and (len(tavily.calls), len(claude.calls)) == calls
 
     choose_force(page, "air")
     assert page.locator("#water-layers").is_hidden() and paths.count() == 0
     update(page, "flood", SAMPLE["flood"])  # Late data while Water is hidden.
     assert paths.count() == 0
-    choose_topic(page, "water", "rain_flooding")  # Air chose its own topic; return to the brief's.
     choose_force(page, "water")
     playwright.expect(paths).to_have_count(2)
     assert layer_on(page, "flood") and layer_on(page, "coastal")
-    assert view(page) == original and finding.is_visible()
+    settle(page)
+    assert view(page)[:3] == original and result.is_visible()
     # The default flood-risk overview loads at most once per county, when the map first shows a wide view.
     overview = [url for url in requests if "/api/flood-risk-overview?" in url]
     assert len(overview) == len(set(overview)) <= 2
     requests = [url for url in requests if url not in overview]
-    assert not requests and not tavily.calls and not claude.calls and not no_live_nws
+    # Only the two element boards were fetched: Air, then Water again.
+    assert requests == [url for url in requests if "/api/board?" in url] and board_forces(page) == ["water", "air", "water"]
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize(("page", "county"), [
@@ -735,7 +787,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
     playwright.expect(known_outline).to_have_count(1)
     playwright.expect(flood_outline).to_have_count(0)
-    assert all(not client.calls for client in web_clients)
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)

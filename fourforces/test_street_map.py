@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 import pytest
 
 import app
-from test_water_map import chrome, choose_county, choose_force, choose_topic, layer_on, page, playwright  # noqa: F401  (shared browser fixtures)
+from test_water_map import (  # noqa: F401  (shared browser fixtures)
+    assert_layers_only_load_boards, chrome, choose_county, choose_force, choose_topic, layer_on, page, playwright,
+)
 
 # One map shows both counties: each county's pin is named for its place.
 PIN = {"miami-dade": ".street-report-pin[title*='Miami,']", "broward": ".street-report-pin[title*='Pompano Beach']"}
@@ -66,7 +68,7 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     playwright.expect(page.locator("#street-status")).to_contain_text("Last NWS update")
     assert not layer_on(page, "flood") and not layer_on(page, "coastal")
     assert not page.locator(".leaflet-water-pane path").count()
-    assert not tavily.calls and not claude.calls
+    assert_layers_only_load_boards(page)
 
     # The pin is a keyboard-reachable marker with a localized name and a text-only popup.
     marker = page.locator(PIN["miami-dade"])
@@ -91,7 +93,7 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
     playwright.expect(pins).to_have_count(0)
     playwright.expect(section).to_be_hidden()
     playwright.expect(page.locator("#street-status")).to_have_text("Desactivada")
-    assert not tavily.calls and not claude.calls
+    assert_layers_only_load_boards(page)
 
 
 @pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
@@ -181,7 +183,7 @@ def test_street_layer_matrix_by_keyboard(page, archive, web_clients, county, lan
     page.keyboard.press("Enter")
     playwright.expect(page.locator(".leaflet-popup-content .street-report-detail")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    assert not web_clients[0].calls and not web_clients[1].calls
+    assert_layers_only_load_boards(page)
 
 
 # M6.6.5: the closure line in popups and the list, links-only by default and matched with fixtures.
@@ -277,4 +279,4 @@ def test_closure_line_by_county_and_language(page, monkeypatch, archive, web_cli
     page.keyboard.press("Enter")
     playwright.expect(popup).to_contain_text(down)
     playwright.expect(popup).not_to_contain_text(road + " closed")
-    assert not web_clients[0].calls and not web_clients[1].calls
+    assert_layers_only_load_boards(page)
