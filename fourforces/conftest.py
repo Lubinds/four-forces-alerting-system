@@ -62,6 +62,23 @@ def web_clients():
     return FakeTavily(tavily_results(case)), FakeClaude(claude_output(case))
 
 
+@pytest.fixture(autouse=True)
+def no_live_noaa_water(monkeypatch):
+    """Never fetch NOAA in CI; current timestamps keep synthetic readings deterministic."""
+    from datetime import datetime, timezone
+    from fakes.noaa_water import observation_response
+
+    calls = []
+
+    def fetch(station):
+        calls.append(station)
+        return observation_response(station, datetime.now(timezone.utc))
+
+    feed = app.NoaaWaterFeed(fetch)
+    monkeypatch.setattr(app, "NOAA_WATER", feed)
+    return calls
+
+
 @pytest.fixture
 def server(monkeypatch, web_clients):
     monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-secret-value")

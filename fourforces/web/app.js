@@ -18,6 +18,7 @@ import { WaterLayer, createWaterOverlay, layerDescription, miamiTime } from "./w
 import { femaMap } from "./fema-map.mjs";
 import { boilDetails, boilStatus, createBoilOverlay, mergeBoilPlaces } from "./boil-water.mjs";
 import { beachDetails, beachStatus, combineBeachSites, createBeachOverlay } from "./beach-sites.mjs";
+import { createNoaaOverlay, noaaDetails, noaaStatus } from "./noaa-water.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
 
 const UI = {
@@ -31,6 +32,7 @@ const UI = {
     waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje.",
     ripLayer: "Avisos de corrientes de resaca y oleaje",
     beachLayer: "Puntos de muestreo de playas",
+    noaaLayer: "Estaciones costeras de NOAA",
     boilLayer: "Avisos de agua hervida (aproximado)",
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
     stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
@@ -66,6 +68,7 @@ const UI = {
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices.",
     ripLayer: "Rip current and surf alerts",
     beachLayer: "Beach water sampling sites",
+    noaaLayer: "NOAA coastal stations",
     boilLayer: "Boil-water notices (approximate)",
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
@@ -375,7 +378,32 @@ function renderWaterLayers() {
   streetFeed.visible = street;
   renderStreetReports();
   renderBeachSites();
+  renderNoaaWater();
   renderBoilPlaces();
+}
+
+const noaaFeed = { data: null, pending: false, refreshAt: 0, timer: null };
+
+function renderNoaaWater() {
+  const visible = layerSelected("coastal");
+  clearTimeout(noaaFeed.timer);
+  $('[data-layer="noaa"]').classList.toggle("layer-on", visible);
+  MAP.overlays.noaa?.(noaaFeed.data, { visible, lang: state.lang });
+  text($("#noaa-status"), visible ? noaaStatus(noaaFeed.data, state.lang) : "");
+  if (!visible || !state.linkChecked || !state.validLink || noaaFeed.pending) return;
+  if (Date.now() >= noaaFeed.refreshAt) void loadNoaaWater();
+  else noaaFeed.timer = setTimeout(renderNoaaWater, Math.min(60000, noaaFeed.refreshAt - Date.now()));
+}
+
+async function loadNoaaWater() {
+  noaaFeed.pending = true;
+  const results = await countyRequests("noaa-water", (data) => Array.isArray(data?.stations));
+  noaaFeed.data = { stations: Object.values(results).filter(Boolean).flatMap((data) => data.stations), counties: results };
+  noaaFeed.pending = false;
+  const failed = Object.values(results).some((data) => !data || data.status === "unavailable" ||
+    data.stations.some((station) => station.refreshFailed));
+  noaaFeed.refreshAt = Date.now() + (failed ? 1 : 6) * 60000;
+  renderNoaaWater();
 }
 
 // Boil water has no map feed: pins come from the places the results' findings name.
@@ -664,6 +692,7 @@ function initMap() {
   }
   MAP.overlays.boil = createBoilOverlay(L, view, (place) => boilDetails(document, place, state.lang));
   MAP.overlays.beach = createBeachOverlay(L, view, (site) => beachDetails(document, site, state.lang));
+  MAP.overlays.noaa = createNoaaOverlay(L, view, (station) => noaaDetails(document, station, state.lang));
   MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, closuresFor(report)));
   MAP.view = view;
   // Remember what opened a popup, so Escape from inside it returns focus there.

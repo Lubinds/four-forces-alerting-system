@@ -185,7 +185,7 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     # No switches: the whole element shows all five of its layers, listed as status rows.
     playwright.expect(panel.get_by_role("switch")).to_have_count(0)
     rows = panel.locator("#water-layers [data-layer]")
-    playwright.expect(rows).to_have_count(5)
+    playwright.expect(rows).to_have_count(6)
     playwright.expect(panel.locator("#flood-label")).to_have_text("Rain & flash floods")
     playwright.expect(panel.locator("#coastal-label")).to_have_text("Coastal flooding & storm surge")
     playwright.expect(panel.locator("#rip-label")).to_have_text("Rip current and surf alerts")

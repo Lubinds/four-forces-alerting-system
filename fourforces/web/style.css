@@ -270,3 +270,7 @@ body.ff { min-height: 100vh; }
 #layer-forces .force-tile { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--surface-2); font-size: 13px; text-align: start; }
 .force-tile-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; font-size: 20px; background: color-mix(in srgb, var(--link) 14%, var(--surface)); }
 #layer-forces button[aria-pressed="true"] { border-color: var(--link); box-shadow: inset 0 -2px var(--link); }
+
+/* NOAA stations: neutral coastal measurements, independent of warning severity. */
+.noaa-water-pin { color: #fff; background: #086b83; border: 2px solid #fff; border-radius: 50%; text-align: center; font: bold 20px/20px system-ui; box-shadow: 0 1px 4px #0007; }
+.noaa-water-detail p { margin: .4rem 0; }

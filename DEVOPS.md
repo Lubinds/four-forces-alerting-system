@@ -27,7 +27,15 @@ Both HTML files must be nonempty and contain `FourForces Watch`. To match CI wit
 
 CI validates the app; it does not deploy it. Start localhost using the [application guide](fourforces/README.md#4-web-app). Keep credentials in `.env` and out of logs and commits.
 
+## NOAA observation checks
+
+The NOAA layer adds no secrets or CI network dependency. The autouse `no_live_noaa_water` fixture replaces the live feed with synthetic, time-stamped observations for Virginia Key and South Port Everglades. `test_noaa_water.py` verifies identity, values, datum/units, quality flags, independent county caches, bounded stale fallback and API errors. `test_noaa_water_map.py` checks desktop/mobile pins, English/Spanish popups, topic filtering and a Broward outage. `test_noaa_water.mjs` checks browser-side freshness and partial coverage. These files are included by the existing CI commands automatically.
+
+For a manual live check, run the local app and inspect `/api/noaa-water?county=miami-dade` and `/api/noaa-water?county=broward`. Expect one verified station per county. A successful directory response may explicitly report missing or unavailable observations; do not interpret HTTP 200 alone as a fresh reading. Choose Water → Coastal flooding & storm surge to show both pins. No Tavily or Claude credits are used by the station endpoint.
+
 ## Latest local verification
+
+NOAA Q1–Q3, December 20, 2026: Python 3.11 passed 370 tests in 143.58 s; Python 3.13 passed 370 in 145.91 s. All 31 Node tests and both replay HTML checks passed. Final targeted 3.11 browser checks passed after the refresh/UI adjustment. Live adapter and local endpoint checks returned fresh data in both counties. The NOAA implementation has not yet been verified in a remote GitHub run.
 
 December 20, 2026 UTC: Python 3.11 passed 348 tests in 133.68 seconds; Python 3.13 passed 348 in 138.48 seconds. All 28 Node tests passed. Both saved replays produced nonempty HTML containing the application title. Workflow YAML parsing, the Python matrix check and `git diff --check` passed. These runs used local macOS Chrome; the modified Linux workflow still needs a GitHub run after publication.
 

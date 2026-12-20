@@ -1,10 +1,59 @@
 # NOAA Tides & Currents implementation plan
 
-Status: planned; implementation has not started. Scope: coastal observations and tide predictions for the map covering Miami-Dade and Broward. Priority P1 in the [structured-source roadmap](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion).
+Status: Q1–Q3 complete and locally verified. Scope: verified station pins and latest observed coastal water levels for Miami-Dade and Broward. Tide predictions remain a later increment. Priority P1 in the [structured-source roadmap](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion).
 
-## Estimate and tracking
+## Q1–Q3 execution log
 
-Total: **180–300 minutes (3–5 hours)**, with a **240-minute planning target**. Estimates include source verification, implementation, testing and documentation by one developer. Access delays or unsuitable coverage require a revised estimate after N1.1. Actual time remains unmeasured until execution; record start and finish times, active elapsed time and variance against target for each step. Track waiting time separately. Severity refers to the task categories in [SEVERITY.md](SEVERITY.md).
+Started December 20, 2026 at 15:44:25 UTC. Actuals measure wall-clock elapsed time per step, including its checks and documentation; record separate final regression time so it is not counted twice. Q1–Q3 are a subset of the full N1 plan below, not additional work to sum with it.
+
+| Step | Deliverable | ETA | Target | Started UTC | Actual | Variance vs target | Status |
+|---|---|---|---|---|---|---|---|
+| Q1 | Verify stations and county coverage | 30–60 min | 45 min | 15:44:25 | 1 min 11 s | −43 min 49 s | Done 15:45:36 UTC |
+| Q2 | Water station pins and NOAA links | 30–45 min | 37.5 min | 15:45:36 | 1 min 27 s | −36 min 03 s | Done 15:47:03 UTC |
+| Q3 | Latest observed value, units, datum, time and freshness | 45–60 min | 52.5 min | 15:47:03 | 3 min 37 s | −48 min 53 s | Done 15:50:40 UTC |
+
+Q1–Q3 actual subtotal: **6 min 15 s**, versus a 135-minute target (128 min 45 s under). This is agent wall-clock elapsed time in the current workspace; it does not recalibrate the original human engineering estimates. Final regression/documentation close-out started at 15:50:40 UTC, tracked separately against the 45–75 minute allowance.
+
+Final close-out finished at **15:56:32 UTC**: **5 min 52 s** versus the 60-minute target (54 min 08 s under). Total delivery elapsed time: **12 min 07 s**, against the 150–240 minute release estimate (195-minute midpoint). No time is counted twice.
+
+Verification: **370 Python tests pass on 3.11 and 3.13**, **31 Node tests pass**, both offline replay exports validate, and final targeted 3.11 browser checks pass after the refresh/UI adjustment. Python runs took 143.58 s and 145.91 s respectively. Live adapter checks and both localhost endpoints returned fresh observations. New Python modules pass the one-class-per-file check; `git diff --check` and JavaScript syntax checks pass. These are local checks; the new NOAA changes still need a GitHub run after publication.
+
+## Verified stations and delivered contract
+
+On December 20, NOAA's active `waterlevels` station list returned two stations within the reviewed coastal area (25.1–26.4° N, 80.9–79.9° W). Expanded metadata lists Water Levels and Tide Predictions with no removal date for either. Live `water_level` requests returned observations at 15:36 UTC for both.
+
+| County | Station | Coordinates | Initial live check | Coverage limit |
+|---|---|---|---|---|
+| Miami-Dade | [8723214 · Virginia Key](https://tidesandcurrents.noaa.gov/waterlevels.html?id=8723214) | 25.7314, −80.1618 | 0.286 m MLLW, preliminary; flags `1,0,0,0` | Coastal point measurement, not street or inland coverage |
+| Broward | [8722956 · South Port Everglades](https://tidesandcurrents.noaa.gov/waterlevels.html?id=8722956) | 26.081667, −80.11667 | 0.302 m MLLW, preliminary; flags `0,0,0,0` | Coastal point measurement, not street or inland coverage |
+
+These are dated verification values, not current conditions. The committed directory contains station IDs and coordinates, not readings. Runtime observations come from NOAA.
+
+- **UI:** Water → Coastal flooding & storm surge shows both station pins. Selecting Water shows them alongside its other layers; other individual topics and elements hide them. Municipality selection does not narrow NOAA coverage. No county dropdown or new topic was added.
+- **API:** `GET /api/noaa-water?county=miami-dade|broward` returns the station directory plus `status`, `retrievedAt`, `checkedAt` and station `observation`. Unknown county returns 400. A valid directory returns 200 even when live observation status is `empty` or `unavailable`.
+- **Observation:** `value`, `units: "m"`, `datum: "MLLW"`, UTC `observedAt`, `quality`, raw four-part `flags` and `qualityFlagged`. Requests fix `water_level`, `date=latest`, metric units, MLLW and GMT. NOAA's latest query covers the most recent 18 minutes.
+- **Freshness:** independent per-county six-minute caches; one-minute backend retry after failure. Up to 30 minutes is recent, over 30 minutes is stale, and after two hours the value is withheld. Refresh failures preserve bounded prior values with a warning. Retrieval never extends observation age. Times over five minutes in the future and non-finite values are rejected.
+- **Quality:** preliminary and verified status and flags are preserved. The first preliminary flag is a sample outlier count; remaining flags identify tolerance checks. The popup explains MLLW as a station reference and distinguishes the measurement from street flood depth.
+- **Implementation:** `noaa_water.py` contains functions; `noaa_water_feed.py` contains the single `NoaaWaterFeed` class. Retrieval is keyless and invokes neither Tavily nor Claude. CI uses synthetic NOAA observations.
+
+References: [active station metadata](https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels), [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), [data API](https://api.tidesandcurrents.noaa.gov/api/prod/), [quality fields](https://api.tidesandcurrents.noaa.gov/api/prod/responseHelp.html). Tavily CLI was unavailable; documentation was read with the available web tool and API responses checked directly.
+
+Q1–Q3 total: 105–165 minutes; target 135 minutes. Focused regression and documentation close-out have a separate 45–75 minute allowance, giving the proposed release estimate of 150–240 minutes (2.5–4 h). The earlier full N1 plan (3–5 h) also includes tide predictions and broader integration scope.
+
+## Implemented observation flow
+
+```mermaid
+flowchart LR
+    A["Verified two-station catalogue"] --> C["Per-county NOAA water-level cache"]
+    B["NOAA latest observed levels"] --> C
+    C --> D["GET /api/noaa-water?county="]
+    D --> E["Water / Coastal topic: both station pins"]
+    E --> F["Bilingual level, MLLW, time, quality and freshness"]
+```
+
+## Original full N1 estimate and tracking
+
+Original full-scope total: **180–300 minutes (3–5 hours)**, with a **240-minute planning target**. The N1 estimates below include predictions and remain the original baseline; they do not imply all N1 work is complete. Q1–Q3 actuals above record the authorized observation-only increment. Severity refers to task categories in [SEVERITY.md](SEVERITY.md).
 
 | Step | Scope and completion criterion | Severity | ETA (min) | Target (min) | Actual / variance | Status |
 |---|---|---|---:|---:|---|---|
@@ -44,6 +93,6 @@ flowchart LR
 
 Implementation is complete when both counties have an explicit coverage result, appropriate available stations appear without municipality selection, and unavailable coverage is disclosed without inventing a local measurement. A nearby station may provide regional context; its county and representativeness must be stated. Do not label a station reading as street flood depth. Predictions and observations must retain their distinct meanings; comparisons require matching datum, units and time basis.
 
-This plan proposes no new topic ID or endpoint name yet. N1.2 must decide how the control fits existing Water topics and whether any configuration, API contract or UI additions are needed. Direct feed retrieval should not invoke Tavily or Claude.
+Q1–Q3 use the existing coastal topic and `/api/noaa-water` contract above. Prediction display and observed-versus-predicted comparisons remain planned. Direct feed retrieval does not invoke Tavily or Claude.
 
 Source references: [NOAA web services](https://www.tidesandcurrents.noaa.gov/web_services_info.html), [CO-OPS API documentation](https://api.tidesandcurrents.noaa.gov/api/prod/). Product support, station availability and current usage requirements must be rechecked during N1.1.

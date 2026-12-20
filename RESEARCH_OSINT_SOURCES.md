@@ -1,6 +1,6 @@
 # Public-source intelligence for FourForces
 
-Reviewed December 19, 2026. Publicly available information can supplement the existing map and briefs for Miami-Dade and Broward. A publicly viewable page is not automatically a reusable or real-time data feed. This review identifies candidates; no new feed has been integrated.
+Reviewed December 19, 2026. Publicly available information can supplement the existing map and briefs for Miami-Dade and Broward. A publicly viewable page is not automatically a reusable or real-time data feed. This review identifies candidates; NOAA coastal station observations were subsequently integrated for both counties in Q1–Q3.
 
 | Candidate | Coverage and potential | Decision and outstanding checks |
 |---|---|---|
@@ -16,11 +16,11 @@ Reviewed December 19, 2026. Publicly available information can supplement the ex
 |---|---|---|---|
 | [NWS API](https://www.weather.gov/documentation/services-web-api) | GeoJSON, JSON-LD, CAP XML, Atom, depending on endpoint | Warning boundaries and weather observations for both counties; alerts may require zone geometry lookup. | Alerts already integrated. |
 | [FEMA NFHL](https://msc.fema.gov/msccontent/FEMA_Hazard_Products_Direct_Download.pdf) | Downloadable GIS geodatabases; map services provide online access | Effective flood-risk boundaries. Risk maps describe mapped hazard rather than current flood observations. | Already integrated through the existing FEMA adapter. |
-| [NOAA CO-OPS](https://www.tidesandcurrents.noaa.gov/web_services_info.html) | JSON, CSV, XML through the data API | Observed water levels and tide predictions at supported stations. Verify suitable station coverage for each county, datum, units, timestamps and quality flags. | Candidate; recommended first investigation. |
+| [NOAA CO-OPS](https://www.tidesandcurrents.noaa.gov/web_services_info.html) | JSON, CSV, XML through the data API | Observed water levels and tide predictions at supported stations. Verify suitable station coverage for each county, datum, units, timestamps and quality flags. | Observed levels implemented in Q1–Q3; predictions remain planned. |
 | [USGS Water Data](https://api.waterdata.usgs.gov/docs/ogcapi) | GeoJSON through OGC APIs | Sensor measurements and monitoring-location metadata. Verify active local stations and parameters; a gauge reading alone does not establish flooding on a particular street. Higher rate limits require an API key. | Candidate; recommended second investigation. |
 | [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/usfs/api/) | CSV area queries and KML fire-detection footprints | Satellite fire detections for Fire. Filter to the counties and retain detection time, sensor and confidence. Detections do not establish an incident perimeter. | Candidate; requires a MAP_KEY. |
 
-Use GeoJSON as the common map representation for vector features. Backend adapters can convert JSON or CSV observations to points, retaining source IDs, observation time, retrieval time, units and quality flags. WMS supplies rendered map images rather than the underlying vector features. Direct structured feeds avoid Tavily and Claude calls for routine retrieval, but provider access conditions and rate limits still apply. No new source in this table has been integrated during this documentation update.
+Use GeoJSON as the common map representation for vector features. Backend adapters can convert JSON or CSV observations to points, retaining source IDs, observation time, retrieval time, units and quality flags. WMS supplies rendered map images rather than the underlying vector features. Direct structured feeds avoid Tavily and Claude calls for routine retrieval, but provider access conditions and rate limits still apply. NOAA observed station levels are now integrated; USGS and FIRMS remain candidates.
 
 ## Delivery priority and estimated completion
 
@@ -36,7 +36,9 @@ These estimates cover one developer verifying coverage, implementing adapters an
 
 Start with NOAA because it adds measured coastal conditions alongside existing warnings. USGS follows after checking useful local gauges; FIRMS expands Fire coverage. Each new source starts with a 30–60 minute source check included in its estimate. City 311 and crowdsourcing investigations remain separate candidates, with no integration ETA until access and data suitability are established.
 
-The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) splits P1 into seven steps with completion criteria, ETA and actual-time tracking. NOAA implementation has not started.
+NOAA's observed-level portion (Q1–Q3) is now delivered for Virginia Key and South Port Everglades. The 3–5 hour estimate above is the original full-scope baseline including predictions, which remain planned. Actual execution and final verification are tracked separately in the NOAA plan.
+
+The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) splits P1 into seven steps with completion criteria, ETA and actual-time tracking. NOAA Q1–Q3 deliver station pins and latest observed levels; tide predictions remain planned.
 
 ## Other public-report investigations
 
