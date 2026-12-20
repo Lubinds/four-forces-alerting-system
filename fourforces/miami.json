@@ -403,8 +403,7 @@
   "topics": {
     "storms": {
       "forces": [
-        "air",
-        "water"
+        "air"
       ],
       "query_terms": "tropical storm hurricane flood warning tornado warning storm surge",
       "official_domains": [
@@ -421,17 +420,11 @@
         "Hurricane Warning",
         "Tropical Storm Watch",
         "Tropical Storm Warning",
-        "Storm Surge Watch",
-        "Storm Surge Warning",
         "Tornado Watch",
         "Tornado Warning",
         "Severe Thunderstorm Watch",
         "Severe Thunderstorm Warning",
         "Extreme Wind Warning",
-        "Flood Watch",
-        "Flood Warning",
-        "Flash Flood Watch",
-        "Flash Flood Warning",
         "Tropical Cyclone Statement",
         "Hurricane Local Statement",
         "Wind Advisory",
@@ -545,7 +538,7 @@
       "forces": [
         "land"
       ],
-      "query_terms": "street flooding flooded roads standing water road flooding",
+      "query_terms": "flooded streets street flooding standing water roads underwater",
       "official_domains": [
         "weather.gov",
         "miamidade.gov"
@@ -559,14 +552,7 @@
       "use_media": true,
       "tavily_topic": "news",
       "time_range": "week",
-      "freshness_hours": 48,
-      "nws_events": [
-        "Flood Advisory",
-        "Flood Statement",
-        "Flood Warning",
-        "Flash Flood Statement",
-        "Flash Flood Warning"
-      ]
+      "freshness_hours": 48
     },
     "coastal_flooding": {
       "forces": [
@@ -594,6 +580,35 @@
         "Coastal Flood Warning",
         "Storm Surge Watch",
         "Storm Surge Warning"
+      ]
+    },
+    "rain_flooding": {
+      "forces": [
+        "water"
+      ],
+      "query_terms": "flood warning flash flood heavy rain flooding",
+      "official_domains": [
+        "weather.gov",
+        "miamidade.gov"
+      ],
+      "lookup_links": [
+        {
+          "title": "NWS Miami-South Florida",
+          "url": "https://www.weather.gov/mfl/"
+        }
+      ],
+      "use_media": true,
+      "tavily_topic": "news",
+      "time_range": "week",
+      "freshness_hours": 48,
+      "nws_events": [
+        "Flood Advisory",
+        "Flood Statement",
+        "Flood Watch",
+        "Flood Warning",
+        "Flash Flood Watch",
+        "Flash Flood Statement",
+        "Flash Flood Warning"
       ]
     },
     "boil_water": {

@@ -22,8 +22,8 @@ const UI = {
     resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para ver el tablero.", filteredBoard: "Ver tablero", topics: "temas",
-    mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar", showWaterLayers: "Mostrar capas de Agua",
-    waterLayers: "Capas de inundación", flood: "Inundaciones y crecidas repentinas", coastal: "Inundaciones costeras y marejada ciclónica",
+    mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar",
+    waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
     waterHelp: "Línea continua para avisos de inundación y discontinua para avisos costeros.",
     waterNotices: "Avisos de inundación del NWS", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
@@ -51,8 +51,8 @@ const UI = {
     resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to view the board.", filteredBoard: "View board", topics: "topics",
-    mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close", showWaterLayers: "Show Water layers",
-    waterLayers: "Flood layers", flood: "Floods and flash floods", coastal: "Coastal flooding and storm surge",
+    mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close",
+    waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices.",
     waterNotices: "NWS flood notices", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
@@ -134,6 +134,7 @@ function fillMenus() {
       state.selectedTopic = null;
       force.value = value;
       force.dispatchEvent(new Event("change"));
+      void loadElementBoard();
     });
     const topics = document.createElement("div");
     topics.className = "force-topics";
@@ -158,6 +159,7 @@ function fillMenus() {
         state.selectedTopic = item.id;
         $("#topic").value = item.id;
         $("#topic").dispatchEvent(new Event("change"));
+        void loadElementBoard(); // Searches only when the element's board isn't loaded yet.
       });
       topics.append(topicButton);
     }
@@ -196,7 +198,7 @@ function fillTopics() {
   topic.replaceChildren(...forces.map((force) => {
     const group = document.createElement("optgroup");
     group.label = forceName(force);
-    // Primary topics first. When filtering, include shared topics such as storms under Water.
+    // Primary topics first. When filtering, include topics shared with another element.
     const topics = state.config.topics.filter((x) => x.forces[0] === force);
     if (selected) topics.push(...state.config.topics.filter((x) => x.forces.slice(1).includes(force)));
     topics.forEach((x) => group.append(option(x.id, x.labels[state.lang])));
@@ -220,6 +222,14 @@ const waterFeed = {
   status: "loading", snapshot: null, notices: [], pending: false, refreshAt: 0, timer: null, renderedList: null, generation: 0,
 };
 const inWater = () => $("#force").value === "water";
+// Each map layer belongs to one element and is shown by its chips; choosing the whole element shows all its layers.
+const LAYERS = {
+  flood: { force: "water", topics: ["rain_flooding"] },
+  coastal: { force: "water", topics: ["coastal_flooding"] },
+  street: { force: "land", topics: ["street_flooding", "road_closures"] },
+};
+const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
+  (!state.selectedTopic || LAYERS[id].topics.includes(state.selectedTopic));
 const inLand = () => $("#force").value === "land";
 // Street reports load only while the switch is on in Land, separately from
 // the NWS notices, FEMA zones and the brief. They never start a search.
@@ -276,6 +286,7 @@ function initLayerControl() {
     state.selectedTopic = null;
     $("#force").value = id;
     $("#force").dispatchEvent(new Event("change"));
+    void loadElementBoard();
   });
   $("#map-layers-toggle").addEventListener("click", () => {
     hideFemaZones();
@@ -287,14 +298,6 @@ function initLayerControl() {
     }
   });
   $("#map-layers-close").addEventListener("click", () => setLayersOpen(false, true));
-  $("#map-layers-water").addEventListener("click", () => {
-    if (state.busy) return;
-    hideFemaZones();
-    state.selectedTopic = null;
-    $("#force").value = "water";
-    $("#force").dispatchEvent(new Event("change"));
-    $('[data-layer="flood"]').focus(); // The first switch the Water choice revealed.
-  });
   document.addEventListener("pointerdown", (event) => {
     if (!control.contains(event.target)) {
       if (!$("#map-layers-panel").hidden) setLayersOpen(false);
@@ -326,26 +329,27 @@ function renderWaterLayers() {
   const panel = $("#water-layers");
   panel.hidden = $("#water-notices").hidden = !inWater();
   $("#land-layers").hidden = !inLand();
-  $("#map-layers-prompt").hidden = inWater();
   text($("#map-layers-county"), "Miami-Dade · Broward");
-  for (const control of panel.querySelectorAll("[data-layer]")) {
-    const id = control.dataset.layer;
+  for (const row of panel.querySelectorAll("[data-layer]")) {
+    const id = row.dataset.layer;
     const layer = waterLayers[id];
     // Always reconcile the map, including when leaving Water.
-    const matchesTopic = !state.selectedTopic ||
-      (id === "flood" && state.selectedTopic === "storms") ||
-      (id === "coastal" && state.selectedTopic === "coastal_flooding");
-    MAP.overlays[id]?.(layer, !panel.hidden && matchesTopic);
-    control.checked = layer.visible;
+    layer.visible = layerSelected(id);
+    row.classList.toggle("layer-on", layer.visible);
+    MAP.overlays[id]?.(layer, !panel.hidden);
     text($(`#${id}-status`), layerDescription(layer, state.lang));
   }
+  // Leaving the street layer clears its reports, so choosing it again loads them fresh.
+  const street = layerSelected("street");
+  if (streetFeed.visible && !street) resetStreetReports();
+  streetFeed.visible = street;
   renderStreetReports();
 }
 
 function renderStreetReports() {
   updateLayerPreview();
   const shown = inLand() && streetFeed.visible;
-  $("#street-enabled").checked = streetFeed.visible;
+  $('[data-layer="street"]').classList.toggle("layer-on", streetFeed.visible);
   $("#street-reports").hidden = !shown;
   // Popups are built when opened, so they read the latest closures without redrawing markers.
   const data = streetFeed.data;
@@ -771,7 +775,7 @@ function request(path, query, handlers, signal) {
 
 function render({ html, data }) {
   const result = $("#result");
-  state.result = { area: $("#area").value, data };
+  state.result = { county: state.county, area: $("#area").value, data };
   result.classList.remove("show");
   result.innerHTML = html; // Server-rendered and escaped by brief.py (_h).
   filterResult();
@@ -783,7 +787,7 @@ function render({ html, data }) {
 function renderCountyBriefs(results) {
   const result = $("#result");
   const first = results.find((entry) => entry.value)?.value;
-  state.result = { area: "", data: first.data };
+  state.result = { county: state.county, area: "", data: first.data };
   result.classList.remove("show");
   result.replaceChildren();
   for (const entry of results) {
@@ -899,8 +903,8 @@ function runBrief({ fresh = false } = {}) {
 
 function runBoard() {
   if (!$("#force").value) return;
+  // Always the whole element: a chosen topic only narrows the result locally.
   const query = { county: state.county, area: $("#area").value, lang: state.lang, force: $("#force").value };
-  if (state.selectedTopic) query.topic = state.selectedTopic;
   return runSearch("board", query, {
     topic: (p) => {
       $("#progress .bar span").style.width = `${(100 * p.done) / p.total}%`;
@@ -909,9 +913,23 @@ function runBoard() {
   });
 }
 
+// One search per element: its board holds every topic, and topic chips narrow it locally.
+function boardCovers(force) {
+  const last = state.result;
+  const ids = state.config.topics.filter((item) => item.forces.includes(force)).map((item) => item.id);
+  return Boolean(last?.data?.briefs) && last.county === state.county && last.area === $("#area").value &&
+    last.data.language === state.lang && ids.every((id) => last.data.briefs[id]);
+}
+
+function loadElementBoard() {
+  const force = $("#force").value;
+  if (!force || boardCovers(force)) return;
+  return runBoard();
+}
+
 function setBusy(busy) {
   state.busy = busy;
-  document.querySelectorAll(".controls button:not([data-county]), .controls select, #reset-area, #force, #map-layers-water, .langs button").forEach((el) => { el.disabled = busy; });
+  document.querySelectorAll(".controls button:not([data-county]), .controls select, #reset-area, #force, .langs button").forEach((el) => { el.disabled = busy; });
 }
 
 // ---------------------------------------------------------------- demo (?demo=1)
@@ -1055,21 +1073,6 @@ async function start() {
   }));
   initMap();
   initLayerControl();
-  $("#land-layers").addEventListener("change", (event) => {
-    const control = event.target;
-    if (control.id === "street-enabled") {
-      streetFeed.visible = control.checked;
-      if (!control.checked) resetStreetReports();
-      renderStreetReports();
-      syncWaterFeed();
-    }
-  });
-  $("#water-layers").addEventListener("change", (event) => {
-    const control = event.target;
-    if (!Object.hasOwn(waterLayers, control.dataset.layer)) return;
-    waterLayers[control.dataset.layer].visible = control.checked;
-    renderWaterLayers();
-  });
   $("#force").addEventListener("change", () => {
     fillTopics(); selectionChanged(); syncWaterFeed(); MAP.fema?.update();
   });
@@ -1083,6 +1086,7 @@ async function start() {
     updateTopicButtons();
     renderWaterLayers();
     selectionChanged();
+    syncWaterFeed(); // A chip can start or stop the street reports.
   });
   $("#go").addEventListener("click", () => runBrief());
   // Shareable links: ?area=doral&topic=road_closures&lang=es&run=brief (or run=board).

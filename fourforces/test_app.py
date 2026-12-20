@@ -336,7 +336,7 @@ def test_board_requires_an_element(server, web_clients):
 
 @pytest.mark.parametrize(("force", "topics"), [
     ("air", {"storms", "smoke"}),
-    ("water", {"storms", "coastal_flooding", "boil_water", "beach_water_quality", "rip_currents"}),
+    ("water", {"coastal_flooding", "rain_flooding", "boil_water", "beach_water_quality", "rip_currents"}),
     ("fire", {"heat", "wildfire"}),
     ("land", {"power_outages", "road_closures", "street_flooding"}),
 ])

@@ -42,12 +42,12 @@ const copy = {
   en: {
     title: "Flood map legend", risk: "FEMA high-risk flood zones",
     notes: "The county view merges the largest high-risk areas; zoom in for the exact zones. Active notices come from the National Weather Service.",
-    active: "NWS active notices", flood: "Flood and flash flood", coastal: "Coastal flooding and storm surge",
+    active: "NWS active notices", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
   },
   es: {
     title: "Leyenda del mapa de inundaciones", risk: "Zonas de alto riesgo de inundación de FEMA",
     notes: "La vista del condado agrupa las mayores zonas de alto riesgo; acerca el mapa para ver las zonas exactas. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
-    active: "Avisos vigentes del NWS", flood: "Inundación y crecida repentina", coastal: "Inundación costera y marejada ciclónica",
+    active: "Avisos vigentes del NWS", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
   },
 };
 

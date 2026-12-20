@@ -401,6 +401,12 @@
         }
       ]
     },
+    "rain_flooding": {
+      "official_domains": [
+        "weather.gov",
+        "broward.org"
+      ]
+    },
     "boil_water": {
       "official_domains": [
         "broward.floridahealth.gov"

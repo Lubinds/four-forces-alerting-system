@@ -14,13 +14,15 @@ The element filter groups topics by the `forces` array in [miami.json](fourforce
 
 | Research topic | Force | What the brief can report |
 |---|---|---|
-| Storms | Air, Water | Active tropical storms, wind and tornado notices, flood and surge notices. Preserve the geographic scope of each warning. |
+| Storms | Air | Active tropical storms, wind, thunderstorm and tornado notices. Surge and flood notices belong to the Water topics. Preserve the geographic scope of each warning. |
 | Heat | Fire | Observed heat index, forecast peak and effective heat advisories. Clearly distinguish observations from forecasts. |
 | Wildfire | Fire | Dated fire-agency incident updates. Identify a named wildfire or report containment only when the incident source supports it. |
 | Smoke | Air | Air-quality readings and smoke advisories. Attribute poor air quality to a particular fire only when a source makes that connection. |
 | Power outages | Land | Utility or emergency-management reports for the requested area. Customer counts and restoration estimates require an attributable update and timestamp. |
 | Road closures | Land | Transportation or local-government notices with road, segment, direction and effective period when available. A news report of flooding supports a flooding report. Closure status requires a closure notice. |
-| Coastal flooding | Water | NWS coastal flood statements, advisories, watches and warnings, storm surge watches and warnings, and reports of king-tide flooding. Preserve the notice type, time window and affected shoreline. |
+| Coastal flooding & storm surge | Water | NWS coastal flood statements, advisories, watches and warnings, storm surge watches and warnings, and reports of king-tide flooding. Preserve the notice type, time window and affected shoreline. |
+| Rain & flash floods | Water | NWS flood and flash flood advisories, statements, watches and warnings. Preserve the notice type, time window and affected area. |
+| Street flood | Land | Reports of flooded streets from NWS storm reports and the news. No NWS warnings: those belong to the Water topics. |
 | Boil water | Water | Precautionary boil water notices from the county, utilities (North Miami, North Miami Beach) or the Department of Health, including the area served and when the notice was rescinded. |
 | Beach water quality | Water | DOH-Miami-Dade swim advisories (enterococcus) and sargassum updates. A later notice that lifts an advisory sets the current status. |
 | Rip currents | Water | NWS Rip Current Statements, High Surf and Beach Hazards alerts for the coast. Preserve the alert window and the coastal zones. Link the NWS Miami surf zone forecast and Ocean Rescue. |
@@ -146,7 +148,7 @@ flowchart TD
     O --> M
 ```
 
-**M1 · Layer controls.** The map's **Layers** disclosure contains the independent FEMA and NWS switches for the selected county. **Show Water layers** selects Water from inside the panel. Closing the panel leaves enabled layers visible. Pressing Escape closes it and returns focus to **Layers**. Keep the area, zoom, language and current brief stable. Hide Water overlays on leaving the element. Loading geographic data must not initiate a Tavily search or Claude summary. Keep layer visibility and fetch status independent of `search_state`. Show the last successful update and distinguish loading, available, empty, missing coverage, stale and unavailable. A failed layer must leave unrelated layers and the brief usable.
+**M1 · Layer controls.** The map's **Layers** disclosure lists each element's topic chips. Each map layer belongs to one chip: choosing the element shows all its layers, and choosing a chip shows only that chip's layer. Closing the panel leaves enabled layers visible. Pressing Escape closes it and returns focus to **Layers**. Keep the area, zoom, language and current brief stable. Hide Water overlays on leaving the element. Loading geographic data must not initiate a Tavily search or Claude summary. Keep layer visibility and fetch status independent of `search_state`. Show the last successful update and distinguish loading, available, empty, missing coverage, stale and unavailable. A failed layer must leave unrelated layers and the brief usable.
 
 **M2.1–M2.3 · County warning data.** `fetch_county_flood_alerts(city)` requests Florida GeoJSON. County matching uses the official SAME code, with configured zone codes and county names as fallbacks when SAME codes are absent. It retains the original event name and regional scope. [County fetcher](fourforces/brief.py) · [NWS geolocation guide](https://www.weather.gov/media/documentation/docs/NWS_Geolocation.pdf)
 

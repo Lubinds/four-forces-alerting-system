@@ -114,12 +114,13 @@ def test_empty_county_feed(monkeypatch):
 
 
 def test_only_configured_flood_events_are_selected_without_a_cap():
-    flood = ["Flood Watch", "Flood Warning", "Flash Flood Watch", "Flash Flood Warning"]
+    flood = ["Flood Advisory", "Flood Statement", "Flood Watch", "Flood Warning", "Flash Flood Watch",
+             "Flash Flood Statement", "Flash Flood Warning"]
     coastal = ["Coastal Flood Statement", "Coastal Flood Advisory", "Coastal Flood Watch", "Coastal Flood Warning",
                "Storm Surge Watch", "Storm Surge Warning"]
     regional = "Broward County; Inland Miami-Dade County"
     features = [feature(i, event=event, areaDesc=regional) for i, event in enumerate(flood + coastal)]
-    unrelated = ["Hurricane Warning", "Rip Current Statement", "Flood Advisory"]
+    unrelated = ["Hurricane Warning", "Rip Current Statement", "Tornado Warning"]
     features += [feature(i + 20, event=event) for i, event in enumerate(unrelated)]
     records = select_flood_alerts(features + [features[8]], CITY["topics"], now=NOW)
     assert [r["properties"]["event"] for r in records] == flood + coastal

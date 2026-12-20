@@ -40,7 +40,7 @@ def page(chrome, server, request):
       }, true);
     """)
     try:
-        tab.goto(server + "/?force=water&area=doral&lang=en&topic=storms")
+        tab.goto(server + "/?force=water&area=doral&lang=en&topic=rain_flooding")
         # The element menu is a hidden <select> mirrored by buttons in Layers; wait for setup.
         tab.wait_for_function("() => !document.querySelector('#force').disabled")
         tab.locator("#water-refresh:enabled").wait_for()
@@ -69,6 +69,23 @@ def open_layers(page):
         page.locator("#map-layers-toggle").click()
     page.locator("#map-layers-more").click()
     playwright.expect(page.locator("#map-layers-panel")).to_be_visible()
+
+
+LAYER_ON = re.compile(r"\blayer-on\b")
+
+
+def layer_on(page, layer):
+    """A map layer is on when its element, or one of its chips, is chosen."""
+    return bool(LAYER_ON.search(page.locator(f'[data-layer="{layer}"]').get_attribute("class") or ""))
+
+
+def choose_topic(page, force, topic):
+    """Pick one topic chip in Layers, which shows only that topic's map layer."""
+    if page.locator("#map-layers-panel").is_hidden():
+        open_layers(page)
+    chip = page.locator(f'#layer-forces .force-row[data-force="{force}"] [data-topic="{topic}"]')
+    chip.click()
+    playwright.expect(chip).to_have_attribute("aria-pressed", "true")
 
 
 def choose_force(page, value):
@@ -140,22 +157,28 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     pressed = page.evaluate("() => [...document.querySelectorAll('#layer-forces .force-tile')].map(b => b.getAttribute('aria-pressed'))")
     values = page.evaluate("() => [...document.querySelectorAll('#force option')].slice(1).map(o => o.value)")
     assert pressed == [str(value == "air").lower() for value in values]
-    page.keyboard.press("Tab")
-    water = panel.get_by_role("button", name="Show Water layers")
-    playwright.expect(water).to_be_focused()
+    panel.locator('.force-row[data-force="water"] .force-tile').focus()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
-    playwright.expect(panel.get_by_role("switch")).to_have_count(2)
-    flood = panel.get_by_role("switch", name="Floods and flash floods")
-    playwright.expect(flood).to_be_focused()  # The first switch the Water choice revealed.
+    # No switches: the whole element shows both of its layers, listed as status rows.
+    playwright.expect(panel.get_by_role("switch")).to_have_count(0)
+    rows = panel.locator("#water-layers [data-layer]")
+    playwright.expect(rows).to_have_count(2)
+    playwright.expect(panel.locator("#flood-label")).to_have_text("Rain & flash floods")
+    playwright.expect(panel.locator("#coastal-label")).to_have_text("Coastal flooding & storm surge")
+    playwright.expect(rows.first).to_have_class(LAYER_ON)
+    playwright.expect(rows.last).to_have_class(LAYER_ON)
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
       return panel.top >= 0 && panel.bottom <= innerHeight &&
         panel.left >= 0 && panel.right <= innerWidth;
     }""")
 
-    page.keyboard.press("Space")
-    playwright.expect(flood).to_be_checked()
+    rain = panel.locator('.force-row[data-force="water"] [data-topic="rain_flooding"]')
+    rain.focus()
+    page.keyboard.press("Enter")  # One chip shows only its own layer.
+    playwright.expect(rows.first).to_have_class(LAYER_ON)
+    playwright.expect(rows.last).not_to_have_class(LAYER_ON)
     url = page.url
     page.keyboard.press("Escape")
     playwright.expect(panel).to_be_hidden()
@@ -163,15 +186,16 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     assert trigger.get_attribute("aria-expanded") == "false" and page.url == url
 
     open_layers(page)
-    playwright.expect(flood).to_be_checked()
+    playwright.expect(rows.first).to_have_class(LAYER_ON)
     page.locator('[data-lang="es"]').click()
     playwright.expect(panel).to_be_hidden()
     playwright.expect(trigger).to_have_count(0)
     playwright.expect(page.get_by_role("button", name="Capas", exact=True)).to_be_visible()
     open_layers(page)
-    playwright.expect(panel.get_by_role("switch", name="Inundaciones y crecidas repentinas")).to_be_checked()
+    playwright.expect(panel.locator("#flood-label")).to_have_text("Lluvias e inundaciones repentinas")
+    playwright.expect(rows.first).to_have_class(LAYER_ON)
     choose_force(page, "land")
-    panel.locator("#street-enabled").scroll_into_view_if_needed()
+    panel.locator("#street-label").scroll_into_view_if_needed()
     assert panel.evaluate("""el => {
       const lastSwitch = el.querySelector('#street-label').getBoundingClientRect();
       return lastSwitch.bottom <= el.getBoundingClientRect().bottom;
@@ -411,17 +435,25 @@ def test_air_topics_in_layers_select_topic_without_search(page, web_clients):
 def test_water_topic_filters_visible_warning_outlines(page):
     update(page, "flood", SAMPLE["flood"])
     update(page, "coastal", SAMPLE["coastal"])
-    open_layers(page)
-    page.locator('[data-layer="flood"]').check()
-    page.locator('[data-layer="coastal"]').check()
-    playwright.expect(page.locator(".water-flood")).to_have_count(1)
-    playwright.expect(page.locator(".water-coastal")).to_have_count(1)
-    page.locator('[data-force="water"] [data-topic="coastal_flooding"]').click()
-    playwright.expect(page.locator(".water-flood")).to_have_count(0)
-    playwright.expect(page.locator(".water-coastal")).to_have_count(1)
-    page.locator('[data-force="water"] [data-topic="storms"]').click()
-    playwright.expect(page.locator(".water-flood")).to_have_count(1)
-    playwright.expect(page.locator(".water-coastal")).to_have_count(0)
+    flood, coastal = page.locator(".water-flood"), page.locator(".water-coastal")
+    # The whole Water element shows both layers; each chip shows only its own layer.
+    playwright.expect(flood).to_have_count(1)
+    playwright.expect(coastal).to_have_count(1)
+    choose_topic(page, "water", "coastal_flooding")
+    playwright.expect(flood).to_have_count(0)
+    playwright.expect(coastal).to_have_count(1)
+    choose_topic(page, "water", "rain_flooding")
+    playwright.expect(flood).to_have_count(1)
+    playwright.expect(coastal).to_have_count(0)
+    # Storms belongs to Air only; Water has no Storms chip.
+    playwright.expect(page.locator('[data-force="water"] [data-topic="storms"]')).to_have_count(0)
+    playwright.expect(page.locator('[data-force="air"] [data-topic="storms"]')).to_have_count(1)
+    choose_topic(page, "water", "boil_water")  # No layer belongs to this topic.
+    playwright.expect(flood).to_have_count(0)
+    playwright.expect(coastal).to_have_count(0)
+    choose_force(page, "water")
+    playwright.expect(flood).to_have_count(1)
+    playwright.expect(coastal).to_have_count(1)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -434,7 +466,8 @@ def test_more_opens_map_details_without_fema_switch(page):
     assert not panel.get_by_role("switch", name="FEMA flood zones").count()
     playwright.expect(panel.locator("#layer-forces .force-tile")).to_have_count(4)
     choose_force(page, "water")
-    playwright.expect(panel.get_by_role("switch", name="Floods and flash floods")).to_be_visible()
+    playwright.expect(panel.locator("#flood-label")).to_have_text("Rain & flash floods")
+    playwright.expect(panel.get_by_role("switch")).to_have_count(0)
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
@@ -532,8 +565,6 @@ def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, co
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     tavily, claude = web_clients
-    flood = page.locator('[data-layer="flood"]')
-    coastal = page.locator('[data-layer="coastal"]')
     paths = page.locator(".leaflet-water-pane path")
     finding = page.locator("#result .finding").first
     assert not tavily.calls and not claude.calls
@@ -558,19 +589,19 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
 
     update(page, "flood", SAMPLE["flood"])
     update(page, "coastal", SAMPLE["coastal"])
-    assert paths.count() == 0
-    open_layers(page)
-    flood.press("Space")
-    assert flood.is_checked() and not coastal.is_checked()
-    assert page.locator(".water-flood").count() == 1 and paths.count() == 1
-    coastal.check()
-    assert paths.count() == 2
+    # The whole Water element shows both layers; each chip shows only its own.
+    playwright.expect(paths).to_have_count(2)
     for path in paths.all():
         assert path.bounding_box()["width"] > 0
+    choose_topic(page, "water", "rain_flooding")
+    playwright.expect(paths).to_have_count(1)
+    assert page.locator(".water-flood").count() == 1 and layer_on(page, "flood") and not layer_on(page, "coastal")
+    choose_topic(page, "water", "coastal_flooding")
+    playwright.expect(paths).to_have_count(1)
     assert page.locator(".water-coastal").get_attribute("stroke-dasharray")
-    flood.uncheck()
-    assert paths.count() == 1 and page.locator(".water-coastal").count() == 1
-    flood.check()
+    choose_topic(page, "water", "rain_flooding")  # Back to the brief's own topic.
+    choose_force(page, "water")
+    playwright.expect(paths).to_have_count(2)
     assert view(page) == original and finding.is_visible()
 
     page.locator('[data-lang="es"]').click()
@@ -581,18 +612,19 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     assert paths.count() == 1 and page.locator(".water-coastal").count() == 1
     page.locator('[data-lang="en"]').click()
     assert view(page) == original and finding.is_visible()
-    open_layers(page)
-    coastal.uncheck()
-    assert paths.count() == 0
-    coastal.check()
-    assert paths.count() == 1
+    choose_topic(page, "water", "rain_flooding")  # The flood layer has no current data.
+    playwright.expect(paths).to_have_count(0)
+    choose_force(page, "water")
+    playwright.expect(paths).to_have_count(1)
 
     choose_force(page, "air")
     assert page.locator("#water-layers").is_hidden() and paths.count() == 0
     update(page, "flood", SAMPLE["flood"])  # Late data while Water is hidden.
     assert paths.count() == 0
+    choose_topic(page, "water", "rain_flooding")  # Air chose its own topic; return to the brief's.
     choose_force(page, "water")
-    assert paths.count() == 2 and flood.is_checked() and coastal.is_checked()
+    playwright.expect(paths).to_have_count(2)
+    assert layer_on(page, "flood") and layer_on(page, "coastal")
     assert view(page) == original and finding.is_visible()
     # The default flood-risk overview loads at most once per county, when the map first shows a wide view.
     overview = [url for url in requests if "/api/flood-risk-overview?" in url]
@@ -641,11 +673,9 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     page.locator("#water-refresh").click()
 
     fema_switch = page.locator("#fema-enabled")
-    flood_switch = page.locator('[data-layer="flood"]')
     open_layers(page)
     playwright.expect(fema_switch).not_to_be_checked()
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
-    flood_switch.press("Space")
     page.locator("#map-layers-close").click()
     legend = page.locator("#fema-legend")
     known_outline = page.locator(".leaflet-fema-pane .fema-zone-a")
@@ -700,11 +730,11 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
     playwright.expect(legend).to_be_hidden()
     playwright.expect(known_outline).to_have_count(0)
     playwright.expect(flood_outline).to_have_count(1)
+    choose_topic(page, "water", "coastal_flooding")  # Only the coastal layer stays.
+    playwright.expect(flood_outline).to_have_count(0)
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
     playwright.expect(known_outline).to_have_count(1)
-    flood_switch.press("Space")
     playwright.expect(flood_outline).to_have_count(0)
-    playwright.expect(known_outline).to_have_count(1)
     assert all(not client.calls for client in web_clients)
 
 
@@ -763,9 +793,6 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     playwright.expect(notice).to_have_count(2)
     assert notice.first.get_by_role("link").get_attribute("href") == uri
     assert "no drawable boundary" in notice.last.inner_text()
-    open_layers(page)
-    page.locator('[data-layer="flood"]').press("Space")
-    page.locator("#map-layers-close").click()
     page.wait_for_function("() => testMap.getZoom() === 12")
     outline = page.locator(".water-flood")
     playwright.expect(outline).to_have_count(1)

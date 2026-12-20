@@ -57,33 +57,27 @@
             <input id="fema-enabled" type="checkbox" checked tabindex="-1">
             <span id="fema-status"></span>
           </div>
-          <div id="map-layers-prompt">
-            <button type="button" id="map-layers-water" class="secondary" data-i18n="showWaterLayers"></button>
-          </div>
           <div id="water-layers" role="group" aria-labelledby="map-layers-title" hidden>
-            <label class="water-option">
-              <input type="checkbox" role="switch" data-layer="flood" aria-labelledby="flood-label" aria-describedby="flood-status">
+            <div class="water-option" data-layer="flood">
               <span>
                 <span id="flood-label" data-i18n="flood"></span>
                 <span id="flood-status" class="meta" role="status"></span>
               </span>
-            </label>
-            <label class="water-option">
-              <input type="checkbox" role="switch" data-layer="coastal" aria-labelledby="coastal-label" aria-describedby="coastal-status">
+            </div>
+            <div class="water-option" data-layer="coastal">
               <span>
                 <span id="coastal-label" data-i18n="coastal"></span>
                 <span id="coastal-status" class="meta" role="status"></span>
               </span>
-            </label>
+            </div>
           </div>
           <div id="land-layers" role="group" aria-labelledby="map-layers-title" hidden>
-            <label class="water-option">
-              <input id="street-enabled" type="checkbox" role="switch" aria-labelledby="street-label" aria-describedby="street-status">
+            <div class="water-option" data-layer="street">
               <span>
                 <span id="street-label" data-i18n="streetReports"></span>
                 <span id="street-status" class="meta" role="status"></span>
               </span>
-            </label>
+            </div>
           </div>
         </section>
       </div>

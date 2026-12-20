@@ -49,10 +49,9 @@ def _references(properties):
 
 def select_flood_alerts(features: list[dict], topics: dict, *, now: datetime) -> list[dict]:
     """Return current notices and their source geometry for later validation."""
-    events = set(topics["storms"].get("nws_events", ())) | set(topics["coastal_flooding"].get("nws_events", ()))
-    coastal_prefixes = ("Coastal Flood ", "Storm Surge ")
-    flood_prefixes = ("Flood ", "Flash Flood ") + coastal_prefixes
-    allowed = {event for event in events if event.startswith(flood_prefixes)}
+    # One map layer per Water topic: coastal flooding and storm surge, and rain and flash floods.
+    coastal = set(topics["coastal_flooding"].get("nws_events", ()))
+    allowed = coastal | set(topics["rain_flooding"].get("nws_events", ()))
 
     latest = {}
     withdrawn = set()
@@ -94,7 +93,7 @@ def select_flood_alerts(features: list[dict], topics: dict, *, now: datetime) ->
             "geometry": feature.get("geometry"),
             "properties": {
                 "event": event,
-                "layer": "coastal" if event.startswith(coastal_prefixes) else "flood",
+                "layer": "coastal" if event in coastal else "flood",
                 "area": area if isinstance(area, str) else "",
                 "headline": headline if isinstance(headline, str) and headline else event,
                 "endsAt": (ends or active_until).isoformat(),
