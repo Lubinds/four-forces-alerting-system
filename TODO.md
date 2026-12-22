@@ -1,6 +1,6 @@
 # FourForces Watch delivery plan
 
-**Phase 4 underway** — Street-flood reports for Miami-Dade and Broward are ingested, located by county and junction, and deduplicated (M6.1–M6.4 done) and shown on the map through the **Street reports** switch in **Layers** (M6.5 done). Each report carries an official closure line, unknown with FDOT and county links until a closure source is approved (M6.6 done). A14 is now verified for both counties; the remaining M6.7 regression, user-guide and demo close-out is next. Phase 3 passed all 28 A13 checks.
+**Phase 4 local close-out complete** — Street-flood reports for Miami-Dade and Broward are ingested, located by county and junction, and deduplicated (M6.1–M6.4 done) and shown on the map through the **Street flood** topic in **Layers** (M6.5 done). Each report carries an official closure line, unknown with FDOT and county links until a closure source is approved (M6.6 done). A14 and the full local M6.7 regression and guide/demo close-out pass. Remote GitHub CI remains pending publication. Phase 3 passed all 28 A13 checks.
 
 [Product requirements](RESEARCH_PRD.md#flood-map-requirements) · [Technical design](RESEARCH_SDD.md#planned-map-layers) · [Acceptance cases](RESEARCH_SDD.md#map-acceptance-tests) · [Run the current app](fourforces/README.md#4-web-app)
 
@@ -224,7 +224,7 @@ See the [source verification notes](RESEARCH_STREET_FLOOD_SOURCES.md) for checke
 | M6.4 | **Done · S2** · Validate county and street locations, deduplicate reports and retain ambiguous ones in text. [Subtasks](#m64-subtasks) · [Outcomes](RESEARCH_STREET_FLOOD_SOURCES.md#final-county-replay) | 120–240 | 180 min | 17 min 7 s timed, plus untimed earlier sessions |
 | M6.5 | **Done · S2** · Add a bilingual street-observation switch to **Layers**. Show when and where flooding was reported, and handle aged data and coverage gaps. [Subtasks](#m65-subtasks) | 150–300 | 225 min | 21 min 58 s |
 | M6.6 | **Done · S2** · No automatable source, so closures stay official lookup links · Verify roadway closures independently against current official notices for the same segment, direction and time. Keep conflicting evidence attributed. [Subtasks](#m66-subtasks) | 90–180 | 135 min | 17 min 23 s |
-| M6.7 | **A14 tested Dec 22** · Pass A14 in both counties. Targeted county/API and Chrome acceptance checks pass; full regression, user guide and demo close-out remain. | 90–150 | 120 min | A14 targeted 1 min 44 s; M6.7 incomplete |
+| M6.7 | **Done · A14 + full local regression** in both counties; guide and demo notes updated. Remote CI follows publication. | 90–150 | 120 min | **12 min 56 s actual** from 05:55:07–06:08:03 UTC; includes environment setup and guide/demo close-out |
 
 ### M6.4 subtasks
 
@@ -310,7 +310,15 @@ Original M6 estimate **12–24 h**, with an **18 h** target. Record elapsed time
 - `test_storm_reports.py`, `test_storm_report_locations.py`, `test_closure_match.py` and `test_street_map.py`: **75 passed** in 24.40 s, including both counties' duplicate/correction handling, ambiguous and unlocated points, age and expiry, official segment/direction/time matching, desktop/mobile and keyboard layer behavior.
 - `test_app.py -k 'storm_reports or road_closures'`: **6 passed** in 3.30 s, including county response shape and source outages.
 - A separate initial targeted run passed 47 in 29.45 s; the complete files above were then run to include resolver and closure cases excluded by that filter. Final regression evidence is 75 + 6, with no failures. `git diff --check` passes.
-- **A14's targeted county and browser acceptance checks pass.** M6.7 remains open for the full regression matrix and user-guide/demo close-out. Remote CI is not run in this step.
+- **A14's targeted county and browser acceptance checks passed.** The complete M6.7 regression and documentation close-out are recorded below.
+
+### M6.7 full regression and guide/demo close-out · December 22, 2026
+
+- M6.7 work interval: **05:55:07–06:08:03 UTC, 12 min 56 s**, against the existing **90–150 min ETA** (120 min target). The interval includes locked dependency setup, both Python matrix runs, Node/replay checks, guide/demo edits and final documentation checks. The first sandboxed attempt could not bind localhost; the full suite then ran with loopback access. A 3.11 package sync also needed network access after the sandbox's uv cache/DNS attempt failed.
+- Full Python CI suite: **471 passed on Python 3.11** in 171.25 s and **471 passed on Python 3.13** in 181.39 s. This includes A14 across report parsing, duplicate/correction and expiry, county/junction assignment, separate closure matching, browser interactions, both counties, keyboard access and desktop/mobile layouts.
+- Browser module tests: **40 passed**. Both offline replay exports (`demo.json` and `demo_board.json`) wrote non-empty FourForces Watch HTML reports. No live search was needed for the replays.
+- Updated the main run guide, map guide and demo notes for the current Layers/Map details behavior, FEMA initial visibility and dismissal, both-county street reports and optional NASA footprint walkthrough. `git diff --check` passed. Remote GitHub CI is still pending publication.
+- **M6.7 local close-out complete.**
 
 ### Phase 4 dependencies
 
@@ -329,9 +337,9 @@ flowchart LR
 
 ## Checks for every phase
 
-- [ ] Run `uv run --group browser pytest -q fourforces` and `node --test fourforces/test_*.mjs` with offline fixtures for the relevant [acceptance cases](RESEARCH_SDD.md#map-acceptance-tests). Keep A1–A13 and both saved replays working.
-- [ ] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures.
-- [ ] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) when a phase ships. Only then mark its tasks complete.
+- [x] Run the full browser-enabled acceptance suite on Python 3.11 and 3.13, all Node browser-module tests and both offline replay exports. A1–A14 and both saved replays pass locally; see the M6.7 execution log above.
+- [x] Exercise the single-page map in English and Spanish at mobile and desktop widths, including keyboard use, light and dark themes and source failures; covered by the full headless browser suite.
+- [x] Update [the user guide](fourforces/README.md) and [demo notes](fourforces/video/README.md) for the shipped map behavior.
 
 ## Other backlog
 

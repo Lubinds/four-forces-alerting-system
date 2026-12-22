@@ -39,8 +39,12 @@ The live Claude step takes 15–30 s. The demo waits for it, so the later times 
 
 For a manual walkthrough with the [local server](../README.md#4-web-app) running, open [Miami Beach with Water selected](http://localhost:8000/?lang=en&area=miami_beach&force=water). Selecting Water loads the NWS county warning feed.
 
-1. Open **Layers** in the bottom-left of the map and show the NWS switches. Use **Tab** and **Space** to toggle a layer. Close the panel and show the NWS notice list. If a boundary is visible, open it and show the official source link. Select **coastal flooding** or **storm** and press **Get brief** for a source-linked summary.
+1. Point out the FEMA A/V-zone overview on first load. Open **Layers** in the bottom-left: FEMA hides and the four element icons appear in one row. Choose **Water** to show all Water topics, then open **⋯** and choose **Rain & flash floods** or **Coastal flooding & storm surge**. Close the details panel and show the NWS notice list. If a boundary is visible, open it and show the official source link. Press **Get brief** for a source-linked summary.
 2. Show the source, scope and dates if a notice is available. If there is no match or a search fails, show the actual status and explain what remains unknown.
 3. Point out that each dot represents an area's search result. Show the notice list for warnings without drawable boundaries.
+
+## Map layer demo notes
+
+For a short map-only recording, start with FEMA visible, then show the **Layers** row and **⋯ Map details** panel. The panel lists one element per line and its topic choices on the same line. Demonstrate **Land → Street flood** for recent, located NWS reports in both counties; use a marker popup to show the report time, source and separate closure links. Then demonstrate **Fire → NASA satellite detections** if `FIRMS_MAP_KEY` is configured: the off-by-default topic shades approximate VIIRS scan/track footprints and opens satellite, acquisition, confidence, FRP and footprint details on click. A missing detection or stale feed is not proof of safety. See the [map data and limitations](../README.md#flood-map-roadmap) and [NASA footprint implementation notes](../../FIRMS_IMPLEMENTATION_PLAN.md#pixel-footprint-follow-up-fp1fp3).
 
 Record the [planned flood map walkthroughs](../../RESEARCH_PRD.md#delivery-and-release-criteria) as their [phases](../../TODO.md#flood-map-roadmap) ship. Label any sample data used in a recording. The automated script continues to cover Doral road closures.

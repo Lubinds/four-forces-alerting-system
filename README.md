@@ -45,18 +45,18 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 
 You can also open [http://127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1) to play the 60-second demo in the page.
 
-**Using the map:** open **Layers** in the bottom-left of the map. The panel has the element buttons (**All elements**, **Air**, **Water**, **Fire**, **Land**) and the **FEMA flood zones** switch, which starts on. Under Water, the **Coastal flooding & storm surge** and **Rain & flash floods** chips show the two National Weather Service warning layers; under Land, **Street flood** shows street flood reports, covering both counties. The notice list includes text-only alerts and official source links. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
+**Using the map:** FEMA flood zones are visible on initial load for both counties. Click **Layers** in the bottom-left to open the four element icons; this hides FEMA. Choose **Air**, **Water**, **Fire** or **Land** to activate that element's topics. Use the **⋯** button to open map details and select individual topics. Under Water, **Coastal flooding & storm surge** and **Rain & flash floods** show National Weather Service warnings; under Land, **Street flood** shows recent reports for both counties. Under Fire, the optional NASA satellite detections topic can show shaded pixel footprints when configured. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
 
 ## Flood map roadmap
 
-**Phases 1–3 are complete and Phase 4 is underway.** The map opens with the largest FEMA high-risk flood areas for both counties, shaded blue (light for A zones, dark for coastal V zones), under every element. Zoom in to see the exact high-risk zones, or turn off **FEMA flood zones** in **Layers**. Use the bilingual **Flood map legend** to read the patterns. Select a polygon to see its classification, the FIRM panel and effective date at that point, and the official source. Choose **Street flood** under Land to pin recent NWS flood reports at named street junctions. Each report shows when it leaves the map and links to the official closure sources.
+**Phases 1–3 and the local Phase 4 close-out are complete.** FEMA high-risk flood areas for both counties appear on first load, shaded blue (light for A zones, dark for coastal V zones). Opening **Layers** hides the default FEMA overlay and shows the four element icons. Use **⋯ Map details** to pick a topic. The bilingual **Flood map legend** explains A and V patterns. Select a detailed polygon to see its classification, FIRM panel and effective date at that point, and the official source. Choose **Land → Street flood** to pin recent NWS flood reports at named street junctions in both counties. Each report shows when it leaves the map and links to the official closure sources. See [M6.7](TODO.md#phase-4) for local acceptance results and remote CI follow-up.
 
 | Phase | What it adds |
 |---|---|
 | [1 · Complete](TODO.md#phase-1) | Live NWS flood notice layers and text fallback in Miami-Dade |
 | [2 · Complete](TODO.md#phase-2) | FEMA zone polygons and a bilingual legend in Miami-Dade and Broward |
 | [3 · Complete](TODO.md#phase-3) | County-specific municipal publishers, map searches, and CLI briefs and boards for Miami-Dade and Broward |
-| [4 · Underway](TODO.md#phase-4) | [Dated street flood reports](RESEARCH_STREET_FLOOD_SOURCES.md) on the map in both counties, with official closure lookup links (M6.1–M6.6). A14 acceptance is next. |
+| [4 · Local close-out complete](TODO.md#phase-4) | [Dated street flood reports](RESEARCH_STREET_FLOOD_SOURCES.md) on the map in both counties, with official closure lookup links (M6.1–M6.6). A14 and the full local regression pass; remote GitHub CI awaits publication. |
 
 See the [ranked work items](TODO.md#quick-win-ranking) for complexity, estimates and quick-win coefficients. The [dependency diagram](TODO.md#dependencies) shows why the legend follows the FEMA layer.
 
@@ -176,4 +176,4 @@ npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -
 [MIT](LICENSE)
 
 
-NASA FIRMS is available under **Layers → More → Fire → NASA satellite detections**, covering Miami-Dade and Broward together. Configure `FIRMS_MAP_KEY` in `.env` and restart localhost. This direct-data sub-item is off by default and uses no paid searches. Orange approximate pixel footprints open detection details; the popup provides **Zoom to pixel footprint** for inspection. [NASA integration and timing](FIRMS_IMPLEMENTATION_PLAN.md)
+NASA FIRMS is available under **Layers → ⋯ Map details → Fire → NASA satellite detections**, covering Miami-Dade and Broward together. Configure `FIRMS_MAP_KEY` in `.env` and restart localhost. This direct-data sub-item is off by default and uses no paid searches. Orange approximate pixel footprints open detection details; the popup provides **Zoom to pixel footprint** for inspection. [NASA integration and timing](FIRMS_IMPLEMENTATION_PLAN.md)
