@@ -134,3 +134,19 @@ def server(monkeypatch, web_clients):
         finally:
             httpd.shutdown()
             thread.join()
+
+
+@pytest.fixture(autouse=True)
+def no_live_firms(monkeypatch):
+    """FIRMS and Census never leave CI; synthetic satellites cover both counties."""
+    from datetime import datetime, timezone
+    from fakes.firms import boundaries, response
+
+    calls = []
+
+    def fetch(product, key):
+        calls.append(product)
+        return response(product, datetime.now(timezone.utc))
+
+    monkeypatch.setattr(app, "FIRMS", app.FirmsFeed(fetch, boundaries=boundaries, credential=lambda: "test-only-key"))
+    return calls

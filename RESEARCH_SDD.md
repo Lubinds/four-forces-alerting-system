@@ -128,7 +128,7 @@ The app applies the county response to both layers. A9 also injects [test polygo
 
 ### Planned map layers
 
-The original structured-feed priority and effort baseline was: NOAA Tides & Currents (3–5 h), USGS Water Data (4–6 h), then NASA FIRMS (3–5 h). These estimates assume suitable access and county coverage. See the [source roadmap](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion) and [NOAA steps N1.1–N1.7](NOAA_IMPLEMENTATION_PLAN.md) for proposed contracts, dependencies and acceptance criteria. NOAA Q1–Q4 now provide observed levels through `/api/noaa-water?county=` and upcoming high/low astronomical tides through the independent `/api/noaa-tides?county=` endpoint at both coastal stations. Each source has its own cache and failure state; predictions never delay observations. NOAA appears only when the dedicated Water → NOAA tides & water levels map sub-item is selected, and that choice starts no searched brief. USGS surface-water observations are now delivered through `/api/usgs-water?county=` and the opt-in Water → USGS water levels & flow sub-item; FIRMS remains planned. See the [USGS contract and data flow](USGS_IMPLEMENTATION_PLAN.md#api-and-data-contract) for identity, unit/reference, time and cache policies. The implemented contract and cache/freshness rules are recorded in the NOAA plan.
+The original structured-feed priority and effort baseline was: NOAA Tides & Currents (3–5 h), USGS Water Data (4–6 h), then NASA FIRMS (3–5 h). These estimates assume suitable access and county coverage. See the [source roadmap](RESEARCH_OSINT_SOURCES.md#delivery-priority-and-estimated-completion) and [NOAA steps N1.1–N1.7](NOAA_IMPLEMENTATION_PLAN.md) for proposed contracts, dependencies and acceptance criteria. NOAA Q1–Q4 now provide observed levels through `/api/noaa-water?county=` and upcoming high/low astronomical tides through the independent `/api/noaa-tides?county=` endpoint at both coastal stations. Each source has its own cache and failure state; predictions never delay observations. NOAA appears only when the dedicated Water → NOAA tides & water levels map sub-item is selected, and that choice starts no searched brief. USGS surface-water observations are now delivered through `/api/usgs-water?county=` and the opt-in Water → USGS water levels & flow sub-item; NASA FIRMS is now delivered through `/api/firms?county=` and the opt-in Fire → NASA satellite detections sub-item. See the [USGS contract and data flow](USGS_IMPLEMENTATION_PLAN.md#api-and-data-contract) for identity, unit/reference, time and cache policies. The implemented contract and cache/freshness rules are recorded in the NOAA plan.
 
 ```mermaid
 flowchart TD
@@ -220,7 +220,7 @@ Keep provider credentials behind the existing server boundary. Use only approved
 
 ### Map acceptance tests
 
-[A9–A13](fourforces/test_water_map.py) have headless Chrome cases at desktop and mobile widths. The same suite checks keyboard access to **Layers**, the Water shortcut, and dismissal in both counties. A11 has [FEMA API fixtures](fourforces/test_fema_zones.py). A12 exercises the legend in both counties, languages and themes. A13 also uses [CLI and evidence fixtures](fourforces/test_brief.py), [API fixtures](fourforces/test_app.py) and [NWS fixtures](fourforces/test_county_alerts.py). The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A14 remains planned.
+[A9–A13](fourforces/test_water_map.py) have headless Chrome cases at desktop and mobile widths. The same suite checks keyboard access to **Layers**, the Water shortcut, and dismissal in both counties. A11 has [FEMA API fixtures](fourforces/test_fema_zones.py). A12 exercises the legend in both counties, languages and themes. A13 also uses [CLI and evidence fixtures](fourforces/test_brief.py), [API fixtures](fourforces/test_app.py) and [NWS fixtures](fourforces/test_county_alerts.py). The [test instructions](fourforces/README.md#tests) cover the optional browser dependencies. A14 county, location, closure and street-map checks pass locally for both counties (75 map/replay cases and six API cases, Dec 22, 2026). The full M6.7 regression and user-guide/demo close-out remain. See the dated [execution log](TODO.md#phase-4) and [M6.2 source reconciliation](RESEARCH_STREET_FLOOD_SOURCES.md#m62-source-qualification-reconciliation--december-22-2026).
 
 | Case | Fixture or action | Expected result |
 |---|---|---|
@@ -232,3 +232,44 @@ Keep provider credentials behind the existing server boundary. Use only approved
 | A14 · M6 | Submit the same report twice, an ambiguous road, a stale report, an undated report and a separate closure notice | Only the fresh, located report maps once. A closure appears only for the matching official segment, direction and time. |
 
 For each phase, use offline fixtures for provider and geometry cases. Check the single-page controls, source links and legend with a keyboard, in both languages, in light and dark themes and at mobile and desktop widths. Record progress in the [delivery checklist](TODO.md#phase-1).
+
+
+## NASA FIRMS adapter
+
+`firms_detections.py` handles bounded NASA area CSV queries, UTC acquisition times and validation. `firms_feed.py` contains the single `FirmsFeed` class. `keys.firms()` supplies `FIRMS_MAP_KEY`; its value and NASA's credential-bearing request URL stay server-side. Fixed product IDs are `VIIRS_NOAA20_NRT` and `VIIRS_NOAA21_NRT`. Two UTC calendar days cover a rolling 24-hour window; records expire by acquisition, never by retrieval. S-NPP is excluded following its published coverage end.
+
+The adapter requests one regional box for both counties. It assigns centroids using the existing validated hourly Census polygon cache, without road lookups. Outside-county records are excluded; boundary ambiguity is returned as `unassigned`. A Census failure removes county attribution and pins. Exact observation identity includes product, acquisition time and centroid, so different satellites and overpasses remain distinct. Confidence is low/nominal/high, FRP is MW, and scan/track sizes remain km; no fire perimeter is inferred.
+
+`GET /api/firms?county=miami-dade|broward` returns `county`, `source`, `configured`, `status`, `products`, `locationStatus`, `detections`, `unassigned`, `checkedAt`, `nextCheckAt` and `windowHours`. Product metadata contains status, last successful retrieval time, rate-limit and rejected/aged/duplicate counts. Detection fields include identity, product/satellite/instrument/version, coordinates, acquisition/expiry/retrieval time, confidence, FRP, pixel dimensions, day/night, stale flag and centroid county. Invalid counties return 400; valid requests return 200 with explicit `not_configured`, `empty`, `ok`, `partial`, `stale` or `unavailable` status, so HTTP success alone never implies usable detections.
+
+A shared lock/cache prevents duplicate satellite fetches when both county endpoints load concurrently. Each product retains its own successful data and error state; failed products do not erase other products. Refresh is 15 minutes, ordinary retry five minutes, HTTP 429/401/403 retry one hour. Response size is capped at 4 MiB and 20,000 rows per product; requests time out at 12 seconds each. No errors containing the upstream request URL are serialized. Browser aging removes expired pins independently of upstream retrieval. Mobile popups scroll within the map; marker and popup identities survive ordinary refreshes.
+
+```mermaid
+flowchart LR
+    A["Fire: NASA satellite detections"] --> B["Both county API views"]
+    B --> C["One regional product cache"]
+    C --> D["NOAA-20 / NOAA-21 CSV"]
+    D --> E["Validate and retain past 24 h"]
+    E --> F["Census centroid county assignment"]
+    F --> G["County pins / explicit unassigned records"]
+    G --> H["Bilingual age and quality display"]
+```
+
+
+### Approximate NASA pixel rendering
+
+`web/firms-fire.mjs::pixelBounds` computes a small local tangent-plane rectangle from the validated centroid, `scanKm` and `trackKm`. With mean Earth radius `R = 6371.0088 km`, latitude half-span is `trackKm / (2R)` radians and longitude half-span is `scanKm / (2R cos(latitude))`. It accepts the same 0.001–10 km dimension bounds as the source adapter. Scan is drawn east/west and track north/south. FIRMS area CSV has no bearing/corners field, so the UI explicitly labels this north-aligned approximation. Geography is not scaled up for visibility or clipped at county lines.
+
+The Leaflet overlay keeps one rectangle and keyboard-accessible centroid marker per observation ID. Rectangle clicks open the same bilingual details as the marker. The popup's zoom button closes the popup, fits the physical bounds at up to zoom 16 and returns focus to the marker. Opening NASA details closes the Layers panel. Valid data refreshes update rectangle bounds, styling and open details in place. Missing dimensions remove only the rectangle and disclose the missing footprint; stale records use lower opacity and a dashed edge. Expiry, removal and topic switching reconcile both representations. Different satellite observations remain separate; overlapping fill does not encode fire severity.
+
+This is a browser rendering change: the county API, credentials, cache and Python production classes are unchanged. It introduces no additional source requests or dependencies.
+
+```mermaid
+flowchart LR
+    A["County-assigned detection + scan/track km"] --> B{Valid dimensions?}
+    B -->|Yes| C["Approximate bounds: shade + center marker"]
+    B -->|No| D["Center marker + missing-size explanation"]
+    C --> E["Click: bilingual detection details"]
+    D --> E
+    E --> F["Optional zoom to physical footprint"]
+```

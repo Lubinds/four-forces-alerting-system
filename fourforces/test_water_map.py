@@ -478,7 +478,7 @@ def test_air_topics_in_layers_reuse_the_element_board(page, web_clients):
     playwright.expect(choices).to_have_text(["Storms", "Smoke"])
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "true")
     playwright.expect(choices.nth(1)).to_have_attribute("aria-pressed", "true")
-    assert page.locator('[data-force="fire"] .force-topic').count() == 2
+    assert page.locator('[data-force="fire"] .force-topic').count() == 3
     choices.nth(1).click()
     assert page.locator("#topic").input_value() == "smoke"
     playwright.expect(page.locator("#selected-topics")).to_contain_text("smoke")
@@ -792,7 +792,10 @@ def test_high_risk_flood_zones_start_on_and_hide_when_selecting_layers_or_elemen
 ], indirect=["page"])
 def test_a11_fema_revalidates_visible_zones_and_reports_coverage_states(page, county, lon, lat, monkeypatch, web_clients):
     open_layers(page)  # Stop the initial FEMA request before installing the scripted responses.
-    page.evaluate("([lat, lon]) => testMap.setView([lat, lon], 14, {animate:false})", [lat, lon])
+    # This case scripts one response per timed refresh. Popup auto-pan can move
+    # the viewport on mobile and consume a scripted response on popup close.
+    # Keep this view fixed; separate popup tests cover auto-pan and mobile fit.
+    page.evaluate("([lat, lon]) => { L.Popup.mergeOptions({autoPan:false}); testMap.setView([lat, lon], 14, {animate:false}); }", [lat, lon])
     page.clock.install()
     # Both counties are asked each time; both follow the same script, so the view's state is clear.
     script = [("partial", "AE"), ("ok", "VE"), ("empty", None), ("unavailable", None)]
@@ -1019,7 +1022,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
 def test_more_panel_lists_each_elements_topics_on_one_line(page):
     page.locator("#map-layers-toggle").click()
     page.locator("#map-layers-more").click()
-    expected = {"air": ["Storms", "Smoke"], "fire": ["Heat", "Wildfire"],
+    expected = {"air": ["Storms", "Smoke"], "fire": ["Heat", "Wildfire", "NASA satellite detections"],
                 "land": ["Power outage", "Road closure", "Street flood"]}
     for force, topics in expected.items():
         playwright.expect(page.locator(f'#layer-forces .force-row[data-force="{force}"] .force-topic')).to_have_text(topics)

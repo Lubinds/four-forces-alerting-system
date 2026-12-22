@@ -1,3 +1,4 @@
+import { createFirmsOverlay, firmsDetails, firmsStatus } from "./firms-fire.mjs";
 // FourForces Watch web page. Talks to fourforces/app.py:
 //   GET /api/config               menus (areas, topics, labels)
 //   GET /api/flood-warnings?county  county notices and warning boundaries
@@ -33,7 +34,7 @@ const UI = {
     waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje.",
     ripLayer: "Avisos de corrientes de resaca y oleaje",
     beachLayer: "Puntos de muestreo de playas",
-    noaaLayer: "Estaciones costeras de NOAA", usgsLayer: "Mediciones de agua de USGS",
+    noaaLayer: "Estaciones costeras de NOAA", usgsLayer: "Mediciones de agua de USGS", firmsLayer: "Detecciones térmicas de NASA",
     boilLayer: "Avisos de agua hervida (aproximado)",
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
     stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
@@ -69,7 +70,7 @@ const UI = {
     waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices.",
     ripLayer: "Rip current and surf alerts",
     beachLayer: "Beach water sampling sites",
-    noaaLayer: "NOAA coastal stations", usgsLayer: "USGS water measurements",
+    noaaLayer: "NOAA coastal stations", usgsLayer: "USGS water measurements", firmsLayer: "NASA thermal detections",
     boilLayer: "Boil-water notices (approximate)",
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
@@ -103,7 +104,9 @@ const NOAA_TOPIC = { id: "noaa_water", forces: ["water"], mapOnly: true,
   labels: { en: "NOAA tides & water levels", es: "NOAA: mareas y niveles de agua" } };
 const USGS_TOPIC = { id: "usgs_water", forces: ["water"], mapOnly: true,
   labels: { en: "USGS water levels & flow", es: "USGS: niveles de agua y caudal" } };
-const MAP_TOPICS = [NOAA_TOPIC, USGS_TOPIC];
+const FIRMS_TOPIC = { id: "firms_fire", forces: ["fire"], mapOnly: true,
+  labels: { en: "NASA satellite detections", es: "Detecciones satelitales de NASA" } };
+const MAP_TOPICS = [NOAA_TOPIC, USGS_TOPIC, FIRMS_TOPIC];
 const isMapTopic = (id) => MAP_TOPICS.some((item) => item.id === id);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
@@ -275,6 +278,7 @@ const LAYERS = {
   beach: { force: "water", topics: ["beach_water_quality"] },
   boil: { force: "water", topics: ["boil_water"] },
   noaa: { force: "water", topics: [NOAA_TOPIC.id], mapOnly: true },
+  firms: { force: "fire", topics: [FIRMS_TOPIC.id], mapOnly: true },
   usgs: { force: "water", topics: [USGS_TOPIC.id], mapOnly: true },
 };
 const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
@@ -399,7 +403,31 @@ function renderWaterLayers() {
   renderBeachSites();
   renderNoaaWater();
   renderUsgsWater();
+  renderFirms();
   renderBoilPlaces();
+}
+
+const firmsFeed = { data: null, pending: false, refreshAt: 0, timer: null };
+
+function renderFirms() {
+  const visible = layerSelected("firms"), row = $('[data-layer="firms"]');
+  row.hidden = !visible; row.classList.toggle("layer-on", visible);
+  clearTimeout(firmsFeed.timer);
+  MAP.overlays.firms?.(firmsFeed.data, { visible, lang: state.lang });
+  text($("#firms-status"), visible ? firmsStatus(firmsFeed.data, state.lang) : "");
+  if (!visible || !state.linkChecked || !state.validLink || firmsFeed.pending) return;
+  if (Date.now() >= firmsFeed.refreshAt) void loadFirms();
+  else firmsFeed.timer = setTimeout(renderFirms, Math.min(60000, Math.max(1000, firmsFeed.refreshAt - Date.now())));
+}
+
+async function loadFirms() {
+  firmsFeed.pending = true;
+  const results = await countyRequests("firms", (data) => Array.isArray(data?.detections));
+  firmsFeed.data = { detections: Object.values(results).filter(Boolean).flatMap((data) => data.detections), counties: results };
+  firmsFeed.pending = false;
+  const dates = Object.values(results).map((data) => Date.parse(data?.nextCheckAt)).filter(Number.isFinite);
+  firmsFeed.refreshAt = Math.max(Date.now() + 1000, dates.length ? Math.min(...dates) : Date.now() + 60000);
+  renderFirms();
 }
 
 const usgsFeed = { data: null, pending: false, refreshAt: 0, timer: null };
@@ -758,6 +786,8 @@ function initMap() {
   MAP.overlays.boil = createBoilOverlay(L, view, (place) => boilDetails(document, place, state.lang));
   MAP.overlays.beach = createBeachOverlay(L, view, (site) => beachDetails(document, site, state.lang));
   MAP.overlays.noaa = createNoaaOverlay(L, view, (station) => noaaDetails(document, station, state.lang));
+  MAP.overlays.firms = createFirmsOverlay(L, view, (row, onZoom) => firmsDetails(document, row, state.lang, onZoom),
+    () => { setLayersOpen(false); setPreviewOpen(false); });
   MAP.overlays.usgs = createUsgsOverlay(L, view, (station) => usgsDetails(document, station, state.lang));
   MAP.overlays.street = createStreetOverlay(L, view, (report) => reportDetails(document, report, state.lang, closuresFor(report)));
   MAP.view = view;
@@ -1291,6 +1321,7 @@ async function start() {
     fail(new Error(UI[state.lang].invalidLink));
     return;
   }
+  filterResult(); // Shared direct-data links also hide the searched-brief prompt.
   MAP.fema?.update(); // Show the known high-risk flood zones by default.
   renderWaterLayers();
   syncWaterFeed();

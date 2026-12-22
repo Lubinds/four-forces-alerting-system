@@ -23,6 +23,11 @@ def usgs() -> str | None:
     return os.getenv("USGS_API_KEY") or None
 
 
+def firms() -> str | None:
+    """NASA key stays server-side, including its credential-bearing request URL."""
+    return os.getenv("FIRMS_MAP_KEY") or None
+
+
 def status() -> dict[str, bool]:
     """The only credential information sent to the browser."""
     return {"tavily": bool(tavily()), "anthropic": bool(anthropic())}

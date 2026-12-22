@@ -133,7 +133,7 @@ flowchart TD
 
 For detailed evidence checks and failure handling, see the [brief workflow](fourforces/README.md#how-it-works).
 
-See [development and CI operations](DEVOPS.md) for reproducible checks and [structured public data sources](RESEARCH_OSINT_SOURCES.md#structured-open-data-formats) for the delivered NOAA/USGS layers and the potential NASA integration.
+See [development and CI operations](DEVOPS.md) for reproducible checks and [structured public data sources](RESEARCH_OSINT_SOURCES.md#structured-open-data-formats) for the delivered NOAA, USGS and NASA FIRMS layers.
 
 ```bash
 uv run fourforces/brief.py --topic road_closures --area doral --lang es              # one brief
@@ -174,3 +174,6 @@ npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -
 ## License
 
 [MIT](LICENSE)
+
+
+NASA FIRMS is available under **Layers → More → Fire → NASA satellite detections**, covering Miami-Dade and Broward together. Configure `FIRMS_MAP_KEY` in `.env` and restart localhost. This direct-data sub-item is off by default and uses no paid searches. Orange approximate pixel footprints open detection details; the popup provides **Zoom to pixel footprint** for inspection. [NASA integration and timing](FIRMS_IMPLEMENTATION_PLAN.md)

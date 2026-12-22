@@ -71,3 +71,11 @@ The Miami-Dade pilot includes the CLI, bilingual web app, filtered board, source
 | Phase 4 · Street reports | Show a precise report, an ambiguous report and an expired report. Explain why only one appears on the map and which evidence would establish a road closure. |
 
 Use clearly labeled fixtures when a live example is unavailable. Check each walkthrough in English and Spanish on mobile and desktop, with keyboard access and cues that work without color. Track sign-off in the [phase checklists](TODO.md#phase-1).
+
+
+## Satellite thermal detections
+
+A resident can opt into **Fire → NASA satellite detections** and see the preceding 24 hours across both counties without choosing a municipality. Whole-Fire selection does not enable this source. It uses no searched brief. Pins disclose satellite, acquisition/retrieval time, detection confidence, FRP and approximate pixel dimensions in English or Spanish, with keyboard access and mobile scrolling. The interface distinguishes successful empty data, missing configuration, partial coverage, stale retained data and unavailable data. County attribution refers only to the pixel center; uncertain attribution produces no pin. The product must not describe these observations as confirmed wildfires, incident perimeters, smoke or proof that an area is safe. [Source contract and timing](FIRMS_IMPLEMENTATION_PLAN.md)
+
+
+Satellite detections also show orange approximate pixel footprints for both counties. Clicking the shaded area or centroid opens the same detection details. The popup offers a zoom action because pixels are small at county-wide scale. Shading uses reported physical dimensions without a visibility buffer; unavailable orientation is disclosed. Missing dimensions must not produce guessed footprints. Stale, expired and hidden data keep the marker and rectangle states consistent. Mobile details close the Layers panel to keep their controls reachable.

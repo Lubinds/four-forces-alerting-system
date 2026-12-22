@@ -45,6 +45,10 @@ The source fetches recent surface-water values and joins station and time-series
 
 ## Latest local verification
 
+NASA pixel footprints FP1–FP3, December 21, 2026 UTC: **471 tests pass on Python 3.11 (172.42 s JUnit time) and Python 3.13 (172.38 s JUnit time)**; all **40 Node tests** pass. Live 1280/360 px Chrome checks confirm visible shading, click details, zoom and popup fit with no paid calls. Syntax, whitespace and one-class-per-file checks pass. Actual **17 min 19 s vs 45–70 min ETA**, with individual actuals in the NASA plan. A FEMA timer-test race found during validation was isolated and stabilized before the final 3.11 full pass; app behavior is unchanged. Remote CI awaits publication.
+
+NASA FIRMS F1–F6, December 20, 2026: Python 3.11: 470 passed (167.32 s); Python 3.13: 470 passed (170.53 s). All 38 Node tests, both replay exports, four final targeted Python 3.13 NASA browser checks, syntax, whitespace and one-class-per-file checks pass. Both live county endpoints and 1280/360 px Chrome views were verified with no paid searches. The Fire topic/layout expectations include NASA. The measured time record flags the early uninstrumented gap and overlapping documentation/verification; no reliable active total is claimed. Remote CI awaits publication.
+
 USGS U1–U6, December 20, 2026: **427 tests passed on Python 3.11 (153.85 s) and Python 3.13 (156.12 s)** after the final per-record metadata-expiry fix. All **36 Node tests**, both replay exports, JavaScript syntax, whitespace and one-class-per-file checks passed. The restarted local endpoints returned usable data at 61 Miami-Dade and 18 Broward stations, with zero rejected rows. Total measured delivery: 31 min 07 s vs 4–6 h ETA. These are local results; remote CI awaits publication.
 
 NOAA Q4, December 20, 2026: Python 3.11 passed 391 tests in 143.50 s and Python 3.13 passed 391 in 148.91 s. Six targeted 3.11 browser checks passed after correcting mobile popup width; the final full 3.13 run includes that correction. All 33 Node tests and both replay HTML checks passed. Live prediction adapters and all four local NOAA endpoints returned usable data for both counties. Q4 elapsed time was 13 min 41 s against its 45–60 minute ETA. One class per new Python file, JavaScript syntax and `git diff --check` checks passed. Remote GitHub verification awaits publication.
@@ -56,3 +60,24 @@ December 20, 2026 UTC: Python 3.11 passed 348 tests in 133.68 seconds; Python 3.
 Remote verification subsequently completed: [GitHub run 50582792260](https://github.com/Lubinds/four-forces-alerting-system/actions/runs/50582792260) passed on Linux for Python 3.11 and 3.13, including Chrome installation, acceptance tests, Node tests and both report replays.
 
 NOAA sub-item follow-up: 62 map browser checks, 13 street-map checks and 33 Node tests passed. Final desktop/mobile checks confirm NOAA is off by default, its direct Water sub-item starts no paid search, shared links preserve the selection, and the normal Water board cache still works after leaving NOAA.
+
+
+## NASA FIRMS operation and checks
+
+Set the free NASA area-API key as `FIRMS_MAP_KEY` in `.env` and restart localhost. It is read with `import keys` / `keys.firms()` only on the server. NASA requires it in the request path, so never log upstream request URLs or raw exceptions. Endpoint responses and browser source links contain no key. No new CI secret or dependency is required.
+
+Inspect `/api/firms?county=miami-dade` and `/api/firms?county=broward`. HTTP 200 includes explicit source status; `not_configured`, unavailable and valid empty results are different. Both views share one regional cache with separate NOAA-20/21 results. Normal refresh is 15 minutes, failed refresh retry five minutes, and HTTP 429/401/403 retry one hour. Empty results reflect only returned observations, not an absence of fires. County assignment additionally needs Census county boundaries; geometry failure prevents pins and returns unassigned records.
+
+`test_firms.py` covers UTC midnight, expiry, product/quality/coordinates/units, invalid and empty CSVs, duplicate identity, polygon attribution, cache concurrency, missing keys, partial failures, stale retention, retry/rate-limit policies, bounded requests and credential containment. `test_firms_map.py` covers off-by-default behavior, both counties, bilingual keyboard/mobile popups, shared/invalid links, source switching and no paid requests. `test_firms.mjs` checks browser-side acquisition aging and county statuses. The autouse `no_live_firms` fixture supplies synthetic CSVs and county polygons; no NASA or Census network access is needed by CI. Existing workflow test globs include these files automatically. See [F1–F6](FIRMS_IMPLEMENTATION_PLAN.md) for dated live observations and timing caveats.
+
+
+NASA pixel-footprint checks: `test_firms.mjs` additionally validates physical scan/track dimensions at Dade and Broward latitudes, centroid preservation, county-line crossing and rejection of absent/invalid dimensions without a nominal fallback. `test_firms_map.py` verifies both counties' rectangles, direct rectangle click details, zoom-button behavior, English/Spanish explanations, mobile popup fit, panel dismissal, stable paths/open details during refresh, stale styling, invalid dimensions, expiry and topic switching using real Leaflet. Live localhost checks confirmed shading, click details and popup fit at 1280 and 360 px without paid requests. Static assets are served without caching; refresh localhost to pick up the frontend update. No new key, package or Python production class is needed.
+
+The full Python 3.11 run exposed an existing FEMA timer-test race: popup auto-pan could move the viewport and consume a scripted response when the popup closed. The timed-refresh case now disables auto-pan in its own page setup; other popup tests continue to cover app auto-pan. Application FEMA behavior is unchanged. The two isolated cases pass on 3.13, and the corrected full 3.11 rerun passes. See the [FP1–FP3 record](FIRMS_IMPLEMENTATION_PLAN.md#pixel-footprint-follow-up-fp1fp3) for final counts and actual time. Remote GitHub CI awaits publication.
+
+
+## M6.2 / A14 follow-up · December 22, 2026
+
+M6.2 source qualification was reconciled in 42 seconds. Current NWS service fields and time rules were rechecked against the 72-hour ArcGIS layer and Directive 10-517. City of Miami 311/FloodTracker and Broward RAIN/Document the Floods remain candidates with the specific feed, reuse, timestamp and moderation gaps listed in the source register. No provider was added.
+
+A14 targeted regression was run from `.venv` after the temporary uv cache could not be created: 75 tests across report parsing, county/junction assignment, repeat/correction and age rules, closure matching and the street-map desktop/mobile browser suite; then six storm-report/closure API tests. Both commands passed. The timed A14 interval was 1 min 44 s. This confirms the targeted acceptance set, not the full M6.7 regression or a GitHub CI run. M6.7 remains open for its full suite and user-guide/demo close-out.

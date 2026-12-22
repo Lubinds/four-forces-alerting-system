@@ -282,3 +282,9 @@ body.ff { min-height: 100vh; }
 .usgs-water-detail { overflow-wrap: anywhere; }
 .usgs-water-detail p { margin: .4rem 0; }
 .usgs-water-detail h4 { margin: .7rem 0 .3rem; border-top: 1px solid #8886; padding-top: .4rem; }
+
+.firms-fire-pin { display: grid; place-items: center; background: #a63c16; color: white; border: 2px solid white; border-radius: 4px; box-shadow: 0 1px 5px #0008; }
+.firms-fire-detail p { margin: .5rem 0; }
+
+.firms-pixel-footprint { cursor: pointer; }
+.firms-pixel-zoom { margin: .4rem 0; padding: .45rem .65rem; font: inherit; }
