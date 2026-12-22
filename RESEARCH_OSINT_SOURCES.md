@@ -6,8 +6,8 @@ Reviewed December 19, 2026. Publicly available information can supplement the ex
 |---|---|---|
 | [NWS Local Storm Reports](https://www.weather.gov/bgm/helpLocalStormReports) | Already used for street-flood reports. NWS includes reports from the public, spotters, officials and other sources, then publishes a quality-controlled but preliminary product. Miami's NWS office serves both counties. | Continue using the existing dated and attributed layer. A report is not proof a road is currently flooded or closed; location and source coverage can be incomplete. See [street-flood research](RESEARCH_STREET_FLOOD_SOURCES.md). |
 | [City of Miami 311 service requests](https://www.miami.gov/Maps-Data/Data-Explorer) | Public point dataset for the City of Miami, not all of Miami-Dade; the [city inventory](https://www.miami.gov/files/assets/public/v/1/document-resources/pdf-docs/data/city-of-miami-data-inventory-2025_508.pdf#page=3) lists daily updates. | Candidate for corroboration or historical patterns, not a real-time county-wide layer. Verify a supported extract, flood categories, event versus submission time, location precision and reuse terms. A service request is not a verified road condition. |
-| [Broward Document the Floods](https://crowdsource.broward.org/) | County crowdsourcing project for flood locations and photos. The landing page redirected to an ArcGIS hub that was not readable in this review. | Candidate for corroboration. Verify a supported public feed, dates, geographic accuracy, moderation, terms and photo permissions before integration. Do not infer current flooding from an old submission. |
-| [RiskMap.US](https://riskmap.mit.edu/usa) | MIT describes a Broward-supported platform for crowdsourced flood information. | Investigate whether it remains operational and offers an authorized public feed, timestamps, review status and permitted reuse; county-wide or real-time coverage is unconfirmed. |
+| [Broward Document the Floods](https://crowdsource.broward.org/) | County crowdsourcing project for flood locations and photos. The landing page redirected to an ArcGIS hub that was not readable in this review. | **Out of scope per project direction.** No feed, photos or reports will be integrated or further qualified. |
+| [RiskMap.US](https://riskmap.mit.edu/usa) | MIT describes a Broward-supported platform for crowdsourced flood information. | **Out of scope per project direction.** No feed or reports will be integrated or further qualified. |
 | [AirNow Fire and Smoke Map](https://fire.airnow.gov/) | Public smoke, air-monitor and fire information may complement the existing Air and Fire warning layers in both counties. | Candidate only: check supported feeds, licenses and local coverage. Satellite smoke may be above ground and is not visible through clouds or at night; it does not establish ground-level air quality. |
 
 ## Structured open-data formats
@@ -34,17 +34,17 @@ These estimates cover one developer verifying coverage, implementing adapters an
 | Existing | NWS alerts | Integrated warnings for both counties | Complete | — |
 | Existing | FEMA NFHL | Integrated flood-risk zones for both counties | Complete | — |
 
-Start with NOAA because it adds measured coastal conditions alongside existing warnings. USGS is now implemented following local station verification; FIRMS is now implemented as a separate Fire integration. Each new source starts with a 30–60 minute source check included in its estimate. City 311 and crowdsourcing investigations remain separate candidates, with no integration ETA until access and data suitability are established.
+Start with NOAA because it adds measured coastal conditions alongside existing warnings. USGS is now implemented following local station verification; FIRMS is now implemented as a separate Fire integration. Each new source starts with a 30–60 minute source check included in its estimate. City 311 remains a separate, City-only candidate with no integration ETA until access and data suitability are established. Broward crowdsourcing is out of scope.
 
 NOAA observations (Q1–Q3) and high/low tide predictions (Q4) are implemented for Virginia Key and South Port Everglades. The 3–5 hour estimate above remains the original full-scope baseline. Actual execution and final verification are tracked separately in the NOAA plan; Q4 has its own 45–60 minute ETA.
 
 The [NOAA implementation plan](NOAA_IMPLEMENTATION_PLAN.md) preserves the original P1 steps and records Q1–Q4 delivery and actual time. Predictions are retrieved independently of observations and retain explicit coverage, retrieval and expiry information.
 
-## Other public-report investigations
+## City 311 follow-up
 
-1. Inspect the City of Miami 311 and Broward crowdsourcing feeds with representative records; document field meanings, lag, coverage, access, retention and reuse terms. Keep both counties' coverage explicit.
-2. If suitable, prototype each source separately as attributed, time-stamped **reported observations**, distinct from FEMA risk zones, NWS warnings and official road closures. Avoid personal information and do not republish user photos without permission.
-3. Before release, add offline fixtures and tests for stale, duplicate, unlocated, unverified and unavailable reports, partial county coverage, and misleading closure claims. Show observation and retrieval times and link to the original source.
+1. Inspect only the City of Miami 311 dataset with representative records; document field meanings, lag, city-limit coverage, access, retention and reuse terms. Do not treat a submitted service request as a verified current road condition.
+2. If it qualifies, prototype it as an attributed, time-stamped **reported observation**, distinct from FEMA risk zones, NWS warnings and official road closures. Avoid personal information.
+3. Before release, add offline fixtures and tests for stale, duplicate, unlocated, unverified and unavailable records. Show observation and retrieval times and link to the original source.
 
 Tavily MCP and CLI were unavailable during this review; source pages were checked using the available web search. The Broward ArcGIS landing page and Miami's flood-reporting page could not be read directly, so their detailed fields and access conditions remain unverified.
 
