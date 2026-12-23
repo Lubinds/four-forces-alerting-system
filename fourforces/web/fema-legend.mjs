@@ -40,16 +40,16 @@ export function zoneStyle(properties) {
   return { className: `fema-zone fema-zone-${family}`, color: line, weight: 1, fillColor: fill, fillOpacity: opacity };
 }
 
-const copy = {
+export const LEGEND_TEXT = {
   en: {
     title: "Flood map legend", risk: "FEMA high-risk flood zones",
-    notes: "The county view merges the largest high-risk areas; zoom in for the exact zones. Active notices come from the National Weather Service.",
-    active: "NWS active notices", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge", rip: "Rip current",
+    notes: "The county view merges the largest high-risk areas; zoom in for the exact zones. Active alerts come from the National Weather Service.",
+    active: "Active NWS alerts", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge", rip: "Rip current",
   },
   es: {
     title: "Leyenda del mapa de inundaciones", risk: "Zonas de alto riesgo de inundación de FEMA",
-    notes: "La vista del condado agrupa las mayores zonas de alto riesgo; acerca el mapa para ver las zonas exactas. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
-    active: "Avisos vigentes del NWS", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica", rip: "Corrientes de resaca",
+    notes: "La vista del condado agrupa las mayores zonas de alto riesgo; acerca el mapa para ver las zonas exactas. Las alertas vigentes provienen del Servicio Meteorológico Nacional.",
+    active: "Alertas vigentes del NWS", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica", rip: "Corrientes de resaca",
   },
 };
 
@@ -60,7 +60,7 @@ function item(symbol, label) {
 }
 
 export function renderZoneLegend(legend, language) {
-  const t = copy[language];
+  const t = LEGEND_TEXT[language];
   legend.querySelector("summary").textContent = t.title;
   legend.querySelector("[data-legend=note]").textContent = t.notes;
   legend.querySelector("[data-legend=risk]").textContent = t.risk;

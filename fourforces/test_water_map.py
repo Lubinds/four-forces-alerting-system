@@ -577,7 +577,7 @@ def test_air_chips_show_storm_and_smoke_outlines_and_notices(page, monkeypatch):
     playwright.expect(heat).to_have_count(0)
     assert smoke.get_attribute("stroke-dasharray") and not storms.get_attribute("stroke-dasharray")
     playwright.expect(notices).to_have_count(2)
-    playwright.expect(page.locator("#water-help")).to_contain_text("Purple marks storm notices")
+    playwright.expect(page.locator("#water-help")).to_contain_text("Purple marks storm alerts")
     # Each Air chip shows only its own layer.
     choose_topic(page, "air", "storms")
     playwright.expect(storms).to_have_count(1)
@@ -705,7 +705,7 @@ def test_fire_chips_show_heat_and_wildfire_outlines_and_notices(page, monkeypatc
     playwright.expect(flood).to_have_count(0)
     assert wildfire.get_attribute("stroke-dasharray")
     playwright.expect(notices).to_have_count(2)
-    playwright.expect(page.locator("#water-help")).to_contain_text("Orange marks heat notices")
+    playwright.expect(page.locator("#water-help")).to_contain_text("Orange marks heat alerts")
     # Each Fire chip shows only its own layer.
     choose_topic(page, "fire", "heat")
     playwright.expect(heat).to_have_count(1)
@@ -1013,7 +1013,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
 
     page.locator('[data-lang="es"]').click()
     playwright.expect(legend.locator("summary")).to_have_text("Leyenda del mapa de inundaciones")
-    playwright.expect(legend).to_contain_text("Avisos vigentes del NWS")
+    playwright.expect(legend).to_contain_text("Alertas vigentes del NWS")
     playwright.expect(legend).not_to_contain_text("Agua abierta")
     coastal_outline.press("Enter")
     popup = page.locator(".leaflet-popup-content").filter(has_text="Zona FEMA VE")
@@ -1091,7 +1091,7 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     notice = page.locator("#water-notice-list li")
     playwright.expect(notice).to_have_count(2)
     assert notice.first.get_by_role("link").get_attribute("href") == uri
-    assert "no drawable boundary" in notice.last.inner_text()
+    assert "no map outline" in notice.last.inner_text()
     page.wait_for_function("() => testMap.getZoom() === 12")
     outline = page.locator(".water-flood")
     playwright.expect(outline).to_have_count(1)
@@ -1132,7 +1132,7 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     playwright.expect(notice).to_contain_text("Coastal Flood Advisory")
     now += timedelta(seconds=30)
     page.locator("#water-refresh").click()
-    playwright.expect(page.locator("#water-feed-status")).to_contain_text("no devolvió avisos vigentes")
+    playwright.expect(page.locator("#water-feed-status")).to_contain_text("Sin alertas vigentes del NWS")
     assert notice.count() == 0 and len(calls) == 3
     assert all(not client.calls for client in web_clients)
 

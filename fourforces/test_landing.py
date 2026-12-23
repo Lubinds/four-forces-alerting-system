@@ -58,7 +58,7 @@ def test_one_tap_shows_all_four_elements_on_the_first_phone_screen(phone, server
     open_page(phone, server)
     start = phone.locator("#start-view")
     expect(start).to_be_visible()
-    expect(phone.locator("#official-alerts")).to_contain_text("Tropical Storm Warning · Miami-Dade County · hasta")
+    expect(phone.locator("#official-alerts")).to_contain_text("Tropical Storm Warning · Miami-Dade · hasta")
     assert phone.locator("#area-view").is_hidden()
 
     phone.locator('#place-list button[data-area="doral"]').click()  # The only tap.

@@ -59,6 +59,7 @@ test("places are listed by county and alphabetically, and search ignores case an
   assert.deepEqual(filterPlaces(places, "d").map((place) => place.id), ["doral", "dania_beach", "fort_lauderdale"]);
   assert.deepEqual(filterPlaces([{ name: "Medley" }, { name: "Coral Gables" }], "médley").map((p) => p.name), ["Medley"]);
   assert.equal(filterPlaces(places, "  ").length, 4);
+  assert.equal(places[0].countyName, "Miami-Dade");  // Short names read the same in both languages.
 });
 
 test("only a known county:area pair is remembered, and storage errors are ignored", () => {

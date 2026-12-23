@@ -22,87 +22,87 @@ import { beachDetails, beachStatus, combineBeachSites, createBeachOverlay } from
 import { createNoaaOverlay, noaaDetails, noaaStatus } from "./noaa-water.mjs";
 import { createUsgsOverlay, usgsDetails, usgsStatus } from "./usgs-water.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
-import { SUMMARY_TEXT, SYMBOLS, elementLines, filterPlaces, officialAlerts, placeList, readRemembered, remember }
+import { SUMMARY_TEXT, SYMBOLS, elementLines, filterPlaces, officialAlerts, placeList, readRemembered, remember, shortCounty }
   from "./area-summary.mjs";
 
 const UI = {
   es: {
-    area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Tablero de las cuatro fuerzas",
+    area: "Zona", topic: "Tema", go: "Obtener resumen", board: "Los cuatro elementos",
     resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
-    element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para ver el tablero.", filteredBoard: "Ver tablero", topics: "temas",
+    element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para buscar sus fuentes.", filteredBoard: "Buscar fuentes", topics: "temas",
     mapLayers: "Capas", mapDetails: "Capas", moreLayers: "Más", closeLayers: "Cerrar",
     waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
-    waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje. Los círculos turquesa marcan puntos de muestreo de playas, los anillos ámbar discontinuos marcan lugares nombrados en avisos de agua hervida (aproximado) y los marcadores de estación muestran lecturas de NOAA y USGS.",
+    waterHelp: "Línea continua para alertas de inundación, discontinua para alertas costeras y punteada para corrientes de resaca y oleaje. Los círculos turquesa marcan puntos de muestreo de playas, los anillos ámbar discontinuos marcan lugares nombrados en avisos de hervir el agua (aproximado) y los marcadores de estación muestran lecturas de NOAA y USGS.",
     layerOff: "Desactivada",
-    powerText: "Solo texto: no hay un mapa oficial y gratuito de cortes. El resumen enlaza a FPL Power Tracker.",
-    ripLayer: "Avisos de corrientes de resaca y oleaje",
+    powerText: "Solo texto: no hay un mapa oficial y gratuito de cortes. La búsqueda de Tierra enlaza a FPL Power Tracker.",
+    ripLayer: "Alertas de corrientes de resaca y oleaje",
     beachLayer: "Puntos de muestreo de playas",
     noaaLayer: "Estaciones costeras de NOAA", usgsLayer: "Mediciones de agua de USGS", firmsLayer: "Detecciones térmicas de NASA",
-    boilLayer: "Avisos de agua hervida (aproximado)",
-    waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
-    stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
-    airHelp: "Morado para avisos de tormenta y gris discontinuo para avisos de humo o calidad del aire.",
-    fireHelp: "Naranja para avisos de calor y rojo discontinuo para avisos de condiciones de incendio. Los píxeles sombreados marcan detecciones satelitales de NASA.", waterRefresh: "Consultar avisos",
-    waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
+    boilLayer: "Avisos de hervir el agua (aproximado)",
+    waterNotices: "Alertas vigentes del NWS", heatLayer: "Alertas de calor", wildfireLayer: "Alertas de condiciones de incendio",
+    stormsLayer: "Alertas de tormenta", smokeLayer: "Alertas de humo y calidad del aire",
+    airHelp: "Morado para alertas de tormenta y gris discontinuo para alertas de humo o calidad del aire.",
+    fireHelp: "Naranja para alertas de calor y rojo discontinuo para alertas de condiciones de incendio. Los píxeles sombreados marcan detecciones satelitales de NASA.", waterRefresh: "Consultar alertas",
+    waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Alertas vigentes para {county}.",
     streetReports: "Reportes de inundación en calles", streetTitle: "Reportes de inundación en calles del NWS",
     streetHelp: "Reportes preliminares del NWS de las últimas horas. Solo los cruces de calles verificados aparecen en el mapa; los demás se listan aquí.",
    
    
    
-    waterEmpty: "El NWS no devolvió avisos vigentes para {county}. Las condiciones locales siguen siendo inciertas.",
+    waterEmpty: "Sin alertas vigentes del NWS para {county}. Eso no prueba que no haya riesgo.",
     waterPartial: "Cobertura incompleta: no se pudo actualizar uno de los condados.",
-    waterStale: "La actualización falló. Los avisos anteriores pueden haber cambiado y sus límites están ocultos.",
-    waterUnavailable: "No se pudo consultar el NWS. Se desconoce si hay avisos vigentes.",
-    waterEnds: "Fin previsto", waterExpires: "Vigencia del aviso", waterArea: "Zona no especificada",
-    waterTextOnly: "El aviso no tiene un límite que se pueda mostrar.", waterSource: "Abrir aviso oficial del NWS",
+    waterStale: "Falló la actualización: las alertas anteriores pueden haber cambiado y sus contornos están ocultos.",
+    waterUnavailable: "No se pudo consultar el NWS: estado desconocido.",
+    waterEnds: "Fin previsto", waterExpires: "Alerta vigente hasta", waterArea: "Zona no especificada",
+    waterTextOnly: "Esta alerta no tiene contorno en el mapa.", waterSource: "Abrir la alerta oficial del NWS",
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige un lugar y pulsa «Buscar fuentes» en un elemento.", error: "No se pudo completar",
     howSearched: "Cómo buscamos", allOf: "Todo: {element}",
     invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
-    map_hint: "Selecciona un punto del mapa para consultar esa zona.",
-    map_county_hint: "Las consultas cubren todo el condado seleccionado.",
-    bothCounties: "Miami-Dade y Broward", countySearchHint: "Las consultas cubren ambos condados. Selecciona un punto para consultar esa zona.",
+    map_hint: "También puedes elegir tu lugar en el mapa.",
+    map_county_hint: "Las búsquedas cubren todo el condado.",
+    bothCounties: "Miami-Dade y Broward", countySearchHint: "Las búsquedas cubren ambos condados. Elige un lugar en la lista o en el mapa.",
   },
   en: {
-    area: "Area", topic: "Topic", go: "Get brief", board: "Four forces board",
+    area: "Area", topic: "Topic", go: "Get brief", board: "All four elements",
     resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
-    element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to view the board.", filteredBoard: "View board", topics: "topics",
+    element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to search its sources.", filteredBoard: "Search sources", topics: "topics",
     mapLayers: "Layers", mapDetails: "Layers", moreLayers: "More", closeLayers: "Close",
     waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
-    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices. Teal rings mark beach sampling sites, dashed amber rings mark places named in boil-water findings (approximate), and station markers show NOAA and USGS readings.",
+    waterHelp: "Solid lines mark inland flood alerts. Dashed lines mark coastal alerts. Dotted lines mark rip current and surf alerts. Teal rings mark beach sampling sites, dashed amber rings mark places named in boil-water notices (approximate), and station markers show NOAA and USGS readings.",
     layerOff: "Off",
-    powerText: "Text only: there is no free official outage map. The brief links to FPL Power Tracker.",
+    powerText: "Text only: there is no free official outage map. The Land search links to FPL Power Tracker.",
     ripLayer: "Rip current and surf alerts",
     beachLayer: "Beach water sampling sites",
     noaaLayer: "NOAA coastal stations", usgsLayer: "USGS water measurements", firmsLayer: "NASA thermal detections",
     boilLayer: "Boil-water notices (approximate)",
-    waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
+    waterNotices: "Active NWS alerts", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
-    airHelp: "Purple marks storm notices. Dashed gray marks smoke and air quality notices.",
-    fireHelp: "Orange marks heat notices. Dashed red marks fire-weather notices. Shaded pixels mark NASA satellite detections.", waterRefresh: "Check notices",
-    waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
+    airHelp: "Purple marks storm alerts. Dashed gray marks smoke and air quality alerts.",
+    fireHelp: "Orange marks heat alerts. Dashed red marks fire-weather alerts. Shaded pixels mark NASA satellite detections.", waterRefresh: "Check alerts",
+    waterLoading: "Checking the National Weather Service…", waterOk: "Active alerts for {county}.",
     streetReports: "Street flood reports", streetTitle: "NWS street flood reports",
     streetHelp: "Preliminary NWS reports from the last few hours. Only verified street junctions appear on the map; the rest are listed here.",
    
    
    
-    waterEmpty: "NWS returned no active notices for {county}. Local conditions remain uncertain.",
+    waterEmpty: "No active NWS alerts for {county}. That is not proof of safety.",
     waterPartial: "Incomplete coverage: one county could not be refreshed.",
-    waterStale: "The refresh failed. Earlier notices may have changed and their boundaries are hidden.",
-    waterUnavailable: "Could not reach NWS. Active notice status is unknown.",
-    waterEnds: "Expected end", waterExpires: "Notice valid until", waterArea: "Area unspecified",
-    waterTextOnly: "This notice has no drawable boundary.", waterSource: "Open official NWS notice",
+    waterStale: "The refresh failed: earlier alerts may have changed and their outlines are hidden.",
+    waterUnavailable: "Could not reach NWS: status unknown.",
+    waterEnds: "Expected end", waterExpires: "Alert valid until", waterArea: "Area unspecified",
+    waterTextOnly: "This alert has no map outline.", waterSource: "Open the official NWS alert",
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Choose a place, then Search sources on an element.", error: "Could not complete",
     howSearched: "How we searched", allOf: "All {element}",
     invalidLink: "This link does not match a supported county, area or filter.",
-    map_hint: "Select a map marker to search that area.",
-    map_county_hint: "Searches cover the selected county.",
-    bothCounties: "Miami-Dade and Broward", countySearchHint: "Searches cover both counties. Select a map marker to search that area.",
+    map_hint: "You can also pick your place on the map.",
+    map_county_hint: "Searches cover the whole county.",
+    bothCounties: "Miami-Dade and Broward", countySearchHint: "Searches cover both counties. Pick a place in the list or on the map.",
   },
 };
 
@@ -1448,7 +1448,7 @@ function renderStart() {
   if (!LANDING.start) {
     box.replaceChildren(paragraph(t.loading, "meta"));
   } else {
-    const names = Object.fromEntries(Object.entries(state.config.counties).map(([id, view]) => [id, view.name]));
+    const names = Object.fromEntries(Object.entries(state.config.counties).map(([id, view]) => [id, shortCounty(view.name)]));
     const rows = officialAlerts(LANDING.start, names, state.lang);
     const top = rows.some((row) => row.state === "reported") ? "reported" : rows.some((row) => row.state === "failed") ? "failed" : "none";
     const title = paragraph("");
@@ -1524,7 +1524,7 @@ function renderArea(id) {
     return;
   }
   view.dataset.loaded = state.county;
-  const lines = elementLines({ ...feeds, countyName: countyView().name, lang: state.lang });
+  const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang });
   $("#element-lines").replaceChildren(...lines.map((line) => {
     const li = document.createElement("li");
     li.className = "element-line";

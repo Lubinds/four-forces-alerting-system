@@ -54,11 +54,14 @@ export function shortTime(timestamp, lang, withDay = true) {
   });
 }
 
+/** "Miami-Dade County" → "Miami-Dade": the short name reads the same in English and Spanish (step 6). */
+export const shortCounty = (name) => name.replace(/ County$/, "");
+
 /** Every selectable place, Miami-Dade first, each with its county: the list behind "Where are you?". */
 export function placeList(config) {
   return Object.entries(config.counties).flatMap(([county, view]) =>
     [...view.areas].sort((a, b) => a.name.localeCompare(b.name)).map((area) =>
-      ({ id: area.id, name: area.name, county, countyName: view.name })));
+      ({ id: area.id, name: area.name, county, countyName: shortCounty(view.name) })));
 }
 
 const fold = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
