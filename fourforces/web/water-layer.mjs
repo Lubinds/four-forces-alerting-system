@@ -95,7 +95,8 @@ const labels = {
 
 export function layerDescription(layer, lang) {
   const t = labels[lang];
-  const status = layer.visible ? t[layer.status] : t.off;
+  if (!layer.visible) return t.off;  // Off reads the same on every Layers row.
+  const status = t[layer.status];
   if (!layer.updatedAt) return `${status} · ${t.never}`;
   return `${status} · ${t.updated} ${miamiTime(layer.updatedAt, lang)}`;
 }

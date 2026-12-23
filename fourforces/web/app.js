@@ -160,7 +160,9 @@ function fillMenus() {
     icon.textContent = state.config.symbols[value];
     icon.setAttribute("aria-hidden", "true");
     const label = document.createElement("span");
+    label.className = "force-tile-name";
     label.textContent = state.config.labels[state.lang][value];
+    button.title = label.textContent;  // On a phone the tile shows only its symbol; the name stays its accessible name.
     button.append(icon, label);
     button.className = `force-tile force-tile-${value}`;
     button.setAttribute("aria-pressed", String(force.value === value));
@@ -241,10 +243,15 @@ addEventListener("resize", fitChipRows);
 
 // Scrolls a chip row sideways only, so the chosen chip is never hidden past the edge.
 function revealChip(row) {
-  const chip = row.querySelector('[aria-pressed="true"]');
-  if (!chip || !row.clientWidth) return;
-  const box = row.getBoundingClientRect(), own = chip.getBoundingClientRect();
-  if (own.left < box.left) row.scrollLeft -= box.left - own.left;
+  const pressed = row.querySelectorAll('[aria-pressed="true"]');
+  if (!row.clientWidth) return;
+  if (pressed.length !== 1) {  // The whole element, or another element: start at the first chip.
+    row.scrollLeft = 0;
+    return;
+  }
+  const chip = pressed[0], box = row.getBoundingClientRect(), own = chip.getBoundingClientRect();
+  // A chip wider than the row shows its start, so its name reads from the beginning.
+  if (own.left < box.left || own.width > box.width) row.scrollLeft -= box.left - own.left;
   else if (own.right > box.right) row.scrollLeft += own.right - box.right;
 }
 

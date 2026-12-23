@@ -71,7 +71,8 @@ test("switch descriptions distinguish load states in English and Spanish", () =>
       }
     }
   }
-  expectLabels("Off", "Desactivada");
+  assert.equal(layerDescription(layer, "en"), "Off");  // Off is the whole status, like every other row.
+  assert.equal(layerDescription(layer, "es"), "Desactivada");
   layer.visible = true;
   expectLabels("Unavailable", "No disponible");
   layer.startLoading();

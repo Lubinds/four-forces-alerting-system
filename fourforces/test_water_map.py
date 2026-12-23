@@ -1116,3 +1116,27 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     playwright.expect(page.locator("#water-feed-status")).to_contain_text("no devolvió avisos vigentes")
     assert notice.count() == 0 and len(calls) == 3
     assert all(not client.calls for client in web_clients)
+
+
+@pytest.mark.parametrize("page", [(360, "dark")], indirect=True)
+def test_phone_layers_give_the_line_to_chips_and_keep_the_chosen_chip_readable(page):
+    """At 360 px a tile shows only its symbol, keeps its name for screen readers, and chips stay on one line."""
+    open_layers(page)
+    water = page.locator('.force-row[data-force="water"]')
+    tile, row = water.locator(".force-tile"), water.locator(".force-topics")
+    playwright.expect(tile).to_have_accessible_name("Water")
+    assert tile.bounding_box()["width"] <= 50 and row.bounding_box()["width"] >= 230
+    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+    assert row.evaluate("el => el.scrollLeft") == 0  # The whole element starts at its first chip.
+    playwright.expect(row).to_have_class(re.compile(r"\bmore-right\b"))
+    for topic in ("usgs_water", "rain_flooding"):  # The last chip, then one wider than the row.
+        choose_topic(page, "water", topic)
+        if page.locator("#map-layers-panel").is_hidden():
+            open_layers(page)
+        assert row.evaluate("""el => {
+          const chip = el.querySelector('[aria-pressed="true"]').getBoundingClientRect(), box = el.getBoundingClientRect();
+          return chip.left >= box.left - 1 && (chip.right <= box.right + 1 || chip.width > box.width);
+        }"""), topic
+    # Every row that is off reads only Off, alert layers included.
+    playwright.expect(page.locator("#coastal-status")).to_have_text("Off")
+    playwright.expect(page.locator("#usgs-status")).to_have_text("Off")
