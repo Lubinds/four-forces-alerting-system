@@ -266,6 +266,12 @@ body.ff { min-height: 100vh; }
 /* Each element keeps its topics on one line; a narrow screen scrolls the row sideways. */
 #layer-forces .force-row { align-items: center; }
 #layer-forces .force-topics { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+/* One line per element: when chips run past the edge, that edge fades so the hidden chips read as "scroll for more". */
+#layer-forces .force-topics.more-right { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+#layer-forces .force-topics.more-left { mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+#layer-forces .force-topics.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
 #layer-forces .force-topic { flex: none; white-space: nowrap; text-align: start; }
 #layer-forces .force-tile { display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--surface-2); font-size: 13px; text-align: start; }
 .force-tile-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 9px; font-size: 20px; background: color-mix(in srgb, var(--link) 14%, var(--surface)); }

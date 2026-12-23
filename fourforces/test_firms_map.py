@@ -57,9 +57,9 @@ def test_firms_off_by_default_both_counties_bilingual_mobile_and_direct_only(pag
     playwright.expect(page.locator(".firms-fire-pin")).to_have_count(0)
     playwright.expect(page.locator(".usgs-water-pin")).to_have_count(2)
     playwright.expect(page.locator(".firms-pixel-footprint")).to_have_count(0)
-    choose_force(page, "fire")
-    playwright.expect(page.locator(".firms-fire-pin")).to_have_count(0)
-    playwright.expect(page.locator('.force-topic[data-topic="firms_fire"]')).to_have_attribute("aria-pressed", "false")
+    choose_force(page, "fire")  # The whole Fire element shows its NASA layer too, from the detections already loaded.
+    playwright.expect(page.locator(".firms-fire-pin")).to_have_count(4)
+    playwright.expect(page.locator('.force-topic[data-topic="firms_fire"]')).to_have_attribute("aria-pressed", "true")
     assert len(no_live_firms) == 2
 
 

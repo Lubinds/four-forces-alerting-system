@@ -176,4 +176,4 @@ npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -
 [MIT](LICENSE)
 
 
-NASA FIRMS is available under **Layers → ⋯ Map details → Fire → NASA satellite detections**, covering Miami-Dade and Broward together. Configure `FIRMS_MAP_KEY` in `.env` and restart localhost. This direct-data sub-item is off by default and uses no paid searches. Orange approximate pixel footprints open detection details; the popup provides **Zoom to pixel footprint** for inspection. [NASA integration and timing](FIRMS_IMPLEMENTATION_PLAN.md)
+NASA FIRMS is available under **Layers → ⋯ → Fire → NASA satellite detections**, covering Miami-Dade and Broward together. Configure `FIRMS_MAP_KEY` in `.env` and restart localhost. This direct-data sub-item is off by default and uses no paid searches. Orange approximate pixel footprints open detection details; the popup provides **Zoom to pixel footprint** for inspection. [NASA integration and timing](FIRMS_IMPLEMENTATION_PLAN.md)

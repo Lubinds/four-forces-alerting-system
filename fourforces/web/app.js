@@ -29,9 +29,11 @@ const UI = {
     resetArea: "Ver todo el condado",
     femaZones: "Zonas de inundación de FEMA",
     element: "Filtrar por elemento", all: "Todos los elementos", chooseElement: "Elige un elemento en Capas para ver el tablero.", filteredBoard: "Ver tablero", topics: "temas",
-    mapLayers: "Capas", mapDetails: "Detalles del mapa", moreLayers: "Más", closeLayers: "Cerrar",
+    mapLayers: "Capas", mapDetails: "Capas", moreLayers: "Más", closeLayers: "Cerrar",
     waterLayers: "Capas de inundación", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
-    waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje.",
+    waterHelp: "Línea continua para avisos de inundación, discontinua para avisos costeros y punteada para corrientes de resaca y oleaje. Los círculos turquesa marcan puntos de muestreo de playas, los anillos ámbar discontinuos marcan lugares nombrados en avisos de agua hervida (aproximado) y los marcadores de estación muestran lecturas de NOAA y USGS.",
+    layerOff: "Desactivada",
+    powerText: "Solo texto: no hay un mapa oficial y gratuito de cortes. El resumen enlaza a FPL Power Tracker.",
     ripLayer: "Avisos de corrientes de resaca y oleaje",
     beachLayer: "Puntos de muestreo de playas",
     noaaLayer: "Estaciones costeras de NOAA", usgsLayer: "Mediciones de agua de USGS", firmsLayer: "Detecciones térmicas de NASA",
@@ -39,7 +41,7 @@ const UI = {
     waterNotices: "Avisos vigentes del NWS", heatLayer: "Avisos de calor", wildfireLayer: "Avisos de incendio",
     stormsLayer: "Avisos de tormenta", smokeLayer: "Avisos de humo y calidad del aire",
     airHelp: "Morado para avisos de tormenta y gris discontinuo para avisos de humo o calidad del aire.",
-    fireHelp: "Naranja para avisos de calor y rojo discontinuo para avisos de incendio.", waterRefresh: "Consultar avisos",
+    fireHelp: "Naranja para avisos de calor y rojo discontinuo para avisos de condiciones de incendio. Los píxeles sombreados marcan detecciones satelitales de NASA.", waterRefresh: "Consultar avisos",
     waterLoading: "Consultando el Servicio Meteorológico Nacional…", waterOk: "Avisos vigentes para {county}.",
     streetReports: "Reportes de inundación en calles", streetTitle: "Reportes de inundación en calles del NWS",
     streetHelp: "Reportes preliminares del NWS de las últimas horas. Solo los cruces de calles verificados aparecen en el mapa; los demás se listan aquí.",
@@ -65,9 +67,11 @@ const UI = {
     resetArea: "Show whole county",
     femaZones: "FEMA flood zones",
     element: "Filter by element", all: "All elements", chooseElement: "Choose an element in Layers to view the board.", filteredBoard: "View board", topics: "topics",
-    mapLayers: "Layers", mapDetails: "Map details", moreLayers: "More", closeLayers: "Close",
+    mapLayers: "Layers", mapDetails: "Layers", moreLayers: "More", closeLayers: "Close",
     waterLayers: "Flood layers", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
-    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices.",
+    waterHelp: "Solid lines mark inland flood notices. Dashed lines mark coastal notices. Dotted lines mark rip current and surf notices. Teal rings mark beach sampling sites, dashed amber rings mark places named in boil-water findings (approximate), and station markers show NOAA and USGS readings.",
+    layerOff: "Off",
+    powerText: "Text only: there is no free official outage map. The brief links to FPL Power Tracker.",
     ripLayer: "Rip current and surf alerts",
     beachLayer: "Beach water sampling sites",
     noaaLayer: "NOAA coastal stations", usgsLayer: "USGS water measurements", firmsLayer: "NASA thermal detections",
@@ -75,7 +79,7 @@ const UI = {
     waterNotices: "NWS active notices", heatLayer: "Heat alerts", wildfireLayer: "Fire-weather alerts",
     stormsLayer: "Storm alerts", smokeLayer: "Smoke and air quality alerts",
     airHelp: "Purple marks storm notices. Dashed gray marks smoke and air quality notices.",
-    fireHelp: "Orange marks heat notices. Dashed red marks fire-weather notices.", waterRefresh: "Check notices",
+    fireHelp: "Orange marks heat notices. Dashed red marks fire-weather notices. Shaded pixels mark NASA satellite detections.", waterRefresh: "Check notices",
     waterLoading: "Checking the National Weather Service…", waterOk: "Active notices for {county}.",
     streetReports: "Street flood reports", streetTitle: "NWS street flood reports",
     streetHelp: "Preliminary NWS reports from the last few hours. Only verified street junctions appear on the map; the rest are listed here.",
@@ -111,7 +115,7 @@ const isMapTopic = (id) => MAP_TOPICS.some((item) => item.id === id);
 const params = new URLSearchParams(location.search);
 const state = { lang: params.get("lang") === "en" ? "en" : "es", county: "miami-dade",
   config: null, search: null, validLink: true, linkChecked: false, busy: false, result: null, selectedTopic: null,
-  boilPlaces: null };
+  boilPlaces: null, boilFailed: false };
 const countyView = () => state.config.counties[state.county];
 
 // ---------------------------------------------------------------- menus and language
@@ -127,7 +131,7 @@ function applyLanguage() {
   });
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
-  renderWarningList();
+  renderWaterLayers();
   MAP.fema?.update();
 }
 
@@ -178,8 +182,7 @@ function fillMenus() {
       topicButton.type = "button";
       topicButton.className = "force-topic";
       topicButton.dataset.topic = item.id;
-      const text = item.id === "storms" && state.lang === "en" ? "storms" : item.labels[state.lang];
-      topicButton.textContent = text.charAt(0).toLocaleUpperCase(state.lang) + text.slice(1);
+      topicButton.textContent = chipName(item);
       topicButton.addEventListener("click", () => {
         hideFemaZones();
         // Choose the topic before the element, so the whole element's layers never load in between.
@@ -199,6 +202,7 @@ function fillMenus() {
       });
       topics.append(topicButton);
     }
+    topics.addEventListener("scroll", () => markOverflow(topics), { passive: true });
     row.append(button, topics);
     return row;
   }));
@@ -217,6 +221,31 @@ function fillMenus() {
   $("#map-layers-more").setAttribute("aria-label", UI[state.lang].moreLayers);
   $("#map-layers-more").title = UI[state.lang].moreLayers;
   fillTopics();
+}
+
+// A chip row that does not fit keeps one line and fades at the edge with more chips.
+function markOverflow(row) {
+  row.classList.toggle("more-right", row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+  row.classList.toggle("more-left", row.scrollLeft > 2);
+}
+
+// Chip rows are measured only while the panel shows: on render, on opening and on resize.
+function fitChipRows() {
+  if ($("#map-layers-panel").hidden) return;
+  for (const row of document.querySelectorAll("#layer-forces .force-topics")) {
+    revealChip(row);
+    markOverflow(row);
+  }
+}
+addEventListener("resize", fitChipRows);
+
+// Scrolls a chip row sideways only, so the chosen chip is never hidden past the edge.
+function revealChip(row) {
+  const chip = row.querySelector('[aria-pressed="true"]');
+  if (!chip || !row.clientWidth) return;
+  const box = row.getBoundingClientRect(), own = chip.getBoundingClientRect();
+  if (own.left < box.left) row.scrollLeft -= box.left - own.left;
+  else if (own.right > box.right) row.scrollLeft += own.right - box.right;
 }
 
 function forceName(force) {
@@ -250,7 +279,7 @@ function updateTopicButtons() {
   for (const button of document.querySelectorAll("#layer-forces .force-topic")) {
     const row = button.closest(".force-row");
     button.setAttribute("aria-pressed", String(row.dataset.force === $("#force").value &&
-      (state.selectedTopic ? button.dataset.topic === state.selectedTopic : !isMapTopic(button.dataset.topic))));
+      (!state.selectedTopic || button.dataset.topic === state.selectedTopic)));
   }
   $("#go").hidden = isMapTopic(state.selectedTopic);
 }
@@ -277,13 +306,24 @@ const LAYERS = {
   street: { force: "land", topics: ["street_flooding", "road_closures"] },
   beach: { force: "water", topics: ["beach_water_quality"] },
   boil: { force: "water", topics: ["boil_water"] },
-  noaa: { force: "water", topics: [NOAA_TOPIC.id], mapOnly: true },
-  firms: { force: "fire", topics: [FIRMS_TOPIC.id], mapOnly: true },
-  usgs: { force: "water", topics: [USGS_TOPIC.id], mapOnly: true },
+  noaa: { force: "water", topics: [NOAA_TOPIC.id] },
+  firms: { force: "fire", topics: [FIRMS_TOPIC.id] },
+  usgs: { force: "water", topics: [USGS_TOPIC.id] },
+  power: { force: "land", topics: ["power_outages"] }, // Text only: a row, never a map layer.
 };
+// Every layer shows with its whole element, or with its own chip.
 const layerSelected = (id) => $("#force").value === LAYERS[id].force &&
-  (LAYERS[id].mapOnly ? LAYERS[id].topics.includes(state.selectedTopic) :
-    (!state.selectedTopic || LAYERS[id].topics.includes(state.selectedTopic)));
+  (!state.selectedTopic || LAYERS[id].topics.includes(state.selectedTopic));
+// A chip's name, and a row's name: the names of its chips, in chip order. One name per layer.
+const chipName = (item) => {
+  const label = item.labels[state.lang];
+  return label.charAt(0).toLocaleUpperCase(state.lang) + label.slice(1);
+};
+function layerName(id) {
+  const topics = state.config.topics.filter((item) => LAYERS[id].topics.includes(item.id));
+  return topics.map(chipName).join(" · ");
+}
+const offText = () => UI[state.lang].layerOff;
 const inLand = () => $("#force").value === "land";
 // Street reports load only while the switch is on in Land, separately from
 // the NWS notices, FEMA zones and the brief. They never start a search.
@@ -295,7 +335,10 @@ function setLayersOpen(open, restoreFocus = false) {
   $(".map-layers-control").classList.toggle("details-open", open);
   toggle.setAttribute("aria-expanded", String(open));
   $("#map-layers-panel").hidden = !open;
-  if (open) $("#map-layers-preview").hidden = true;
+  if (open) {
+    $("#map-layers-preview").hidden = true;
+    fitChipRows();
+  }
   if (restoreFocus) toggle.focus();
 }
 
@@ -373,7 +416,6 @@ function updateLayerPreview() {
   }
   const selected = $("#force").value;
   const topics = state.config.topics.filter((item) => item.forces.includes(selected) &&
-    (!item.mapOnly || state.selectedTopic === item.id) &&
     (!state.selectedTopic || item.id === state.selectedTopic));
   const names = topics.map((item) => item.labels[state.lang]).join(" · ");
   $("#selected-topics").hidden = !selected;
@@ -387,6 +429,11 @@ function renderWaterLayers() {
   $("#water-notices").hidden = !inWarnings();
   $("#land-layers").hidden = !inLand();
   text($("#map-layers-county"), "Miami-Dade · Broward");
+  for (const id of Object.keys(LAYERS)) text($(`#${id}-label`), layerName(id));
+  fitChipRows();
+  const power = layerSelected("power");
+  $('[data-layer="power"]').classList.toggle("layer-on", power);
+  text($("#power-status"), power ? UI[state.lang].powerText : offText());
   for (const [id, layer] of Object.entries(waterLayers)) {
     // Always reconcile the map, including when leaving the element.
     layer.visible = layerSelected(id);
@@ -410,11 +457,11 @@ function renderWaterLayers() {
 const firmsFeed = { data: null, pending: false, refreshAt: 0, timer: null };
 
 function renderFirms() {
-  const visible = layerSelected("firms"), row = $('[data-layer="firms"]');
-  row.hidden = !visible; row.classList.toggle("layer-on", visible);
+  const visible = layerSelected("firms");
+  $('[data-layer="firms"]').classList.toggle("layer-on", visible);
   clearTimeout(firmsFeed.timer);
   MAP.overlays.firms?.(firmsFeed.data, { visible, lang: state.lang });
-  text($("#firms-status"), visible ? firmsStatus(firmsFeed.data, state.lang) : "");
+  text($("#firms-status"), visible ? firmsStatus(firmsFeed.data, state.lang) : offText());
   if (!visible || !state.linkChecked || !state.validLink || firmsFeed.pending) return;
   if (Date.now() >= firmsFeed.refreshAt) void loadFirms();
   else firmsFeed.timer = setTimeout(renderFirms, Math.min(60000, Math.max(1000, firmsFeed.refreshAt - Date.now())));
@@ -434,12 +481,10 @@ const usgsFeed = { data: null, pending: false, refreshAt: 0, timer: null };
 
 function renderUsgsWater() {
   const visible = layerSelected("usgs");
-  const row = $('[data-layer="usgs"]');
-  row.hidden = !visible;
-  row.classList.toggle("layer-on", visible);
+  $('[data-layer="usgs"]').classList.toggle("layer-on", visible);
   clearTimeout(usgsFeed.timer);
   MAP.overlays.usgs?.(usgsFeed.data, { visible, lang: state.lang });
-  text($("#usgs-status"), visible ? usgsStatus(usgsFeed.data, state.lang) : "");
+  text($("#usgs-status"), visible ? usgsStatus(usgsFeed.data, state.lang) : offText());
   if (!visible || !state.linkChecked || !state.validLink || usgsFeed.pending) return;
   if (Date.now() >= usgsFeed.refreshAt) void loadUsgsWater();
   else usgsFeed.timer = setTimeout(renderUsgsWater, Math.min(60000, Math.max(1000, usgsFeed.refreshAt - Date.now())));
@@ -463,14 +508,13 @@ const noaaFeed = { data: null, pending: false, refreshAt: 0, timer: null,
 
 function renderNoaaWater() {
   const visible = layerSelected("noaa");
-  $('[data-layer="noaa"]').hidden = !visible;
   clearTimeout(noaaFeed.timer);
   $('[data-layer="noaa"]').classList.toggle("layer-on", visible);
   const data = noaaFeed.data && { ...noaaFeed.data, stations: noaaFeed.data.stations.map((station) => ({
     ...station, predictions: noaaFeed.tides === null ? undefined : noaaFeed.tides[station.county],
   })) };
   MAP.overlays.noaa?.(data, { visible, lang: state.lang });
-  text($("#noaa-status"), visible ? noaaStatus(data, state.lang) : "");
+  text($("#noaa-status"), visible ? noaaStatus(data, state.lang) : offText());
   if (!visible || !state.linkChecked || !state.validLink) return;
   if (!noaaFeed.pending && Date.now() >= noaaFeed.refreshAt) void loadNoaaWater();
   if (!noaaFeed.tidesPending && Date.now() >= noaaFeed.tidesRefreshAt) void loadNoaaTides();
@@ -504,7 +548,7 @@ function renderBoilPlaces() {
   const shown = layerSelected("boil");
   $('[data-layer="boil"]').classList.toggle("layer-on", shown);
   MAP.overlays.boil?.(state.boilPlaces, { visible: shown, lang: state.lang });
-  text($("#boil-status"), boilStatus(state.boilPlaces, state.lang));
+  text($("#boil-status"), shown ? boilStatus(state.boilPlaces, state.lang, state.boilFailed) : offText());
 }
 
 // Beach sampling sites load the first time the layer shows, then at most every six hours.
@@ -515,7 +559,7 @@ function renderBeachSites() {
   const shown = layerSelected("beach");
   $('[data-layer="beach"]').classList.toggle("layer-on", shown);
   MAP.overlays.beach?.(beachFeed.data, { visible: shown, lang: state.lang });
-  text($("#beach-status"), beachStatus(beachFeed, state.lang));
+  text($("#beach-status"), shown ? beachStatus(beachFeed, state.lang) : offText());
   if (shown && state.linkChecked && state.validLink && !beachFeed.pending && Date.now() >= beachFeed.refreshAt) void loadBeachSites();
 }
 
@@ -523,7 +567,7 @@ async function loadBeachSites() {
   beachFeed.pending = true;
   if (!beachFeed.data) {
     beachFeed.status = "loading";
-    text($("#beach-status"), beachStatus(beachFeed, state.lang));
+    renderBeachSites();
   }
   const data = combineBeachSites(await countyRequests("beach-sites", (body) => Array.isArray(body?.sites)));
   beachFeed.pending = false;
@@ -760,6 +804,7 @@ function selectCounty(county) {
   state.county = county;
   state.result = null;
   state.boilPlaces = null;
+  state.boilFailed = false;
   $("#area").value = "";
   $("#result").replaceChildren();
   MAP.status = {};
@@ -904,6 +949,7 @@ function resetProgress(kind) {
   $("#empty").hidden = true;
   state.result = null;
   state.boilPlaces = null;
+  state.boilFailed = false;
   $("#result").replaceChildren();
   box.querySelectorAll(".steps li").forEach((li) => { li.className = ""; text(li.querySelector(".time"), ""); });
   box.querySelector(".hosts").replaceChildren();
@@ -975,6 +1021,7 @@ function render({ html, data }) {
   const result = $("#result");
   state.result = { county: state.county, area: $("#area").value, data };
   state.boilPlaces = mergeBoilPlaces([data]);
+  state.boilFailed = false;
   renderBoilPlaces();
   result.classList.remove("show");
   result.innerHTML = html; // Server-rendered and escaped by brief.py (_h).
@@ -989,6 +1036,7 @@ function renderCountyBriefs(results) {
   const first = results.find((entry) => entry.value)?.value;
   state.result = { county: state.county, area: "", data: first.data, countyResults: results };
   state.boilPlaces = mergeBoilPlaces(results.filter((entry) => entry.value).map((entry) => entry.value.data));
+  state.boilFailed = false;
   renderBoilPlaces();
   result.classList.remove("show");
   result.replaceChildren();
@@ -1059,6 +1107,8 @@ function filterResult() {
 
 function fail(err) {
   Object.values(timers).forEach(clearInterval);
+  state.boilFailed = true;
+  renderBoilPlaces();
   $("#progress").hidden = true;
   const box = document.createElement("div");
   box.className = "error";

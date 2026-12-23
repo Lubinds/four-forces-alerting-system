@@ -1,3 +1,5 @@
+import { WARNING_STYLES } from "./water-layer.mjs";
+
 // The map shows FEMA high-risk zones only, in one set of blues at every zoom level:
 // light blue for the A family and dark blue for the coastal V family.
 export const ZONE_COLORS = {
@@ -42,12 +44,12 @@ const copy = {
   en: {
     title: "Flood map legend", risk: "FEMA high-risk flood zones",
     notes: "The county view merges the largest high-risk areas; zoom in for the exact zones. Active notices come from the National Weather Service.",
-    active: "NWS active notices", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge",
+    active: "NWS active notices", flood: "Rain & flash floods", coastal: "Coastal flooding & storm surge", rip: "Rip current",
   },
   es: {
     title: "Leyenda del mapa de inundaciones", risk: "Zonas de alto riesgo de inundación de FEMA",
     notes: "La vista del condado agrupa las mayores zonas de alto riesgo; acerca el mapa para ver las zonas exactas. Los avisos vigentes provienen del Servicio Meteorológico Nacional.",
-    active: "Avisos vigentes del NWS", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica",
+    active: "Avisos vigentes del NWS", flood: "Lluvias e inundaciones repentinas", coastal: "Inundación costera y marejada ciclónica", rip: "Corrientes de resaca",
   },
 };
 
@@ -70,10 +72,11 @@ export function renderZoneLegend(legend, language) {
   });
   legend.querySelector("[data-legend=zones]").replaceChildren(...entries);
   legend.querySelector("[data-legend=active]").textContent = t.active;
-  legend.querySelector("[data-legend=warnings]").replaceChildren(...["flood", "coastal"].map((kind) => {
+  // Water's three alert layers, drawn with the map's own line styles.
+  legend.querySelector("[data-legend=warnings]").replaceChildren(...["flood", "coastal", "rip"].map((kind) => {
     const swatch = svg("svg", { viewBox: "0 0 28 18", "aria-hidden": "true", class: "legend-swatch" });
-    swatch.append(svg("path", {d: "M1 9H27", stroke: `var(--warning-${kind})`, "stroke-width": 3,
-      "stroke-dasharray": kind === "coastal" ? "8 6" : "none"}));
+    swatch.append(svg("path", {d: "M1 9H27", stroke: WARNING_STYLES[kind].color, "stroke-width": 3,
+      "stroke-dasharray": WARNING_STYLES[kind].dash ?? "none"}));
     return item(swatch, t[kind]);
   }));
 }

@@ -3,37 +3,43 @@
 import pytest
 import app
 
-from test_water_map import chrome, page, choose_force, choose_topic, open_layers, playwright  # noqa: F401
+from test_water_map import chrome, page, settle, choose_force, choose_topic, open_layers, playwright  # noqa: F401
 
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_noaa_is_an_opt_in_water_subitem_without_a_paid_search(page, no_live_noaa_water, no_live_noaa_tides, web_clients):
+    # The test link opens the whole Water element, which includes its NOAA layer like every other Water layer.
+    playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
+    choose_topic(page, "water", "rain_flooding")  # Another Water chip hides it.
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(0)
-    assert no_live_noaa_water == [] and no_live_noaa_tides == []
-    open_layers(page)
     chip = page.locator('[data-force="water"] [data-topic="noaa_water"]')
     playwright.expect(chip).to_have_text("NOAA tides & water levels")
     playwright.expect(chip).to_have_attribute("aria-pressed", "false")
+    playwright.expect(page.locator("#noaa-status")).to_have_text("Off")
+    settle(page)
+    searches = (len(web_clients[0].calls), len(web_clients[1].calls))
     chip.click()
     playwright.expect(chip).to_have_attribute("aria-pressed", "true")
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
     playwright.expect(page.locator("#noaa-status")).to_contain_text("Astronomical tide predictions")
     playwright.expect(page.locator("#selected-topics")).to_contain_text("NOAA tides & water levels")
     playwright.expect(page.locator("#go")).to_be_hidden()
-    assert web_clients[0].calls == [] and web_clients[1].calls == []
+    assert (len(web_clients[0].calls), len(web_clients[1].calls)) == searches  # The chip starts no paid search.
     assert set(no_live_noaa_water) == {"8723214", "8722956"}
     assert set(no_live_noaa_tides) == {"8723214", "8722956"}
-    page.reload()
+    searches = (len(web_clients[0].calls), len(web_clients[1].calls))
+    page.reload()  # A shared link to the chip opens it again without a paid search.
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
-    assert web_clients[0].calls == [] and web_clients[1].calls == []
+    assert (len(web_clients[0].calls), len(web_clients[1].calls)) == searches
     choose_topic(page, "water", "coastal_flooding")
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(0)
     playwright.expect(page.locator("#go")).to_be_visible()
     playwright.expect(page.locator("#result")).to_be_visible()
     searches = len(web_clients[0].calls)
-    choose_force(page, "water")
+    choose_force(page, "water")  # The whole element includes its NOAA layer, like every other Water layer.
     playwright.expect(page.locator("#result")).to_be_visible()
-    playwright.expect(chip).to_have_attribute("aria-pressed", "false")
+    playwright.expect(chip).to_have_attribute("aria-pressed", "true")
+    playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
     assert len(web_clients[0].calls) == searches  # The map-only item does not invalidate the real board cache.
 
 

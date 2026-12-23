@@ -107,7 +107,7 @@ def allowed_domains(city: dict, topic: str, scope: dict) -> dict[str, list[str]]
 # ---------------------------------------------------------------------------
 
 TOPIC_LABELS = {
-    "storms": {"en": "storm", "es": "tormentas"},
+    "storms": {"en": "storms", "es": "tormentas"},
     "heat": {"en": "heat", "es": "calor"},
     "wildfire": {"en": "wildfire", "es": "incendios forestales"},
     "smoke": {"en": "smoke", "es": "humo"},

@@ -81,7 +81,7 @@ test("switch descriptions distinguish load states in English and Spanish", () =>
   layer.fail();
   expectLabels("Out of date", "Datos desactualizados");
   layer.receive({ ...sample.flood, features: [] });
-  expectLabels("No boundaries returned", "Sin límites para mostrar");
+  expectLabels("No active alerts", "Sin avisos vigentes");
   layer.noCoverage();
   expectLabels("No coverage here", "Sin cobertura en esta zona");
 });

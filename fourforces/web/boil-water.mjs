@@ -5,12 +5,14 @@
 const TEXT = {
   en: {
     waiting: "Places appear after the Water results load.",
+    failed: "The Water results did not load, so there are no places to pin.",
     none: "No city or neighborhood named in boil-water findings.",
     places: "{n} places named in findings · approximate",
     approximate: "Approximate location: named in a boil-water finding. Notices usually cover a few blocks; check the source in the results.",
   },
   es: {
     waiting: "Los lugares aparecen al cargar los resultados de Agua.",
+    failed: "Los resultados de Agua no cargaron, así que no hay lugares para marcar.",
     none: "Ningún hallazgo de agua hervida nombra una ciudad o vecindario.",
     places: "{n} lugares nombrados en hallazgos · aproximado",
     approximate: "Ubicación aproximada: nombrada en un hallazgo de agua hervida. Los avisos suelen cubrir pocas cuadras; consulte la fuente en los resultados.",
@@ -37,9 +39,9 @@ export function mergeBoilPlaces(answers) {
   return [...merged.values()];
 }
 
-export function boilStatus(places, lang) {
+export function boilStatus(places, lang, failed = false) {
   const text = TEXT[lang] ?? TEXT.en;
-  if (!places) return text.waiting;
+  if (!places) return failed ? text.failed : text.waiting;
   return places.length ? text.places.replace("{n}", String(places.length)) : text.none;
 }
 

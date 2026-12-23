@@ -38,12 +38,19 @@ export class WaterLayer {
 
 // Each switch owns a separate GeoJSON group. Reuse paths on language,
 // visibility and element changes. Never fit the map to a layer's bounds.
+// One line style per alert layer, shared by the map and the FEMA legend.
+export const WARNING_STYLES = {
+  storms: { color: "#7c3aed", dash: null }, smoke: { color: "#6b7280", dash: "2 6" },
+  flood: { color: "#244ec7", dash: null }, coastal: { color: "#04756f", dash: "8 6" }, rip: { color: "#0e7490", dash: "1 6" },
+  heat: { color: "#c2410c", dash: null }, wildfire: { color: "#b91c1c", dash: "4 4" },
+};
+
 export function createWaterOverlay(leaflet, map, id, popup) {
   const group = leaflet.geoJSON(null, {
     pane: "water", className: `water-${id}`,
     weight: 3, fillOpacity: 0.16,
-    color: { storms: "#7c3aed", smoke: "#6b7280", coastal: "#04756f", rip: "#0e7490", heat: "#c2410c", wildfire: "#b91c1c" }[id] ?? "#244ec7",
-    dashArray: { smoke: "2 6", coastal: "8 6", rip: "1 6", wildfire: "4 4" }[id] ?? null,
+    color: WARNING_STYLES[id]?.color ?? WARNING_STYLES.flood.color,
+    dashArray: WARNING_STYLES[id]?.dash ?? null,
     filter: (feature) => ["Polygon", "MultiPolygon"].includes(feature.geometry?.type),
     onEachFeature: (feature, path) => path.bindPopup(() => popup(feature.properties), { autoPan: false }),
   });
@@ -75,12 +82,12 @@ export function createWaterOverlay(leaflet, map, id, popup) {
 
 const labels = {
   en: {
-    off: "Off", loading: "Loading…", available: "Available", empty: "No boundaries returned",
+    off: "Off", loading: "Loading…", available: "Available", empty: "No active alerts",
     stale: "Out of date", unavailable: "Unavailable", uncovered: "No coverage here",
     updated: "Updated", never: "No updates yet",
   },
   es: {
-    off: "Desactivada", loading: "Cargando…", available: "Disponible", empty: "Sin límites para mostrar",
+    off: "Desactivada", loading: "Cargando…", available: "Disponible", empty: "Sin avisos vigentes",
     stale: "Datos desactualizados", unavailable: "No disponible", uncovered: "Sin cobertura en esta zona",
     updated: "Actualización", never: "Sin actualizaciones",
   },

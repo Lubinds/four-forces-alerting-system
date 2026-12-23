@@ -182,18 +182,19 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     panel.locator('.force-row[data-force="water"] .force-tile').focus()
     page.keyboard.press("Enter")
     assert page.locator("#force").input_value() == "water"
-    # No switches: the whole element shows all five of its layers, listed as status rows.
+    # No switches: the whole element shows all seven of its layers, listed as status rows
+    # in chip order, each named exactly like its chip.
     playwright.expect(panel.get_by_role("switch")).to_have_count(0)
     rows = panel.locator("#water-layers [data-layer]:visible")
-    playwright.expect(rows).to_have_count(5)
-    playwright.expect(panel.locator('[data-layer="noaa"]')).to_be_hidden()
+    chips = panel.locator('.force-row[data-force="water"] .force-topic')
+    playwright.expect(rows).to_have_count(7)
+    playwright.expect(rows.locator("[id$=-label]")).to_have_text(chips.all_text_contents())
     playwright.expect(panel.locator("#flood-label")).to_have_text("Rain & flash floods")
-    playwright.expect(panel.locator("#coastal-label")).to_have_text("Coastal flooding & storm surge")
-    playwright.expect(panel.locator("#rip-label")).to_have_text("Rip current and surf alerts")
-    playwright.expect(panel.locator("#beach-label")).to_have_text("Beach water sampling sites")
-    playwright.expect(panel.locator("#boil-label")).to_have_text("Boil-water notices (approximate)")
+    playwright.expect(panel.locator("#rip-label")).to_have_text("Rip current")
+    playwright.expect(panel.locator("#noaa-label")).to_have_text("NOAA tides & water levels")
     for row in rows.all():
         playwright.expect(row).to_have_class(LAYER_ON)
+    flood, usgs = panel.locator('[data-layer="flood"]'), panel.locator('[data-layer="usgs"]')
     assert panel.evaluate("""el => {
       const panel = el.getBoundingClientRect();
       return panel.top >= 0 && panel.bottom <= innerHeight &&
@@ -202,9 +203,12 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
 
     rain = panel.locator('.force-row[data-force="water"] [data-topic="rain_flooding"]')
     rain.focus()
-    page.keyboard.press("Enter")  # One chip shows only its own layer.
-    playwright.expect(rows.first).to_have_class(LAYER_ON)
-    playwright.expect(rows.last).not_to_have_class(LAYER_ON)
+    page.keyboard.press("Enter")  # One chip shows only its own layer; every other row stays listed as Off.
+    playwright.expect(flood).to_have_class(LAYER_ON)
+    playwright.expect(usgs).not_to_have_class(LAYER_ON)
+    playwright.expect(rows).to_have_count(7)
+    playwright.expect(panel.locator("#beach-status")).to_have_text("Off")
+    playwright.expect(panel.locator("#usgs-status")).to_have_text("Off")
     url = page.url
     page.keyboard.press("Escape")
     playwright.expect(panel).to_be_hidden()
@@ -212,15 +216,20 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     assert trigger.get_attribute("aria-expanded") == "false" and page.url == url
 
     open_layers(page)
-    playwright.expect(rows.first).to_have_class(LAYER_ON)
+    playwright.expect(flood).to_have_class(LAYER_ON)
     page.locator('[data-lang="es"]').click()
     playwright.expect(panel).to_be_hidden()
     playwright.expect(trigger).to_have_count(0)
     playwright.expect(page.get_by_role("button", name="Capas", exact=True)).to_be_visible()
     open_layers(page)
     playwright.expect(panel.locator("#flood-label")).to_have_text("Lluvias e inundaciones repentinas")
-    playwright.expect(rows.first).to_have_class(LAYER_ON)
+    playwright.expect(panel.locator("#usgs-status")).to_have_text("Desactivada")
+    playwright.expect(flood).to_have_class(LAYER_ON)
     choose_force(page, "land")
+    # Power outage has a row too: it says the layer is text only.
+    playwright.expect(panel.locator("#power-label")).to_have_text("Cortes de luz")
+    playwright.expect(panel.locator("#power-status")).to_contain_text("Solo texto")
+    playwright.expect(panel.locator("#street-label")).to_have_text("Cierres de vías · Calles inundadas")
     panel.locator("#street-label").scroll_into_view_if_needed()
     assert panel.evaluate("""el => {
       const lastSwitch = el.querySelector('#street-label').getBoundingClientRect();
@@ -473,7 +482,7 @@ def test_air_topics_in_layers_reuse_the_element_board(page, web_clients):
     size = page.locator("#map").bounding_box()
     assert abs(size["width"] / size["height"] - 16 / 9) < 0.02
     choose_force(page, "air")
-    playwright.expect(page.locator("#selected-topics")).to_contain_text("storm · smoke")
+    playwright.expect(page.locator("#selected-topics")).to_contain_text("storms · smoke")
     choices = page.locator('[data-force="air"] .force-topic')
     playwright.expect(choices).to_have_text(["Storms", "Smoke"])
     playwright.expect(choices.nth(0)).to_have_attribute("aria-pressed", "true")
@@ -736,7 +745,7 @@ def test_more_opens_map_details_without_fema_switch(page):
     page.locator("#map-layers-more").click()
     panel = page.locator("#map-layers-panel")
     playwright.expect(panel).to_be_visible()
-    playwright.expect(panel.locator("#map-layers-title")).to_have_text("Map details")
+    playwright.expect(panel.locator("#map-layers-title")).to_have_text("Layers")  # The same name as its button.
     assert not panel.get_by_role("switch", name="FEMA flood zones").count()
     playwright.expect(panel.locator("#layer-forces .force-tile")).to_have_count(4)
     choose_force(page, "water")
@@ -967,7 +976,7 @@ def test_a12_bilingual_legend_and_warning_overlap(page, county, monkeypatch, web
         ["A family · Special flood hazard", "V family · Coastal high hazard"])
     for gone in ("Open water", "Unmapped", "Unknown", "Moderate", "County view", "Zoomed in"):
         playwright.expect(legend).not_to_contain_text(gone)
-    assert legend.locator("[data-legend=warnings] li").count() == 2
+    assert legend.locator("[data-legend=warnings] li").count() == 3  # Rain floods, coastal and rip current.
     playwright.expect(known_outline).to_have_attribute("fill", "#6baed6")
     playwright.expect(coastal_outline).to_have_attribute("fill", "#2171b5")
     assert page.locator(".leaflet-fema-pane path.fema-zone").count() == 2
