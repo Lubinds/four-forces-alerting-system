@@ -1,0 +1,51 @@
+{
+ "near_me_all_four": {
+  "taps": 9,
+  "path": [
+   "Zoom in",
+   "Zoom in",
+   "Doral dot",
+   "Layers",
+   "More",
+   "air tile",
+   "water tile",
+   "fire tile",
+   "land tile"
+  ],
+  "note": "One element's board at a time; no single summary of all four."
+ },
+ "near_me_first_brief": {
+  "taps": 4,
+  "path": [
+   "Zoom in",
+   "Zoom in",
+   "Doral dot",
+   "Go"
+  ],
+  "topic": "road_closures"
+ },
+ "check_live": {
+  "taps": 5,
+  "path": [
+   "Zoom in",
+   "Zoom in",
+   "Doral dot",
+   "Go",
+   "first source link"
+  ],
+  "linkTop": 1395,
+  "viewport": 812,
+  "belowFold": true
+ },
+ "what_about_flooding": {
+  "taps": 6,
+  "path": [
+   "Zoom in",
+   "Zoom in",
+   "Doral dot",
+   "Layers",
+   "More",
+   "Flooding chip"
+  ]
+ }
+}

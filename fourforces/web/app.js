@@ -789,7 +789,8 @@ function selectionChanged(move = false) {
 // ---------------------------------------------------------------- map (Leaflet + OpenStreetMap tiles)
 
 // Same status colors as the reports; the tooltip always says the status in words too.
-const STATUS_COLOR = { matched: "#257de0", no_match: "#fbb315", unavailable: "#dc3c3d", disabled: "#8a8a8a" };
+// Same status fills as brief.py STATUS_STYLE and the --status-* tokens in style.css.
+const STATUS_COLOR = { matched: "#1b66c9", no_match: "#fbb315", unavailable: "#c62f30", disabled: "#8a8a8a" };
 const MAP = { view: null, markers: {}, status: {}, overlays: {}, fema: null };
 
 function chooseArea(id, county = state.county) {

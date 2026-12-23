@@ -1,5 +1,24 @@
 /* App chrome on top of /brief.css (the report styles and color tokens: --surface, --text, --series…). */
 
+/* ------------------------------------------------ design tokens (redesign step 3)
+   Type, spacing, tap size and status colors. Every text color below passes 4.5:1 on its
+   background in both themes; see docs/redesign/3-visual-system.md. */
+.ff {
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 22px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --radius-sm: 6px; --radius: 10px; --radius-lg: 12px;
+  --tap: 44px;                                   /* minimum tap target */
+  --accent: #1b66c9; --on-accent: #fff;          /* primary buttons: 5.54:1 */
+  --status-info: #1b66c9;                        /* reported: white glyph 5.54:1 */
+  --status-unknown: #fbb315;                     /* nothing found: dark glyph 9.68:1 */
+  --status-failed: #c62f30;                      /* search failed: white glyph 5.45:1 */
+  --status-off: #8a8a8a;                         /* not checked: dark glyph 5.09:1 */
+  --map-ink: #191919; --map-link: #1a5fb4;       /* the map stays light in both themes */
+}
+@media (prefers-color-scheme: dark) {
+  .ff { --accent: #1f6fd1; }                     /* white text 4.94:1 */
+}
+
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 body.ff { min-height: 100vh; }
@@ -16,7 +35,7 @@ body.ff { min-height: 100vh; }
 .brand .symbols { letter-spacing: .1em; margin-right: 4px; }
 .topbar .notice { grid-area: notice; margin: 0; color: var(--muted); font-size: 13px; border-left: 3px solid var(--border); padding-left: 8px; }
 .langs { grid-area: langs; justify-self: end; display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
-.langs button { border: 0; background: transparent; color: var(--text); padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.langs button { min-height: var(--tap); border: 0; background: transparent; color: var(--text); padding: 6px 14px; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .langs button[aria-pressed="true"] { background: var(--text); color: var(--surface); font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 920px) {
@@ -48,7 +67,7 @@ body.ff { min-height: 100vh; }
   transition: transform .15s, opacity .2s;
 }
 .ff button:disabled, .ff select:disabled { opacity: .55; cursor: default; }
-.primary { background: var(--series); color: #fff; border: 1px solid var(--series); }
+.primary { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
 .secondary { background: transparent; color: var(--text); border: 1px solid var(--border); }
 .pulse { border-color: var(--series) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--series) 25%, transparent); }
 .press { transform: scale(.94); }
@@ -125,7 +144,7 @@ body.ff { min-height: 100vh; }
 }
 .water-notice-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ff .water-notice-heading h2 { margin: 0; }
-#water-refresh { padding: 5px 10px; border-radius: 6px; font: inherit; font-size: 13px; }
+#water-refresh { min-height: var(--tap); padding: 5px 12px; border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-sm); }
 #water-feed-status, .water-notice-detail { margin: 4px 0 0; }
 .water-notice-detail { overflow-wrap: anywhere; }
 #water-notice-list li { border-top: 1px solid var(--border); padding: 8px 0; }
@@ -162,9 +181,12 @@ body.ff { min-height: 100vh; }
 .street-report-reason { font-style: italic; }
 .map-hint { margin: 6px 0 0; }
 .map-scope { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
-#reset-area { padding: 4px 9px; border-radius: 6px; font: inherit; font-size: 13px; }
+#reset-area { min-height: var(--tap); padding: 4px 12px; border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-sm); }
 .leaflet-overlay-pane path[role="button"]:focus-visible { stroke: var(--link); stroke-width: 4; outline: none; }
 .leaflet-container { font: inherit; }
+/* Map controls keep light-theme ink on their light ground in both themes, at tap size. */
+.map .leaflet-bar a { width: var(--tap); height: var(--tap); line-height: var(--tap); font-size: 22px; color: var(--map-ink); background: #fff; }
+.map .leaflet-control-attribution a { color: var(--map-link); }
 /* Muted OpenStreetMap tiles in both themes: soft grays keep warnings, zones and pins in front. Water stays faintly blue. */
 .map .leaflet-tile-pane { filter: grayscale(.6) saturate(.8) brightness(1.05) contrast(.9); }
 .leaflet-tooltip { font-size: 13px; font-weight: 600; }
@@ -202,7 +224,7 @@ body.ff { min-height: 100vh; }
 /* ------------------------------------------------ result */
 .result { opacity: 0; transform: translateY(8px); }
 .result.show { opacity: 1; transform: none; transition: opacity .5s ease-out, transform .5s ease-out; }
-.result .error { border-left: 4px solid #dc3c3d; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; }
+.result .error { border-left: 4px solid var(--status-failed); padding: 10px 12px; background: var(--surface-2); border-radius: 8px; }
 .ff .grid.filtered { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .grid.filtered .force { display: contents; }
 .grid.filtered .force h2 { order: -1; grid-column: 1 / -1; }

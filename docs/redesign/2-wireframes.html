@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FourForces redesign · step 2 wireframes</title>
+<style>
+  /* Grayscale wireframes: layout and order only. Colors and type come in step 3. */
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; font: 14px/1.4 system-ui, sans-serif; color: #222; background: #e9e9e9; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 32px 0 8px; }
+  .note { color: #555; max-width: 900px; margin: 0 0 12px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .frame { background: #fff; border: 1px solid #999; position: relative; overflow: hidden; }
+  .frame > .tag { position: absolute; top: -1px; right: -1px; background: #222; color: #fff; font-size: 11px; padding: 2px 6px; }
+  .phone { width: 360px; min-height: 812px; }
+  .desk { width: 1280px; height: 800px; display: grid; grid-template-rows: auto auto 1fr; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #ccc; }
+  .brand { font-weight: 700; flex: 1; }
+  .langs { border: 1px solid #999; border-radius: 22px; display: flex; }
+  .langs span { padding: 0 12px; line-height: 44px; } .langs .on { background: #222; color: #fff; border-radius: 22px; }
+  .disclaimer { font-size: 12px; color: #555; padding: 6px 12px; border-bottom: 1px solid #eee; }
+  .area { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #f4f4f4; border-bottom: 1px solid #ccc; }
+  .area b { flex: 1; } .btn { border: 1px solid #777; border-radius: 8px; padding: 0 14px; line-height: 44px; min-height: 44px; display: inline-block; background: #fff; }
+  .btn.primary { background: #444; color: #fff; border-color: #444; }
+  .pad { padding: 12px; } .muted { color: #666; font-size: 12px; }
+  .search { border: 2px solid #444; border-radius: 10px; line-height: 48px; padding: 0 12px; color: #777; }
+  .list div { line-height: 48px; border-bottom: 1px solid #eee; padding: 0 4px; display: flex; justify-content: space-between; }
+  .grp { font-size: 12px; text-transform: uppercase; color: #666; margin: 12px 0 0; }
+  .el { border: 1px solid #bbb; border-radius: 10px; padding: 10px 12px; margin: 8px 0; min-height: 64px; }
+  .el .top { display: flex; gap: 8px; align-items: baseline; } .el .top b { flex: 1; }
+  .sym { width: 22px; text-align: center; font-size: 16px; } .chev { color: #888; }
+  .el .line { margin: 2px 0 0 30px; } .el .act { margin: 8px 0 0 30px; }
+  .maphold { background: repeating-linear-gradient(45deg, #ddd 0 10px, #e8e8e8 10px 20px); border: 1px solid #bbb; display: grid; place-items: center; color: #555; }
+  .fold { border: 1px solid #ccc; border-radius: 8px; line-height: 44px; padding: 0 12px; margin: 8px 0; color: #444; }
+  .chips { display: flex; gap: 6px; overflow: hidden; white-space: nowrap; padding: 8px 12px; border-bottom: 1px solid #eee; }
+  .chips span { border: 1px solid #888; border-radius: 22px; padding: 0 12px; line-height: 40px; } .chips .on { background: #444; color: #fff; }
+  .card { border: 1px solid #bbb; border-radius: 10px; padding: 12px; margin: 8px 0; }
+  .tags span { display: inline-block; border: 1px solid #999; border-radius: 4px; font-size: 12px; padding: 0 6px; margin: 4px 4px 0 0; }
+  .sec { font-size: 12px; text-transform: uppercase; color: #555; margin: 16px 0 4px; letter-spacing: .04em; }
+  .link { line-height: 48px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+  .split { display: grid; grid-template-columns: 520px 1fr; min-height: 0; }
+  .split > .col { overflow: hidden; border-right: 1px solid #ccc; }
+  .fold-line { position: absolute; left: 0; right: 0; top: 812px; border-top: 2px dashed #c00; }
+  .fold-line span { position: absolute; right: 4px; top: -18px; font-size: 11px; color: #c00; background: #fff; }
+  .legend { position: absolute; bottom: 12px; left: 12px; background: #fff; border: 1px solid #999; border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  .layers { position: absolute; bottom: 12px; right: 12px; } .zoom { position: absolute; top: 12px; left: 12px; display: grid; gap: 4px; }
+  .zoom span { width: 44px; height: 44px; border: 1px solid #777; background: #fff; display: grid; place-items: center; border-radius: 6px; }
+  .key { display: flex; gap: 16px; flex-wrap: wrap; background: #fff; border: 1px solid #bbb; padding: 8px 12px; max-width: 900px; }
+</style>
+</head>
+<body>
+<h1>FourForces redesign · step 2 wireframes</h1>
+<p class="note">Grayscale on purpose: these show order, size and what each screen answers. Colors, type and icons come in step 3. Text is in English. Spanish uses the same layout, and longer Spanish labels are checked in step 6. The dashed red line marks the first phone screen (812 px). The example data is the offline test case: a tropical storm warning for Miami-Dade.</p>
+<div class="key"><span>● Reported</span><span>◐ Nothing found, not proof of safety</span><span>✕ Search failed</span><span>○ Not checked yet</span><span>All tap targets ≥ 44 px</span></div>
+
+<!-- ============================================ 1 · START -->
+<h2>1 · Start: no area chosen yet (first visit only)</h2>
+<p class="note">Zero taps already answers "is anything official active?" for both counties, using free NWS feeds. One tap on a place opens <b>Your area</b>. The map is optional.</p>
+<div class="row">
+  <div class="frame phone"><span class="tag">360 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div class="disclaimer">Summary of public sources. Not an official alert.</div>
+    <div class="pad">
+      <div class="el"><div class="top"><span class="sym">●</span><b>Active official alerts</b></div>
+        <div class="line">Tropical Storm Warning · Miami-Dade · until Fri 8 p.m.</div>
+        <div class="line muted">NWS · checked 10:45 · Broward: none active</div></div>
+      <div class="sec">Where are you?</div>
+      <div class="search">🔍 Search 66 places, e.g. Doral</div>
+      <p class="grp">Miami-Dade</p>
+      <div class="list"><div>Aventura <span class="chev">›</span></div><div>Coral Gables <span class="chev">›</span></div><div>Doral <span class="chev">›</span></div><div>Hialeah <span class="chev">›</span></div></div>
+      <p class="grp">Broward</p>
+      <div class="list"><div>Coconut Creek <span class="chev">›</span></div><div>Fort Lauderdale <span class="chev">›</span></div></div>
+      <div class="fold">🗺 Pick on the map instead ›</div>
+      <div class="fold">Whole county: Miami-Dade · Broward ›</div>
+    </div>
+    <div class="fold-line"><span>end of first screen</span></div>
+  </div>
+
+  <div class="frame desk"><span class="tag">1280 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="muted">Summary of public sources. Not an official alert.</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div></div>
+    <div class="split">
+      <div class="col pad">
+        <div class="el"><div class="top"><span class="sym">●</span><b>Active official alerts</b></div>
+          <div class="line">Tropical Storm Warning · Miami-Dade · until Fri 8 p.m.</div>
+          <div class="line muted">NWS · checked 10:45 · Broward: none active</div></div>
+        <div class="sec">Where are you?</div>
+        <div class="search">🔍 Search 66 places, e.g. Doral</div>
+        <p class="grp">Miami-Dade</p>
+        <div class="list"><div>Aventura <span class="chev">›</span></div><div>Coral Gables <span class="chev">›</span></div><div>Doral <span class="chev">›</span></div><div>Hialeah <span class="chev">›</span></div><div>Homestead <span class="chev">›</span></div></div>
+        <p class="grp">Broward</p>
+        <div class="list"><div>Coconut Creek <span class="chev">›</span></div><div>Fort Lauderdale <span class="chev">›</span></div></div>
+      </div>
+      <div class="maphold" style="position:relative">Map of both counties · tap a dot (44 px tap area) to choose it
+        <div class="zoom"><span>+</span><span>−</span></div><div class="layers btn">Layers</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================ 2 · YOUR AREA -->
+<h2>2 · Your area: task 1 "is anything happening near me?"</h2>
+<p class="note">One line per element, from free official feeds (decision D1). Every line shows a status in words, its source and when it was checked. "Search agencies and news" is the paid board search, one tap per element, and its result is cached as today. On a return visit, the app opens here with 0 taps (D3).</p>
+<div class="row">
+  <div class="frame phone"><span class="tag">360 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div class="disclaimer">Summary of public sources. Not an official alert.</div>
+    <div class="area"><span>📍</span><b>Doral · Miami-Dade</b><span class="btn">Change</span></div>
+    <div class="pad">
+      <div class="el"><div class="top"><span class="sym">●</span><b>Air</b><span class="chev">›</span></div>
+        <div class="line">Tropical Storm Warning · county-wide · until Fri 8 p.m.</div>
+        <div class="line muted">NWS · checked 10:45</div></div>
+      <div class="el"><div class="top"><span class="sym">●</span><b>Water</b><span class="chev">›</span></div>
+        <div class="line">Flood Watch · county-wide · until Fri 8 p.m.</div>
+        <div class="line muted">NWS · NOAA and USGS gauges normal · 10:45</div></div>
+      <div class="el"><div class="top"><span class="sym">◐</span><b>Fire</b><span class="chev">›</span></div>
+        <div class="line">No official alerts or satellite fire detections</div>
+        <div class="line muted">NWS, NASA FIRMS · 10:45 · not proof of safety</div></div>
+      <div class="el"><div class="top"><span class="sym">○</span><b>Land</b><span class="chev">›</span></div>
+        <div class="line">Road closures and power: no automatic feed</div>
+        <div class="act"><span class="btn">Search agencies and news</span></div></div>
+      <div class="fold">🗺 Show map ›</div>
+      <div class="fold">Check live: NWS Miami · FL511 · FPL outages ›</div>
+    </div>
+    <div class="fold-line"><span>end of first screen</span></div>
+  </div>
+
+  <div class="frame desk"><span class="tag">1280 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="muted">Summary of public sources. Not an official alert.</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div class="area"><span>📍</span><b>Doral · Miami-Dade</b><span class="btn">Change</span></div>
+    <div class="split">
+      <div class="col pad">
+        <div class="el"><div class="top"><span class="sym">●</span><b>Air</b><span class="chev">›</span></div>
+          <div class="line">Tropical Storm Warning · county-wide · until Fri 8 p.m.</div><div class="line muted">NWS · checked 10:45</div></div>
+        <div class="el"><div class="top"><span class="sym">●</span><b>Water</b><span class="chev">›</span></div>
+          <div class="line">Flood Watch · county-wide · until Fri 8 p.m.</div><div class="line muted">NWS · NOAA and USGS gauges normal · 10:45</div></div>
+        <div class="el"><div class="top"><span class="sym">◐</span><b>Fire</b><span class="chev">›</span></div>
+          <div class="line">No official alerts or satellite fire detections</div><div class="line muted">NWS, NASA FIRMS · 10:45 · not proof of safety</div></div>
+        <div class="el"><div class="top"><span class="sym">○</span><b>Land</b><span class="chev">›</span></div>
+          <div class="line">Road closures and power: no automatic feed</div><div class="act"><span class="btn">Search agencies and news</span></div></div>
+        <div class="fold">Check live: NWS Miami · FL511 · FPL outages ›</div>
+      </div>
+      <div class="maphold" style="position:relative">Map centered on Doral · alert areas drawn · Doral on top
+        <div class="zoom"><span>+</span><span>−</span></div><div class="layers btn">Layers</div>
+        <div class="legend">Legend ▾ (open while flood layers show)</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================ 3 · TOPIC -->
+<h2>3 · Topic: task 2 "what about flooding?" and task 3 "where do I check live?"</h2>
+<p class="note">Reached in 1 tap from an element line or a chip. The first finding and its official link are on the first phone screen. "How we searched" (today's Tavily → Claude steps) and provider usage are folded away. The chip row is the same one-line row as in Layers.</p>
+<div class="row">
+  <div class="frame phone"><span class="tag">360 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div class="disclaimer">Summary of public sources. Not an official alert.</div>
+    <div class="area"><span class="btn">‹</span><b>Doral · Water</b><span class="btn">Change</span></div>
+    <div class="chips"><span>All water</span><span class="on">Rain flooding</span><span>Coastal</span><span>Boil water</span><span>Beach</span></div>
+    <div class="pad">
+      <div><span class="sym">●</span><b>Reported</b> <span class="muted">· searched 10:45 · cached until 10:55</span></div>
+      <div class="card"><b>Flood Watch for all of Miami-Dade County</b>
+        <div class="tags"><span>County-wide</span><span>Until Fri 8 p.m.</span></div>
+        <div class="muted" style="margin-top:6px">National Weather Service · miamidade.gov</div>
+        <div style="margin-top:8px"><span class="btn primary">Open official notice ↗</span></div></div>
+      <div class="sec">What we don't know</div>
+      <div>• No Doral-specific street detail in the notice.</div>
+      <div class="sec">Check live</div>
+      <div class="link">NWS Miami alerts <span>↗</span></div>
+      <div class="link">Miami-Dade flood reports <span>↗</span></div>
+    </div>
+    <div class="fold-line"><span>end of first screen</span></div>
+    <div class="pad">
+      <div class="fold">🗺 Show map with flood layers ›</div>
+      <div class="fold">How we searched (6 sources, Tavily → Claude) ›</div>
+      <div class="fold">Usage: 2 credits · 100 in / 50 out tokens ›</div>
+    </div>
+  </div>
+
+  <div class="frame desk"><span class="tag">1280 px</span>
+    <div class="bar"><span class="brand">FourForces Watch</span><span class="muted">Summary of public sources. Not an official alert.</span><span class="langs"><span>ES</span><span class="on">EN</span></span></div>
+    <div><div class="area"><span class="btn">‹</span><b>Doral · Water</b><span class="btn">Change</span></div>
+      <div class="chips"><span>All water</span><span class="on">Rain flooding</span><span>Coastal</span><span>Boil water</span><span>Beach</span><span>Rip current</span><span>NOAA</span><span>USGS</span></div></div>
+    <div class="split">
+      <div class="col pad">
+        <div><span class="sym">●</span><b>Reported</b> <span class="muted">· searched 10:45 · cached until 10:55</span></div>
+        <div class="card"><b>Flood Watch for all of Miami-Dade County</b>
+          <div class="tags"><span>County-wide</span><span>Until Fri 8 p.m.</span></div>
+          <div class="muted" style="margin-top:6px">National Weather Service · miamidade.gov</div>
+          <div style="margin-top:8px"><span class="btn primary">Open official notice ↗</span></div></div>
+        <div class="sec">What we don't know</div><div>• No Doral-specific street detail in the notice.</div>
+        <div class="sec">Check live</div>
+        <div class="link">NWS Miami alerts <span>↗</span></div><div class="link">Miami-Dade flood reports <span>↗</span></div>
+        <div class="fold">How we searched (6 sources, Tavily → Claude) ›</div>
+      </div>
+      <div class="maphold" style="position:relative">Map: Doral · Flood Watch area · FEMA zones · gauges
+        <div class="zoom"><span>+</span><span>−</span></div><div class="layers btn">Layers</div>
+        <div class="legend">Flood map legend ▾</div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

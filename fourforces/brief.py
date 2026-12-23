@@ -979,9 +979,9 @@ HTML_LABELS = {
 # "matched" only means "there is information": it is NOT good news (e.g. active road closures), so it is an
 # informational blue, never the status green. Unknown is warning yellow; a failed search is critical red.
 STATUS_STYLE = {
-    "matched": ("#257de0", "i"),
+    "matched": ("#1b66c9", "i"),
     "no_match": ("#fbb315", "?"),
-    "unavailable": ("#dc3c3d", "!"),
+    "unavailable": ("#c62f30", "!"),
     "disabled": ("#8a8a8a", "–"),
 }
 
@@ -1011,7 +1011,7 @@ font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--sur
 .ff section.topic{border-top:1px solid var(--border);margin-top:28px}.ff .maplink{font-size:12px;margin-left:6px;white-space:nowrap}
 .ff .finding p,.ff .card .headline{overflow-wrap:anywhere}
 .ff main.wide{max-width:1100px}
-.ff .card.has{border-left:4px solid #257de0}.ff .card.empty{background:transparent}.ff .card.empty h3 a{color:var(--muted)}
+.ff .card.has{border-left:4px solid #1b66c9}.ff .card.empty{background:transparent}.ff .card.empty h3 a{color:var(--muted)}
 .ff .card .count{font-size:13px;color:var(--text);margin-top:8px}.ff .card .count strong{font-size:20px;margin-right:2px}
 .ff .card .headline{font-size:13px;color:var(--text);line-height:1.4}
 .ff details.empty-topics{margin-top:28px;border-top:1px solid var(--border);padding-top:12px}

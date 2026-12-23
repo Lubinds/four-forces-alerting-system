@@ -1,0 +1,232 @@
+{
+ "open": {
+  "sideways": false,
+  "pageWidth": 1280,
+  "pageHeight": 1119,
+  "worstContrast": {
+   "el": "#go",
+   "text": "Get brief",
+   "ratio": 4.13,
+   "size": 15
+  },
+  "lowContrast": 1,
+  "lowContrastItems": [
+   {
+    "el": "#go",
+    "text": "Get brief",
+    "ratio": 4.13,
+    "size": 15
+   }
+  ],
+  "targets": 75,
+  "under24": 69,
+  "under44": 73,
+  "smallestTarget": {
+   "el": "path",
+   "text": "Doral",
+   "w": 12,
+   "h": 12
+  },
+  "under44Items": [
+   {
+    "el": "button",
+    "text": "Español",
+    "w": 76,
+    "h": 32
+   },
+   {
+    "el": "button",
+    "text": "English",
+    "w": 74,
+    "h": 32
+   },
+   {
+    "el": "path",
+    "text": "Doral",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "City of Miami",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Miami Beach",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Hialeah",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Miami Gardens",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Homestead",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Kendall",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Aventura",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Bal Harbour",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Bay Harbor Islands",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Biscayne Park",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Coral Gables",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Cutler Bay",
+    "w": 12,
+    "h": 12
+   }
+  ]
+ },
+ "brief": {
+  "sideways": false,
+  "pageWidth": 1280,
+  "pageHeight": 1875,
+  "worstContrast": {
+   "el": "span.dot",
+   "text": "i",
+   "ratio": 4.13,
+   "size": 12
+  },
+  "lowContrast": 2,
+  "lowContrastItems": [
+   {
+    "el": "#go",
+    "text": "Get brief",
+    "ratio": 4.13,
+    "size": 15
+   },
+   {
+    "el": "span.dot",
+    "text": "i",
+    "ratio": 4.13,
+    "size": 12
+   }
+  ],
+  "targets": 70,
+  "under24": 7,
+  "under44": 12,
+  "smallestTarget": {
+   "el": "a.maplink",
+   "text": "📍 View on Google Maps",
+   "w": 141,
+   "h": 15
+  },
+  "under44Items": [
+   {
+    "el": "button",
+    "text": "Español",
+    "w": 76,
+    "h": 32
+   },
+   {
+    "el": "button",
+    "text": "English",
+    "w": 74,
+    "h": 32
+   },
+   {
+    "el": "a.leaflet-control-zoom-in",
+    "text": "Zoom in",
+    "w": 30,
+    "h": 31
+   },
+   {
+    "el": "a.leaflet-control-zoom-out",
+    "text": "Zoom out",
+    "w": 30,
+    "h": 30
+   },
+   {
+    "el": "a",
+    "text": "Leaflet",
+    "w": 66,
+    "h": 18
+   },
+   {
+    "el": "a",
+    "text": "OpenStreetMap",
+    "w": 109,
+    "h": 18
+   },
+   {
+    "el": "#reset-area",
+    "text": "Show whole county",
+    "w": 137,
+    "h": 30
+   },
+   {
+    "el": "summary",
+    "text": "Flood map legend",
+    "w": 1074,
+    "h": 23
+   },
+   {
+    "el": "a.chip",
+    "text": "S1",
+    "w": 27,
+    "h": 20
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 View on Google Maps",
+    "w": 141,
+    "h": 15
+   },
+   {
+    "el": "a",
+    "text": "Tropical Storm Warning in effe",
+    "w": 449,
+    "h": 18
+   },
+   {
+    "el": "a",
+    "text": "FL511 live traffic and closure",
+    "w": 202,
+    "h": 18
+   }
+  ]
+ }
+}
