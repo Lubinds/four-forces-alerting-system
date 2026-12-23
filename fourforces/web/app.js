@@ -1529,11 +1529,17 @@ function renderArea(id) {
   if (!feeds || Date.now() - feeds.at > FRESH_MS) void loadAreaFeeds(state.county);
   if (!feeds) {
     delete view.dataset.loaded;
+    delete view.dataset.key;
     $("#element-lines").replaceChildren(Object.assign(document.createElement("li"), { className: "meta", textContent: t.loading }));
     return;
   }
   view.dataset.loaded = state.county;
   const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang });
+  // Rebuild only when the lines change: another county's feed arriving must not replace the buttons
+  // under a tap or a screen reader's place.
+  const key = JSON.stringify([state.lang, state.county, id, lines]);
+  if (view.dataset.key === key && $("#element-lines button")) return;
+  view.dataset.key = key;
   const focused = document.activeElement?.closest?.("#element-lines button")?.dataset.force;
   queueMicrotask(() => focused && $(`#element-lines button[data-force="${focused}"]`)?.focus({ preventScroll: true }));
   $("#element-lines").replaceChildren(...lines.map((line) => {

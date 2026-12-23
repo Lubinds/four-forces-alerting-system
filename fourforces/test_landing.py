@@ -132,3 +132,27 @@ def test_a_failed_feed_reads_as_failed_never_as_nothing(phone, server, monkeypat
     expect(lines).to_have_count(4)
     expect(lines.first).to_have_attribute("data-state", "failed")
     expect(lines.first).to_contain_text(re.compile("status unknown"))
+
+
+def test_a_late_feed_from_the_other_county_keeps_the_search_buttons(phone, server, web_clients, monkeypatch):
+    """Broward's alerts arriving after Doral's lines must not replace the buttons under a tap (a CI flake, a real lost tap)."""
+    from threading import Event
+    alerts(monkeypatch)
+    release, broward = Event(), app.BROWARD_WARNINGS
+
+    class Late:
+        def get(self, *args, **kwargs):
+            release.wait(10)
+            return broward.get(*args, **kwargs)
+
+    monkeypatch.setattr(app, "BROWARD_WARNINGS", Late())
+    try:
+        open_page(phone, server, "?lang=en&area=doral&county=miami-dade")
+        phone.locator('#element-lines button[data-force="water"]').wait_for()
+        phone.evaluate("() => { window.waterButton = document.querySelector('#element-lines button[data-force=\"water\"]'); }")
+        with phone.expect_response(lambda response: "/api/flood-warnings" in response.url and "broward" in response.url):
+            release.set()
+        phone.wait_for_timeout(300)  # Let the page render what arrived.
+        assert phone.evaluate("() => window.waterButton.isConnected")
+    finally:
+        release.set()

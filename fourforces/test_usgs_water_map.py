@@ -62,6 +62,7 @@ def test_usgs_subitem_is_off_by_default_bilingual_and_never_starts_a_paid_search
     searches = len(web_clients[0].calls)
     choose_force(page, "water")
     playwright.expect(page.locator("#result")).to_be_visible()
+    settle(page)  # Count after any search the click started, so a new board would show up here.
     assert len(web_clients[0].calls) == searches
 
 

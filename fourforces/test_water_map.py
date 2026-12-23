@@ -911,6 +911,7 @@ def test_a9_independent_water_layers(page, web_clients, no_live_nws):
     playwright.expect(paths).to_have_count(0)
     choose_force(page, "water")
     playwright.expect(paths).to_have_count(1)
+    settle(page)  # Count after any search the clicks started, so a new board would show up here.
     # Chips and language changes never search while the board covers them.
     assert board_forces(page) == ["water"] and (len(tavily.calls), len(claude.calls)) == calls
 

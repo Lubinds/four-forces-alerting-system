@@ -41,6 +41,7 @@ def test_noaa_is_an_opt_in_water_subitem_without_a_paid_search(page, no_live_noa
     playwright.expect(page.locator("#result")).to_be_visible()
     playwright.expect(chip).to_have_attribute("aria-pressed", "true")
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
+    settle(page)  # Count after any search the click started, so a new board would show up here.
     assert len(web_clients[0].calls) == searches  # The map-only item does not invalidate the real board cache.
 
 
