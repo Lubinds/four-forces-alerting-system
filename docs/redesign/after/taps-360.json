@@ -1,0 +1,47 @@
+{
+ "near_me_summary": {
+  "taps": 1,
+  "path": [
+   "Doral in the list"
+  ],
+  "summaryBottom": 765,
+  "viewport": 812
+ },
+ "near_me_all_four": {
+  "taps": 9,
+  "path": [
+   "Zoom in",
+   "Zoom in",
+   "Doral dot",
+   "Layers",
+   "More",
+   "air tile",
+   "water tile",
+   "fire tile",
+   "land tile"
+  ],
+  "note": "One element's board at a time; no single summary of all four."
+ },
+ "what_about_flooding": {
+  "taps": 3,
+  "path": [
+   "Doral in the list",
+   "Water: Search sources",
+   "Rain flooding chip"
+  ],
+  "answerTop": 466,
+  "viewport": 812
+ },
+ "check_live": {
+  "taps": 4,
+  "path": [
+   "Doral in the list",
+   "Water: Search sources",
+   "Rain flooding chip",
+   "first source link"
+  ],
+  "linkTop": 803,
+  "viewport": 812,
+  "belowFold": false
+ }
+}

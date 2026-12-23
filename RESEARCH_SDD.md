@@ -42,6 +42,8 @@ Run `uv run fourforces/app.py` from the repo root. The standard-library HTTP ser
 | `GET /api/brief?topic=storms&area=doral&lang=en` | One brief. The server streams `step` events followed by `result` or `error`. The demo can bypass the cache with `fresh=1`. |
 | `GET /api/board?area=doral&lang=es&force=water` | Search only the selected element's topics. Stream `topic` progress with a filtered total, then `result` or `error`. Omit `force` for all topics. |
 
+The page opens on the area landing ([redesign](docs/redesign/8-summary.md)): choosing a place reads only `/api/flood-warnings` and `/api/storm-reports` to fill one line per element, with no Tavily or Claude call. **Search sources** on a line calls `/api/board` for that element; topic chips then filter the loaded board in the browser. `/api/brief` is reached from shared `run=brief` links and the demo. The last place is kept in `localStorage` as a known `county:area` pair.
+
 The web API uses Server-Sent Events for brief and board requests. A successful result contains structured `data` and escaped `html`. A board contains its scope, area, language, generation time, topic memberships and a `briefs` dictionary keyed by topic. A failed topic can be marked unavailable while the other topics complete.
 
 Page links accept `county`, `area`, `topic`, `lang` and `force`. The default county is `miami-dade`. Omit the area in a brief or board call for the whole selected county. Miami-Dade area links still work and map markers select the local scope. An enabled FEMA layer makes a separate query as the viewport changes. Selecting Water checks the NWS feed.

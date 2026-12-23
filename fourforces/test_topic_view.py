@@ -74,8 +74,10 @@ def test_placeholder_holds_the_answer_place_while_searching(phone, server, web_c
     monkeypatch.setattr(app.Handler, "run_board", slow)
     open_page(phone, server, "?lang=en")
     try:
-        search_water(phone)
-        assert blocked.wait(5)
+        # Click directly: search_water waits for a result, and this one is held back on purpose.
+        phone.locator('#place-list button[data-area="doral"]').click()
+        phone.locator('#element-lines button[data-force="water"]').click()
+        assert blocked.wait(15)
         expect(phone.locator("#result .placeholder")).to_be_visible()
         expect(phone.locator("#result .placeholder")).to_have_attribute("aria-hidden", "true")
         expect(phone.locator("#progress-detail")).to_be_visible()  # Steps show while the search runs.

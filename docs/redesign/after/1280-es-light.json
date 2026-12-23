@@ -1,0 +1,230 @@
+{
+ "open": {
+  "sideways": false,
+  "pageWidth": 1280,
+  "pageHeight": 897,
+  "worstContrast": {
+   "el": "li.group",
+   "text": "Broward",
+   "ratio": 5.27,
+   "size": 12
+  },
+  "lowContrast": 0,
+  "lowContrastItems": [],
+  "targets": 141,
+  "under24": 69,
+  "under44": 69,
+  "smallestTarget": {
+   "el": "path",
+   "text": "Doral",
+   "w": 12,
+   "h": 12
+  },
+  "under44Items": [
+   {
+    "el": "path",
+    "text": "Doral",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "City of Miami",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Miami Beach",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Hialeah",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Miami Gardens",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Homestead",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Kendall",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Aventura",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Bal Harbour",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Bay Harbor Islands",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Biscayne Park",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Coral Gables",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Cutler Bay",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "El Portal",
+    "w": 12,
+    "h": 12
+   },
+   {
+    "el": "path",
+    "text": "Florida City",
+    "w": 12,
+    "h": 12
+   }
+  ]
+ },
+ "brief": {
+  "sideways": false,
+  "pageWidth": 1280,
+  "pageHeight": 5809,
+  "worstContrast": {
+   "el": "a.maplink",
+   "text": "📍 Ver en Google Maps",
+   "ratio": 4.53,
+   "size": 12
+  },
+  "lowContrast": 0,
+  "lowContrastItems": [],
+  "targets": 107,
+  "under24": 9,
+  "under44": 42,
+  "smallestTarget": {
+   "el": "a",
+   "text": "Tropical Storm Warning in effe",
+   "w": 449,
+   "h": 18
+  },
+  "under44Items": [
+   {
+    "el": "a.maplink",
+    "text": "📍 Doral",
+    "w": 48,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "inundación costera y marejada ",
+    "w": 241,
+    "h": 32
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "lluvias e inundaciones repenti",
+    "w": 200,
+    "h": 32
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "hervir el agua",
+    "w": 82,
+    "h": 32
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "calidad del agua en playas",
+    "w": 158,
+    "h": 32
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "corrientes de resaca",
+    "w": 124,
+    "h": 32
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a.chip",
+    "text": "S1",
+    "w": 38,
+    "h": 34
+   },
+   {
+    "el": "a.maplink",
+    "text": "📍 Ver en Google Maps",
+    "w": 132,
+    "h": 32
+   },
+   {
+    "el": "a",
+    "text": "Tropical Storm Warning in effe",
+    "w": 449,
+    "h": 18
+   },
+   {
+    "el": "a",
+    "text": "Miami Beach king tides and flo",
+    "w": 303,
+    "h": 32
+   }
+  ]
+ }
+}

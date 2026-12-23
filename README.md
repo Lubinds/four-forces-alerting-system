@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Lubinds/four-forces-alerting-system/actions/workflows/ci.yml)
 
-FourForces Watch brings source-linked hazard briefs, a board and a Leaflet map with OpenStreetMap tiles together on one page. One map shows Miami-Dade and Broward, with 35 selectable Miami-Dade areas and markers for all 31 Broward municipalities. Choosing a marker selects its county. The 10 topics are available in English and Spanish.
+FourForces Watch answers "is anything happening where I am?" for Miami-Dade and Broward on one page, in English and Spanish. Pick your place from a list of 66 areas (35 in Miami-Dade, all 31 Broward municipalities) or a map dot. The page then shows one line each for Air, Water, Fire and Land from free official feeds (National Weather Service alerts and street-flood reports), with no paid search. **Search sources** on a line runs a source-linked search for that element, and a Leaflet map with OpenStreetMap tiles shows the layers beside it.
 
 [Run locally](#run-fourforces-locally) · [User guide](fourforces/README.md) · [Flood map roadmap](TODO.md#flood-map-roadmap) · [Product requirements](RESEARCH_PRD.md) · [Technical specification](RESEARCH_SDD.md) · [Coding model guide](SEVERITY.md)
 
@@ -44,6 +44,8 @@ uv run fourforces/brief.py --replay fourforces/demo_board.json --html board.html
 ```
 
 You can also open [http://127.0.0.1:8000/?demo=1](http://127.0.0.1:8000/?demo=1) to play the 60-second demo in the page.
+
+**Using the page:** Type or pick your place under **Where are you?**; the page remembers it on this device, and **Change** forgets it. Each element line says what is reported, "nothing active (not proof of safety)" or that the check failed. **Search sources** runs that element's search; the topic chips above the answer then narrow it with no new search, and a one-topic answer folds its steps into **How we searched**. On screens 1024 px and wider, the answer is on the left and the map stays in view on the right.
 
 **Using the map:** FEMA flood zones are visible on initial load for both counties. Click **Layers** in the bottom-left to open the four element icons; this hides FEMA. Choose **Air**, **Water**, **Fire** or **Land** to activate that element's topics. Use the **⋯** button to open map details and select individual topics. Under Water, **Coastal flooding & storm surge** and **Rain & flash floods** show National Weather Service warnings; under Land, **Street flood** shows recent reports for both counties. Under Fire, the optional NASA satellite detections topic can show shaded pixel footprints when configured. [Checking flood notices](fourforces/README.md#checking-flood-notices-today) · [All web app options](fourforces/README.md#4-web-app)
 
@@ -116,19 +118,18 @@ uv run quickstart/agent.py --compare
 
 ## FourForces search flow
 
-A filter change updates the page locally. A brief searches one topic. A web board searches all topics in the selected element, including shared topics. The CLI board covers all 10 topics.
+Choosing a place reads only free feeds. **Search sources** searches all topics in one element, including shared topics; a topic chip then filters that answer locally. A shared link with `run=brief` searches one topic. The CLI board covers all 10 topics.
 
 ```mermaid
 flowchart TD
-    A["Choose an area and element"] --> B["Filter topics and existing results locally"]
-    B --> C["Get brief"]
-    B --> D["View board"]
-    C --> E["One topic"]
-    D --> F["Selected topics in parallel"]
+    A["Choose a place"] --> B["Area summary from free NWS feeds: Air, Water, Fire, Land"]
+    B --> C["Search sources on one element"]
+    L["Shared link with run=brief"] --> E["One topic"]
+    C --> F["That element's topics in parallel"]
     E --> G["Check public sources and active alerts"]
     F --> G
     G --> H["Cited findings, source cards or an explanation of gaps"]
-    H --> I["Update results and marker status on the same page"]
+    H --> I["Topic bar: chips narrow the answer with no new search"]
 ```
 
 For detailed evidence checks and failure handling, see the [brief workflow](fourforces/README.md#how-it-works).
