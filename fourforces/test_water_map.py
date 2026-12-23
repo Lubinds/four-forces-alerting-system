@@ -49,6 +49,8 @@ def page(chrome, server, request):
         # The element menu is a hidden <select> mirrored by buttons in Layers; wait for setup.
         tab.wait_for_function("() => !document.querySelector('#force').disabled")
         tab.locator("#water-refresh:enabled").wait_for()
+        # The area summary reads its free feeds once on load; let it finish so tests count only their own requests.
+        tab.locator("#area-view[data-loaded]").wait_for()
         yield tab
         assert not errors
     finally:
@@ -148,15 +150,22 @@ def test_layers_button_keyboard_and_county_panel(page, county, county_name, web_
     trigger = page.get_by_role("button", name="Layers", exact=True)
     panel = page.locator(".map-frame #map-layers-panel")
     assert panel.is_hidden() and trigger.get_attribute("aria-expanded") == "false"
-    page.locator("#go").focus()
+    # Focus the control just before the Layers button in document order (Get brief is gone, redesign D5).
+    page.evaluate("""() => {
+        const trigger = document.querySelector("#map-layers-toggle");
+        const all = [...document.querySelectorAll("button, a[href], input, select, summary, [tabindex]")].filter((el) =>
+            el.offsetParent && !el.disabled && el.tabIndex >= 0);
+        all[all.indexOf(trigger) - 1].focus();
+    }""")
     page.keyboard.press("Tab")
     playwright.expect(trigger).to_be_focused()
     page.keyboard.press("Enter")
     playwright.expect(trigger).to_have_attribute("aria-expanded", "true")
     preview = page.locator("#map-layers-preview")
     playwright.expect(preview).to_be_visible()
-    boxes = [button.bounding_box() for button in preview.locator("button").all()]
-    assert len(boxes) == 5 and max(box["y"] for box in boxes) - min(box["y"] for box in boxes) < 2
+    # One frame for all five: the page may still be smooth-scrolling to the focused button.
+    tops = preview.evaluate("el => [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().top)")
+    assert len(tops) == 5 and max(tops) - min(tops) < 2
     assert preview.evaluate("el => el.scrollWidth <= el.clientWidth")
     for button in preview.locator("button").all():
         page.keyboard.press("Tab")
@@ -284,23 +293,21 @@ def test_a13_switch_county_during_delayed_search(page, server, old_county, kind,
     monkeypatch.setattr(app.Handler, f"run_{kind}", slow)
     if old_county == "broward":
         choose_county(page, "broward")
-    start = page.locator("#go")
+    busy = page.locator("#force")  # Every search control is disabled while a search runs.
     try:
         with page.expect_response(lambda response: f"/api/{kind}?" in response.url):
-            if kind == "board":
-                page.goto(server + f"/?county={old_county}&force=water&lang=en&run=board")
-            else:
-                start.press("Enter")
+            # A shared link starts either search (Get brief is gone, redesign D5).
+            page.goto(server + f"/?county={old_county}&lang=en&run={kind}" + ("&force=water" if kind == "board" else ""))
         assert blocked.wait(5)
-        playwright.expect(start).to_be_disabled()
+        playwright.expect(busy).to_be_disabled()
         # A marker in the other county switches county and cancels the search.
         page.locator(f'.leaflet-overlay-pane [aria-label="{COUNTY_MARKER[new_county]}"]').press("Enter")
         playwright.expect(page.locator("#map-scope")).to_contain_text(new_name)
         playwright.expect(page.locator("#progress")).to_be_hidden()
-        go = page.locator("#go")
-        playwright.expect(go).to_be_enabled()
-        go.press("Enter")
-        playwright.expect(page.locator("#result")).to_be_visible()
+        playwright.expect(busy).to_be_enabled()
+        # A new search in the new county: its Water board, from the area summary.
+        page.locator('#element-lines button[data-force="water"]').press("Enter")
+        playwright.expect(page.locator("#result .card").first).to_be_attached()
         assert new_name in web_clients[0].calls[-1]["query"]
         release.set()
         assert completed.wait(5)
@@ -412,9 +419,8 @@ def test_force_preview_hides_initial_fema_layer(page, force):
 
 @pytest.mark.parametrize("page", [(1280, "light"), (360, "dark")], indirect=True)
 def test_county_wide_brief_fetches_both_counties(page, web_clients):
-    page.locator("#reset-area").click()
+    page.goto(page.url.split("?", 1)[0] + "?lang=en&run=brief")  # A county-wide shared brief (Get brief is gone, D5).
     playwright.expect(page.locator("#map-scope")).to_have_text("Miami-Dade and Broward")
-    page.locator("#go").click()
     result = page.locator("#result")
     playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
     playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
@@ -433,8 +439,7 @@ def test_county_wide_brief_keeps_success_if_one_county_fails(page, monkeypatch):
         return run_brief(handler, query, emit)
 
     monkeypatch.setattr(app.Handler, "run_brief", fail_broward)
-    page.locator("#reset-area").click()
-    page.locator("#go").click()
+    page.goto(page.url.split("?", 1)[0] + "?lang=en&run=brief")
     result = page.locator("#result")
     playwright.expect(result.get_by_role("heading", name="Miami-Dade County", exact=True)).to_be_visible()
     playwright.expect(result.get_by_role("heading", name="Broward County", exact=True)).to_be_visible()
@@ -453,8 +458,10 @@ def test_county_wide_element_board_fetches_and_filters_both_counties(page, web_c
     assert any("Broward County" in query for query in queries)
     choose_topic(page, "air", "smoke")
     playwright.expect(result).to_be_visible()
+    # One chosen topic shows its own section in each county, without the summary cards (redesign step 5).
     for section in result.locator(":scope > section").all():
-        assert section.locator(".card:not([hidden])").count() == 1
+        assert section.locator("section.topic:not([hidden])").count() == 1
+        assert section.locator(".grid").first.is_hidden()
 
 
 @pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
@@ -480,7 +487,10 @@ def test_county_wide_element_board_keeps_success_if_one_county_fails(page, monke
 def test_air_topics_in_layers_reuse_the_element_board(page, web_clients):
     assert page.locator("#topic").is_hidden()
     size = page.locator("#map").bounding_box()
-    assert abs(size["width"] / size["height"] - 16 / 9) < 0.02
+    if page.viewport_size["width"] < 1024:
+        assert abs(size["width"] / size["height"] - 16 / 9) < 0.02
+    else:  # Redesign step 5: on desktop the map fills a sticky right column and stays fully in view.
+        assert size["height"] >= size["width"] * .9 and size["y"] + size["height"] <= page.viewport_size["height"]
     choose_force(page, "air")
     playwright.expect(page.locator("#selected-topics")).to_contain_text("storms · smoke")
     choices = page.locator('[data-force="air"] .force-topic')
@@ -1086,8 +1096,17 @@ def test_a10_warning_popup_text_only_expiry_and_failed_refresh(page, monkeypatch
     outline = page.locator(".water-flood")
     playwright.expect(outline).to_have_count(1)
     outline.scroll_into_view_if_needed()
-    bounds = outline.bounding_box()
-    page.mouse.click(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] * .75)
+    # Click a point that is really on the outline: its box can reach past the map's edge (redesign step 5 map shape).
+    point = page.evaluate("""() => {
+        const outline = document.querySelector(".water-flood"), r = outline.getBoundingClientRect();
+        for (let fy = .9; fy > .1; fy -= .05) for (let fx = .2; fx < .8; fx += .05) {
+            const x = r.x + r.width * fx, y = r.y + r.height * fy;
+            if (document.elementFromPoint(x, y) === outline) return [x, y];
+        }
+        return null;
+    }""")
+    assert point, "the flood outline is not clickable anywhere"
+    page.mouse.click(*point)
     popup = page.locator(".leaflet-popup-content")
     popup.wait_for()
     assert "Flash Flood Warning" in popup.inner_text()

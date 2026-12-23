@@ -86,15 +86,24 @@ def test_capture_view(chrome, server, width, lang, scheme):
     try:
         first = tab.evaluate(MEASURE)
         tab.screenshot(path=out / f"{stem}-open.png", full_page=True)
-        tab.locator('.leaflet-overlay-pane [aria-label="Doral"]').press("Enter")
-        tab.locator("#go").click()
-        tab.locator("#result :is(article, .card, section, li)").first.wait_for()
+        search_water(tab)
         settle(tab)
         brief = tab.evaluate(MEASURE)
         tab.screenshot(path=out / f"{stem}-brief.png", full_page=True)
     finally:
         tab.close()
     (out / f"{stem}.json").write_text(json.dumps({"open": first, "brief": brief}, indent=1, ensure_ascii=False))
+
+
+def search_water(tab):
+    """Doral, then its Water board: Get brief before the redesign (step 0), Search sources after (step 5)."""
+    if tab.locator("#go").is_visible():
+        tab.locator('.leaflet-overlay-pane [aria-label="Doral"]').press("Enter")
+        tab.locator("#go").click()
+    else:
+        tab.locator('#place-list button[data-area="doral"]').click()
+        tab.locator('#element-lines button[data-force="water"]').click()
+    tab.locator("#result :is(article, .card, section, li)").first.wait_for()
 
 
 def tap(path, locator, label):
@@ -123,7 +132,19 @@ def test_count_taps_for_top_tasks(chrome, server, width):
     out.mkdir(parents=True, exist_ok=True)
     tasks = {}
 
-    # 1. "Is anything happening near me?": every element's board for my area.
+    # 1. "Is anything happening near me?" through the area list (redesign step 4): one line per element.
+    # Pages without the Start view (the step 0 baseline) skip this path.
+    tab = open_tab(chrome, server, width, "light", "?lang=es")
+    taps = []
+    if tab.locator("#start-view").is_visible():
+        tap(taps, tab.locator('#place-list button[data-area="doral"]'), "Doral in the list")
+        tab.locator("#element-lines .element-line").nth(3).wait_for()
+        last = tab.locator("#element-lines .element-line").nth(3).bounding_box()
+        tasks["near_me_summary"] = {"taps": len(taps), "path": taps,
+                                    "summaryBottom": round(last["y"] + last["height"]), "viewport": SIZES[width]}
+    tab.close()
+
+    # 1a. The same through boards: every element's board for my area.
     tab = open_tab(chrome, server, width, "light", "?lang=es")
     taps = []
     tap_area(taps, tab)
@@ -139,34 +160,24 @@ def test_count_taps_for_top_tasks(chrome, server, width):
                                  "note": "One element's board at a time; no single summary of all four."}
     tab.close()
 
-    # 1b. The quickest answer of any kind: one brief for my area.
+    # 2. "What about flooding?" (step 5): the place, its Water board, then the Rain flooding chip.
     tab = open_tab(chrome, server, width, "light", "?lang=es")
     taps = []
-    tap_area(taps, tab)
-    tap(taps, tab.locator("#go"), "Go")
-    tab.locator("#result a[href^='http']").first.wait_for()
-    tasks["near_me_first_brief"] = {"taps": len(taps), "path": taps,
-                                    "topic": tab.locator("#topic").input_value()}
+    tap(taps, tab.locator('#place-list button[data-area="doral"]'), "Doral in the list")
+    tap(taps, tab.locator('#element-lines button[data-force="water"]'), "Water: Search sources")
+    tab.locator("#result .card").first.wait_for()
+    tap(taps, tab.locator('#topic-chips button[data-topic="rain_flooding"]'), "Rain flooding chip")
+    answer = tab.locator("#result section.topic:not([hidden]) .finding").first
+    answer.wait_for()
+    tab.wait_for_timeout(600)  # Let the smooth scroll to the Topic bar finish.
+    tasks["what_about_flooding"] = {"taps": len(taps), "path": taps, "answerTop": round(answer.bounding_box()["y"]),
+                                    "viewport": SIZES[width]}
 
-    # 3. "Where do I check live?": the first source link in that brief.
-    link = tab.locator("#result a[href^='http']").first
+    # 3. "Where do I check live?": the first source link in that answer.
+    link = tab.locator("#result section.topic:not([hidden]) a[href^='http']:not(.maplink)").first
     box = link.bounding_box()
     tasks["check_live"] = {"taps": len(taps) + 1, "path": taps + ["first source link"],
-                           "linkTop": round(box["y"]), "viewport": SIZES[width],
-                           "belowFold": box["y"] > SIZES[width]}
-    tab.close()
-
-    # 2. "What about flooding?": one topic for my area.
-    tab = open_tab(chrome, server, width, "light", "?lang=es")
-    taps = []
-    tap_area(taps, tab)
-    if tab.locator("#map-layers-preview").is_hidden():
-        tap(taps, tab.locator("#map-layers-toggle"), "Layers")
-    tap(taps, tab.locator("#map-layers-more"), "More")
-    tap(taps, tab.locator('#layer-forces .force-row[data-force="water"] [data-topic="rain_flooding"]'), "Flooding chip")
-    tab.wait_for_function("() => !document.querySelector('#force').disabled")
-    tab.locator("#result *").first.wait_for()
-    tasks["what_about_flooding"] = {"taps": len(taps), "path": taps}
+                           "linkTop": round(box["y"]), "viewport": SIZES[width], "belowFold": box["y"] > SIZES[width]}
     tab.close()
 
     (out / f"taps-{width}.json").write_text(json.dumps(tasks, indent=1, ensure_ascii=False))

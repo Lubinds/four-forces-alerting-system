@@ -54,6 +54,83 @@ body.ff { min-height: 100vh; }
   .controls button { flex: 1 0 auto; }
 }
 
+/* ------------------------------------------------ landing: Start and Your area (redesign step 4) */
+.landing { max-width: 680px; margin: 0 0 var(--sp-5); }
+.landing h2 { font-size: var(--fs-lg); text-transform: none; letter-spacing: 0; color: var(--text); margin: var(--sp-4) 0 var(--sp-2); }
+.summary-box { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3); background: var(--surface-2); }
+.summary-box p { margin: 0; }
+.summary-box p + p { margin-top: var(--sp-1); }
+.sym { display: inline-block; width: 1.4em; text-align: center; }
+.sym.reported { color: var(--status-info); } .sym.failed { color: var(--status-failed); }
+@media (prefers-color-scheme: dark) { .sym.reported { color: var(--link); } .sym.failed { color: #f08080; } }
+#place-search {
+  box-sizing: border-box; width: 100%; min-height: 48px; padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-md);
+  color: var(--text); background: var(--surface); border: 2px solid var(--muted); border-radius: var(--radius);
+}
+#place-search:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.place-list { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; margin-top: var(--sp-2) !important;
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.place-list .group { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  padding: var(--sp-2) var(--sp-3) var(--sp-1); background: var(--surface-2); position: sticky; top: 0; }
+.place-list button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 var(--sp-3);
+  font: inherit; font-size: var(--fs-md); color: var(--text); background: transparent; border: 0; border-top: 1px solid var(--border);
+  text-align: start; cursor: pointer;
+}
+.place-list button::after { content: "›"; color: var(--muted); }
+.place-list button:hover, .place-list button:focus-visible { background: var(--surface-2); outline: 2px solid var(--link); outline-offset: -2px; }
+.place-list .none { padding: var(--sp-3); color: var(--muted); }
+.area-bar { position: sticky; top: 64px; z-index: 4; display: flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.area-bar h2 { flex: 1; margin: 0 !important; font-size: var(--fs-md) !important; }
+.area-bar h2:focus { outline: none; }
+#change-area { min-height: var(--tap); padding: 0 var(--sp-4); border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.element-lines { display: grid; gap: var(--sp-2); margin-top: var(--sp-2) !important; }
+.element-line { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px var(--sp-3); }
+.element-line .head { display: flex; align-items: center; gap: var(--sp-1); }
+.element-line .head b { font-size: var(--fs-md); }
+.element-line p { margin: 2px 0 0 1.4em; overflow-wrap: anywhere; }
+.element-line .search-element { margin: 0 0 0 auto; flex: none; min-height: var(--tap); padding: 0 var(--sp-4);
+  border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+@media (max-width: 920px) { .area-bar { top: 96px; } }
+@media (max-width: 490px) { .area-bar { top: 100px; } }
+
+/* ------------------------------------------------ Topic bar, folded steps, placeholder (redesign step 5) */
+.topic-bar { margin: 0 0 var(--sp-3); max-width: 680px; }
+.topic-bar h2 { font-size: var(--fs-lg); text-transform: none; letter-spacing: 0; color: var(--text); margin: 0 0 var(--sp-2); }
+.topic-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.topic-chips button {
+  flex: none; min-height: var(--tap); padding: 0 var(--sp-4); border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer;
+}
+.topic-chips button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
+.topic-chips button:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.progress-toggle {
+  min-height: var(--tap); padding: 0; border: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.progress-toggle::before { content: "▾ "; }
+.progress.folded .progress-toggle::before { content: "▸ "; }
+.progress.folded { padding-block: 0; }
+.progress.folded #progress-detail { display: none; }
+.placeholder { display: grid; gap: var(--sp-3); padding: var(--sp-3) 0; min-height: 160px; }
+.placeholder-line { height: 14px; border-radius: 7px; background: var(--border); animation: breathe 1.2s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .45; } to { opacity: 1; } }
+
+/* Desktop: the answer on the left, the map on the right and always in view. */
+@media (min-width: 1024px) {
+  main.wide { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); column-gap: var(--sp-5); align-items: start; }
+  main.wide > :not(.map-panel) { grid-column: 1; }
+  main.wide > .map-panel {
+    grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 84px;
+    max-height: calc(100vh - 100px); display: flex; flex-direction: column; margin: 0;
+  }
+  /* Only the extras scroll. If the map itself scrolled, pressing on it would scroll it into view mid-click. */
+  main.wide > .map-panel > .map-frame { flex: none; }
+  main.wide > .map-panel > .map-extras { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  main.wide > .map-panel .map { aspect-ratio: auto; height: min(560px, calc(100vh - 240px)); }
+}
+
 /* ------------------------------------------------ controls */
 .controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 18px; }
 .controls label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
@@ -75,6 +152,8 @@ body.ff { min-height: 100vh; }
 /* ------------------------------------------------ map */
 .map-panel { margin: 0 0 18px; }
 .map-frame { --map-height: 340px; position: relative; isolation: isolate; }
+/* An open Layers panel covers the sticky area bar (it is fixed full-screen on phones). */
+.map-frame:has(.details-open) { z-index: 6; }
 .map { isolation: isolate; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 .map-layers-control { position: absolute; z-index: 1; inset-inline-start: 12px; inset-block-end: 22px; }
 .map-layers-control button {

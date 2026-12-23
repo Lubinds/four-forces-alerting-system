@@ -20,11 +20,62 @@
 </header>
 
 <main class="wide">
+  <!-- Redesign step 4: area first. Start (no area) and Your area (one line per element, free feeds only). -->
+  <section id="start-view" class="landing" aria-labelledby="start-title" hidden>
+    <div id="official-alerts" class="summary-box" role="status"></div>
+    <h2 id="start-title"></h2>
+    <input id="place-search" type="search" autocomplete="off" spellcheck="false">
+    <ul id="place-list" class="place-list"></ul>
+  </section>
+  <section id="area-view" class="landing" aria-labelledby="area-name" hidden>
+    <div class="area-bar">
+      <span aria-hidden="true">📍</span>
+      <h2 id="area-name" tabindex="-1"></h2>
+      <button type="button" id="change-area" class="secondary"></button>
+    </div>
+    <ul id="element-lines" class="element-lines" aria-live="polite"></ul>
+  </section>
+
   <section class="controls" aria-label="Search">
     <input type="hidden" id="area" value="">
     <select id="topic" hidden aria-label="Topic"></select>
     <button type="button" id="go" class="primary" data-i18n="go"></button>
   </section>
+
+  <!-- Redesign step 5: the Topic bar names the element and its topics above a board. -->
+  <nav id="topic-bar" class="topic-bar" hidden>
+    <h2 id="topic-title"></h2>
+    <div id="topic-chips" class="topic-chips" role="group"></div>
+  </nav>
+  <section id="progress" class="progress" hidden aria-live="polite">
+    <button type="button" id="progress-toggle" class="progress-toggle" aria-expanded="false" aria-controls="progress-detail" hidden></button>
+    <div id="progress-detail">
+    <ol class="steps">
+      <li data-step="search">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong>Tavily</strong> <span data-i18n="step_search"></span><div class="hosts"></div></div>
+        <span class="time"></span>
+      </li>
+      <li data-step="synthesis">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong>Claude</strong> <span data-i18n="step_synthesis"></span></div>
+        <span class="time"></span>
+      </li>
+      <li data-step="done">
+        <span class="icon" aria-hidden="true"></span>
+        <div><strong data-i18n="step_done"></strong></div>
+        <span class="time"></span>
+      </li>
+    </ol>
+    <div class="board-progress" hidden>
+      <div class="bar"><span></span></div>
+      <p class="meta"><span class="count"></span> <span data-i18n="topics_done"></span></p>
+    </div>
+    </div>
+  </section>
+
+  <section id="result" class="result" aria-live="polite"></section>
+  <p id="empty" class="hint" data-i18n="hint"></p>
 
   <section class="map-panel" aria-label="Map">
     <p id="selected-topics" class="meta" aria-live="polite" hidden></p>
@@ -153,6 +204,8 @@
       </div>
       <div id="map" class="map" role="application" aria-describedby="map-hint"></div>
     </div>
+    <!-- On desktop the map stays put and only these extras scroll under it (redesign step 5). -->
+    <div class="map-extras">
     <div class="map-scope">
       <span id="map-scope" class="meta" role="status"></span>
       <button type="button" id="reset-area" class="secondary" data-i18n="resetArea" hidden></button>
@@ -184,34 +237,9 @@
       <p class="meta water-notice-detail" data-i18n="streetHelp"></p>
       <ul id="street-report-list"></ul>
     </section>
-  </section>
-
-  <section id="progress" class="progress" hidden aria-live="polite">
-    <ol class="steps">
-      <li data-step="search">
-        <span class="icon" aria-hidden="true"></span>
-        <div><strong>Tavily</strong> <span data-i18n="step_search"></span><div class="hosts"></div></div>
-        <span class="time"></span>
-      </li>
-      <li data-step="synthesis">
-        <span class="icon" aria-hidden="true"></span>
-        <div><strong>Claude</strong> <span data-i18n="step_synthesis"></span></div>
-        <span class="time"></span>
-      </li>
-      <li data-step="done">
-        <span class="icon" aria-hidden="true"></span>
-        <div><strong data-i18n="step_done"></strong></div>
-        <span class="time"></span>
-      </li>
-    </ol>
-    <div class="board-progress" hidden>
-      <div class="bar"><span></span></div>
-      <p class="meta"><span class="count"></span> <span data-i18n="topics_done"></span></p>
     </div>
   </section>
 
-  <section id="result" class="result" aria-live="polite"></section>
-  <p id="empty" class="hint" data-i18n="hint"></p>
 </main>
 
 <!-- Demo scenes (only with ?demo=1): same window, cross-faded. -->

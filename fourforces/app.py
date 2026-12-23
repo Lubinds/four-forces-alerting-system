@@ -68,6 +68,7 @@ STATIC = {  # Only these files are served.
     "/firms-fire.mjs": ("firms-fire.mjs", "text/javascript; charset=utf-8"),
     "/usgs-water.mjs": ("usgs-water.mjs", "text/javascript; charset=utf-8"),
     "/boil-water.mjs": ("boil-water.mjs", "text/javascript; charset=utf-8"),
+    "/area-summary.mjs": ("area-summary.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
     "/vendor/leaflet.css": ("vendor/leaflet/leaflet.css", "text/css; charset=utf-8"),

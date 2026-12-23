@@ -33,7 +33,7 @@ def test_noaa_is_an_opt_in_water_subitem_without_a_paid_search(page, no_live_noa
     assert (len(web_clients[0].calls), len(web_clients[1].calls)) == searches
     choose_topic(page, "water", "coastal_flooding")
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(0)
-    playwright.expect(page.locator("#go")).to_be_visible()
+    playwright.expect(page.locator("#go")).to_be_hidden()  # Redesign D5: a searched chip shows its board; no Get brief.
     playwright.expect(page.locator("#result")).to_be_visible()
     searches = len(web_clients[0].calls)
     choose_force(page, "water")  # The whole element includes its NOAA layer, like every other Water layer.

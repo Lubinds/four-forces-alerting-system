@@ -86,7 +86,9 @@ def test_street_switch_loads_county_reports_without_search_or_other_layers(page,
 
     # Choosing a county scopes searches only: the layer keeps both counties without reloading.
     choose_county(page, "broward")
-    assert len(requests) == 2 and layer_on(page, "street")
+    # The area summary (redesign step 4) reads the new county's reports once for its Land line; the layer does not reload.
+    playwright.expect(page.locator("#start-view")).to_be_visible()
+    assert len(requests) == 3 and requests[2].endswith("county=broward") and layer_on(page, "street")
     playwright.expect(pins).to_have_count(2)
 
     choose_topic(page, "land", "power_outages")

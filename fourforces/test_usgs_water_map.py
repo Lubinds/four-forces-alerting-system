@@ -56,7 +56,7 @@ def test_usgs_subitem_is_off_by_default_bilingual_and_never_starts_a_paid_search
     playwright.expect(page.locator(".noaa-water-pin")).to_have_count(2)
     choose_topic(page, "water", "coastal_flooding")
     playwright.expect(page.locator(".usgs-water-pin")).to_have_count(0)
-    playwright.expect(page.locator("#go")).to_be_visible()
+    playwright.expect(page.locator("#go")).to_be_hidden()  # Redesign D5: a searched chip shows its board; no Get brief.
     playwright.expect(page.locator("#result")).to_be_visible()
     searches = len(web_clients[0].calls)
     choose_force(page, "water")

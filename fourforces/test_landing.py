@@ -1,0 +1,134 @@
+"""Redesign step 4: area-first landing. Start lists places; one tap shows one line per element from free feeds."""
+
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+import app
+from test_ui_baseline import MEASURE, chrome  # noqa: F401 (chrome is a fixture)
+
+playwright = pytest.importorskip("playwright.sync_api", reason="Landing tests use the optional browser group")
+expect = playwright.expect
+FOLD = 812  # A 360 × 812 phone's first screen.
+
+
+def alerts(monkeypatch, *events):
+    """Serve active NWS alerts for both counties, as the free feed would."""
+    from brief import flood_snapshot
+    now = datetime.now(timezone.utc)
+
+    def alert(number, event):
+        url = f"https://api.weather.gov/alerts/urn:oid:landing.{number}"
+        return {"type": "Feature", "id": url, "geometry": None, "properties": {
+            "@id": url, "id": f"urn:oid:landing.{number}", "status": "Actual", "messageType": "Alert",
+            "event": event, "areaDesc": "Miami-Dade", "headline": event,
+            "sent": now.isoformat(), "expires": (now + timedelta(hours=3)).isoformat()}}
+
+    feed = app.FloodWarningFeed(lambda: flood_snapshot([alert(n, e) for n, e in enumerate(events)], app.CITY["topics"], now=now))
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", feed)
+    monkeypatch.setattr(app, "BROWARD_WARNINGS", feed)
+
+
+@pytest.fixture
+def phone(chrome, server):
+    """A fresh 360 × 812 phone (its own storage), with every outside request blocked."""
+    context = chrome.new_context(viewport={"width": 360, "height": FOLD}, color_scheme="dark")
+    tab = context.new_page()
+    tab.set_default_timeout(8000)
+    errors, searches = [], []
+    tab.on("pageerror", lambda error: errors.append(str(error)))
+    tab.on("request", lambda req: searches.append(req.url) if "/api/brief?" in req.url or "/api/board?" in req.url else None)
+    tab.route("**/*", lambda route: route.continue_() if route.request.url.startswith(server + "/") else route.abort())
+    tab.searches = searches
+    yield tab
+    context.close()
+    assert not errors
+
+
+def open_page(tab, server, query="?lang=es"):
+    tab.goto(server + "/" + query)
+    tab.wait_for_function("() => !document.querySelector('#force').disabled")
+
+
+def test_one_tap_shows_all_four_elements_on_the_first_phone_screen(phone, server, web_clients, monkeypatch):
+    alerts(monkeypatch, "Tropical Storm Warning", "Flood Watch")
+    tavily, claude = web_clients
+    open_page(phone, server)
+    start = phone.locator("#start-view")
+    expect(start).to_be_visible()
+    expect(phone.locator("#official-alerts")).to_contain_text("Tropical Storm Warning · Miami-Dade County · hasta")
+    assert phone.locator("#area-view").is_hidden()
+
+    phone.locator('#place-list button[data-area="doral"]').click()  # The only tap.
+    lines = phone.locator("#element-lines .element-line")
+    expect(lines).to_have_count(4)
+    expect(phone.locator("#area-name")).to_have_text("Doral · Miami-Dade")
+    assert [lines.nth(i).get_attribute("data-state") for i in range(4)] == ["reported", "reported", "none", "unchecked"]
+    expect(lines.nth(0)).to_contain_text("Tropical Storm Warning · hasta")
+    expect(lines.nth(1)).to_contain_text("Flood Watch")
+    expect(lines.nth(2)).to_contain_text("no prueba que no haya riesgo")
+    expect(lines.nth(3)).to_contain_text("sin fuente automática")
+    # Every line is in words, not color alone, and the whole summary is on the first screen.
+    for i in range(4):
+        expect(lines.nth(i).locator(".head .sr-only")).not_to_be_empty()
+    expect(lines.nth(1).locator("button")).to_have_accessible_name("Buscar en agencias y noticias: Agua")
+    assert lines.nth(3).bounding_box()["y"] + lines.nth(3).bounding_box()["height"] <= FOLD
+    measured = phone.evaluate(MEASURE)
+    assert not measured["sideways"] and measured["lowContrastItems"] == []
+    # Free feeds only: no brief, no board, no Tavily or Claude call.
+    assert phone.searches == [] and not tavily.calls and not claude.calls
+    assert phone.evaluate("location.search").startswith("?county=miami-dade&area=doral")
+
+
+def test_the_area_is_remembered_and_change_forgets_it(phone, server):
+    open_page(phone, server)
+    phone.locator("#place-search").fill("fort l")
+    expect(phone.locator("#place-list button[data-area]")).to_have_count(1)
+    phone.locator("#place-list button[data-area]").click()
+    expect(phone.locator("#area-name")).to_have_text("Fort Lauderdale · Broward")
+    expect(phone.locator("#map-scope")).to_contain_text("Broward")
+
+    open_page(phone, server)  # A plain return visit: zero taps.
+    expect(phone.locator("#area-view[data-loaded='broward']")).to_be_visible()
+    expect(phone.locator("#area-name")).to_have_text("Fort Lauderdale · Broward")
+
+    open_page(phone, server, "?lang=en&area=doral&county=miami-dade")  # A shared link wins over the memory.
+    expect(phone.locator("#area-name")).to_have_text("Doral · Miami-Dade")
+
+    phone.locator("#change-area").click()
+    expect(phone.locator("#start-view")).to_be_visible()
+    expect(phone.locator("#place-search")).to_be_focused()
+    open_page(phone, server, "?lang=en")
+    expect(phone.locator("#start-view")).to_be_visible()
+
+
+def test_no_place_matches_says_so(phone, server):
+    open_page(phone, server, "?lang=en")
+    phone.locator("#place-search").fill("Atlantis")
+    expect(phone.locator("#place-list")).to_have_text("No place matches “Atlantis”.")
+
+
+def test_search_button_runs_only_that_elements_board(phone, server, web_clients):
+    tavily, _ = web_clients
+    open_page(phone, server, "?lang=en&area=doral&county=miami-dade")
+    phone.locator("#area-view[data-loaded]").wait_for()
+    phone.locator('#element-lines button[data-force="water"]').click()
+    phone.wait_for_function("() => document.querySelector('#result').textContent.trim().length > 0")
+    boards = [parse_qs(urlsplit(url).query) for url in phone.searches]
+    assert [(q["force"][0], q["area"][0]) for q in boards] == [("water", "doral")]
+    assert all("/api/board?" in url for url in phone.searches) and tavily.calls
+
+
+def test_a_failed_feed_reads_as_failed_never_as_nothing(phone, server, monkeypatch):
+    class Down:
+        def get(self):
+            raise RuntimeError("NWS down")
+
+    monkeypatch.setattr(app, "FLOOD_WARNINGS", Down())
+    open_page(phone, server, "?lang=en&area=doral&county=miami-dade")
+    lines = phone.locator("#element-lines .element-line")
+    expect(lines).to_have_count(4)
+    expect(lines.first).to_have_attribute("data-state", "failed")
+    expect(lines.first).to_contain_text(re.compile("status unknown"))

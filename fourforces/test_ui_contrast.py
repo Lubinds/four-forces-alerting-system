@@ -2,7 +2,7 @@
 
 import pytest
 
-from test_ui_baseline import MEASURE, chrome, open_tab, settle  # noqa: F401 (chrome is a fixture)
+from test_ui_baseline import MEASURE, chrome, open_tab, search_water, settle  # noqa: F401 (chrome is a fixture)
 
 playwright = pytest.importorskip("playwright.sync_api", reason="Contrast checks use the optional browser group")
 
@@ -12,8 +12,7 @@ def test_text_contrast_is_at_least_aa(chrome, server, width, lang, scheme):
     tab = open_tab(chrome, server, width, scheme, f"?lang={lang}")
     try:
         assert tab.evaluate(MEASURE)["lowContrastItems"] == []
-        tab.locator('.leaflet-overlay-pane [aria-label="Doral"]').press("Enter")
-        tab.locator("#go").click()
+        search_water(tab)
         tab.locator("#result a[href^='http']").first.wait_for()
         settle(tab)
         found = tab.evaluate(MEASURE)

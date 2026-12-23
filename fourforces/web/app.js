@@ -22,6 +22,8 @@ import { beachDetails, beachStatus, combineBeachSites, createBeachOverlay } from
 import { createNoaaOverlay, noaaDetails, noaaStatus } from "./noaa-water.mjs";
 import { createUsgsOverlay, usgsDetails, usgsStatus } from "./usgs-water.mjs";
 import { createStreetOverlay, renderStreetList, reportDetails, streetStatus, watchExpiry } from "./street-reports.mjs";
+import { SUMMARY_TEXT, SYMBOLS, elementLines, filterPlaces, officialAlerts, placeList, readRemembered, remember }
+  from "./area-summary.mjs";
 
 const UI = {
   es: {
@@ -56,7 +58,8 @@ const UI = {
     waterTextOnly: "El aviso no tiene un límite que se pueda mostrar.", waterSource: "Abrir aviso oficial del NWS",
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
-    hint: "Elige una zona y un tema, y pulsa «Obtener resumen».", error: "No se pudo completar",
+    hint: "Elige un lugar y pulsa «Buscar fuentes» en un elemento.", error: "No se pudo completar",
+    howSearched: "Cómo buscamos", allOf: "Todo: {element}",
     invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
     map_hint: "Selecciona un punto del mapa para consultar esa zona.",
     map_county_hint: "Las consultas cubren todo el condado seleccionado.",
@@ -94,7 +97,8 @@ const UI = {
     waterTextOnly: "This notice has no drawable boundary.", waterSource: "Open official NWS notice",
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
-    hint: "Pick an area and a topic, then press “Get brief”.", error: "Could not complete",
+    hint: "Choose a place, then Search sources on an element.", error: "Could not complete",
+    howSearched: "How we searched", allOf: "All {element}",
     invalidLink: "This link does not match a supported county, area or filter.",
     map_hint: "Select a map marker to search that area.",
     map_county_hint: "Searches cover the selected county.",
@@ -132,6 +136,7 @@ function applyLanguage() {
   document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
   fillMenus();
   renderWaterLayers();
+  renderLanding();
   MAP.fema?.update();
 }
 
@@ -288,7 +293,8 @@ function updateTopicButtons() {
     button.setAttribute("aria-pressed", String(row.dataset.force === $("#force").value &&
       (!state.selectedTopic || button.dataset.topic === state.selectedTopic)));
   }
-  $("#go").hidden = isMapTopic(state.selectedTopic);
+  $("#go").hidden = params.get("demo") !== "1" || isMapTopic(state.selectedTopic);  // D5: the demo keeps it.
+  renderTopicBar();
 }
 
 const waterLayers = Object.fromEntries(["storms", "smoke", "flood", "coastal", "rip", "heat", "wildfire"]
@@ -788,8 +794,7 @@ function selectionChanged(move = false) {
 
 // ---------------------------------------------------------------- map (Leaflet + OpenStreetMap tiles)
 
-// Same status colors as the reports; the tooltip always says the status in words too.
-// Same status fills as brief.py STATUS_STYLE and the --status-* tokens in style.css.
+// Same status fills as brief.py STATUS_STYLE and the --status-* tokens in style.css; the tooltip says the status in words too.
 const STATUS_COLOR = { matched: "#1b66c9", no_match: "#fbb315", unavailable: "#c62f30", disabled: "#8a8a8a" };
 const MAP = { view: null, markers: {}, status: {}, overlays: {}, fema: null };
 
@@ -799,6 +804,8 @@ function chooseArea(id, county = state.county) {
   if (county !== state.county) selectCounty(county);
   $("#area").value = id;
   selectionChanged(true);
+  remember(STORE, state.county, id);
+  renderLanding();
 }
 
 function selectCounty(county) {
@@ -958,7 +965,9 @@ function resetProgress(kind) {
   state.result = null;
   state.boilPlaces = null;
   state.boilFailed = false;
-  $("#result").replaceChildren();
+  foldProgress(false);
+  $("#progress-toggle").hidden = true;
+  showPlaceholder();
   box.querySelectorAll(".steps li").forEach((li) => { li.className = ""; text(li.querySelector(".time"), ""); });
   box.querySelector(".hosts").replaceChildren();
   box.querySelector(".bar span").style.width = "0%";
@@ -1006,6 +1015,67 @@ function finishSteps(data) {
   done.className = "done";
   clearInterval(timers.done);
   text(done.querySelector(".time"), "");
+  // The answer comes first: the steps fold into "How we searched" once the brief is ready.
+  text($("#progress-toggle"), UI[state.lang].howSearched);
+  $("#progress-toggle").hidden = false;
+  foldProgress(true);
+}
+
+function foldProgress(folded) {
+  $("#progress").classList.toggle("folded", folded);
+  $("#progress-toggle").setAttribute("aria-expanded", String(!folded));
+}
+
+// Grey lines where the answer will be, so nothing below jumps when it arrives (step 5).
+function showPlaceholder() {
+  const result = $("#result");
+  const lines = [70, 95, 85, 60].map((width) => {
+    const line = document.createElement("div");
+    line.className = "placeholder-line";
+    line.style.width = `${width}%`;
+    return line;
+  });
+  const box = document.createElement("div");
+  box.className = "placeholder";
+  box.setAttribute("aria-hidden", "true");
+  box.append(...lines);
+  result.replaceChildren(box);
+  result.hidden = false;
+  result.classList.add("show");
+}
+
+// ---------------------------------------------------------------- Topic bar (redesign step 5)
+// Names the element above its board, with its topics as one line of chips. Each chip presses the
+// same Layers control, so it narrows the board already loaded and starts no new search.
+// The answer starts at the top of the screen, right under the sticky bars.
+function showTopic() {
+  if (!$("#topic-bar").hidden) $("#topic-bar").scrollIntoView({ block: "start" });
+}
+
+function renderTopicBar() {
+  const bar = $("#topic-bar");
+  const force = $("#force").value;
+  bar.hidden = !force || params.get("demo") === "1" || !state.validLink;
+  if (bar.hidden) return;
+  const area = countyView().areas.find((item) => item.id === $("#area").value);
+  const name = state.config.labels[state.lang][force];
+  text($("#topic-title"), `${area?.name ?? UI[state.lang].bothCounties} · ${name}`);
+  const row = document.querySelector(`#layer-forces .force-row[data-force="${force}"]`);
+  const all = document.createElement("button");
+  all.type = "button";
+  all.dataset.topic = "";
+  all.textContent = UI[state.lang].allOf.replace("{element}", name);
+  all.setAttribute("aria-pressed", String(!state.selectedTopic));
+  const chips = [...(row?.querySelectorAll(".force-topic") ?? [])].map((source) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.dataset.topic = source.dataset.topic;
+    chip.textContent = source.textContent;
+    chip.setAttribute("aria-pressed", String(state.selectedTopic === source.dataset.topic));
+    return chip;
+  });
+  $("#topic-chips").setAttribute("aria-label", name);
+  $("#topic-chips").replaceChildren(all, ...chips);
 }
 
 // ---------------------------------------------------------------- requests
@@ -1095,6 +1165,11 @@ function filterResult() {
   if (!show || !last.data.briefs) return;
 
   result.querySelectorAll(".grid").forEach((grid) => {
+    // One chosen topic shows its full section directly, not a summary card on top of it (step 5).
+    grid.hidden = Boolean(state.selectedTopic);
+    // The board's own "Generated" line repeats the one in the topic's section.
+    const header = grid.previousElementSibling;
+    if (header?.matches("p.meta")) header.hidden = Boolean(state.selectedTopic);
     grid.classList.toggle("filtered", Boolean(force));
     grid.querySelectorAll(".force").forEach((col) => {
       col.querySelector("h2").hidden = Boolean(force) && col.dataset.force !== force;
@@ -1325,6 +1400,177 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// ---------------------------------------------------------------- landing: Start and Your area (redesign step 4)
+// Free official feeds only (decision D1): NWS notices and NWS street reports. Paid searches run only from
+// the "Search agencies and news" button, through the same element tile as Layers.
+
+const STORE = (() => { try { return window.localStorage; } catch { return null; } })();
+const LANDING = { places: [], start: null, startAt: 0, startPending: false, feeds: {}, pending: {} };
+const FRESH_MS = 60000;
+const validWarnings = (body) => ["ok", "stale", "unavailable"].includes(body?.status) && Array.isArray(body.notices);
+const validStreets = (body) => ["ok", "stale", "unavailable"].includes(body?.status) && Array.isArray(body.reports);
+
+function landingOff() { return params.get("demo") === "1" || !state.linkChecked || !state.validLink; }
+
+function renderLanding() {
+  if (!state.config) return;
+  const area = $("#area").value;
+  $("#start-view").hidden = landingOff() || Boolean(area);
+  $("#area-view").hidden = landingOff() || !area;
+  if (landingOff()) return;
+  if (area) renderArea(area);
+  else renderStart();
+}
+
+function symbol(name) {
+  const sym = document.createElement("span");
+  sym.className = `sym ${name}`;
+  sym.setAttribute("aria-hidden", "true");
+  sym.textContent = SYMBOLS[name];
+  return sym;
+}
+
+function paragraph(value, className = "") {
+  const p = document.createElement("p");
+  if (className) p.className = className;
+  p.textContent = value;
+  return p;
+}
+
+function renderStart() {
+  const t = SUMMARY_TEXT[state.lang];
+  text($("#start-title"), t.pickTitle);
+  const search = $("#place-search");
+  search.placeholder = t.pickSearch;
+  search.setAttribute("aria-label", t.pickSearch);
+  const box = $("#official-alerts");
+  if (Date.now() - LANDING.startAt > FRESH_MS) void loadStart();
+  if (!LANDING.start) {
+    box.replaceChildren(paragraph(t.loading, "meta"));
+  } else {
+    const names = Object.fromEntries(Object.entries(state.config.counties).map(([id, view]) => [id, view.name]));
+    const rows = officialAlerts(LANDING.start, names, state.lang);
+    const top = rows.some((row) => row.state === "reported") ? "reported" : rows.some((row) => row.state === "failed") ? "failed" : "none";
+    const title = paragraph("");
+    title.append(symbol(top), Object.assign(document.createElement("b"), { textContent: t.officialTitle }));
+    box.replaceChildren(title, ...rows.map((row) => paragraph(row.text, row.state === "reported" ? "" : "meta")),
+      paragraph(`NWS · ${t.notProof}`, "meta"));
+  }
+  const places = filterPlaces(LANDING.places, search.value);
+  const list = $("#place-list");
+  if (!places.length) {
+    list.replaceChildren(Object.assign(document.createElement("li"), { className: "none",
+      textContent: t.pickNone.replace("{q}", search.value.trim()) }));
+    return;
+  }
+  const items = [];
+  let county = null;
+  for (const place of places) {
+    if (place.county !== county) {
+      county = place.county;
+      items.push(Object.assign(document.createElement("li"), { className: "group", textContent: place.countyName }));
+    }
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.area = place.id;
+    button.dataset.county = place.county;
+    button.textContent = place.name;
+    li.append(button);
+    items.push(li);
+  }
+  list.replaceChildren(...items);
+}
+
+async function loadStart() {
+  if (LANDING.startPending) return;
+  LANDING.startPending = true;
+  const results = await countyRequests("flood-warnings", validWarnings);
+  LANDING.startPending = false;
+  LANDING.start = results;
+  LANDING.startAt = Date.now();
+  renderLanding();
+}
+
+async function loadAreaFeeds(county) {
+  if (LANDING.pending[county]) return;
+  LANDING.pending[county] = true;
+  const read = async (path, valid) => {
+    try {
+      const response = await fetch(`/api/${path}?county=${county}`);
+      const body = await response.json();
+      return response.ok && valid(body) ? body : null;
+    } catch {
+      return null;
+    }
+  };
+  const [warnings, streets] = await Promise.all([read("flood-warnings", validWarnings), read("storm-reports", validStreets)]);
+  LANDING.pending[county] = false;
+  LANDING.feeds[county] = { warnings, streets, at: Date.now() };
+  renderLanding();
+}
+
+function renderArea(id) {
+  const t = SUMMARY_TEXT[state.lang];
+  const place = countyView().areas.find((item) => item.id === id);
+  text($("#area-name"), `${place?.name ?? id} · ${countyView().name.replace(/ County$/, "")}`);
+  text($("#change-area"), t.change);
+  const view = $("#area-view");
+  const feeds = LANDING.feeds[state.county];
+  if (!feeds || Date.now() - feeds.at > FRESH_MS) void loadAreaFeeds(state.county);
+  if (!feeds) {
+    delete view.dataset.loaded;
+    $("#element-lines").replaceChildren(Object.assign(document.createElement("li"), { className: "meta", textContent: t.loading }));
+    return;
+  }
+  view.dataset.loaded = state.county;
+  const lines = elementLines({ ...feeds, countyName: countyView().name, lang: state.lang });
+  $("#element-lines").replaceChildren(...lines.map((line) => {
+    const li = document.createElement("li");
+    li.className = "element-line";
+    li.dataset.force = line.force;
+    li.dataset.state = line.state;
+    const head = document.createElement("div");
+    head.className = "head";
+    const name = state.config.labels[state.lang][line.force];
+    // The state is said in words by the line itself; screen readers also hear it named.
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary search-element";
+    button.dataset.force = line.force;
+    button.textContent = t.search;
+    button.setAttribute("aria-label", t.searchFull.replace("{element}", name));
+    head.append(symbol(line.state), Object.assign(document.createElement("b"), { textContent: name }),
+      Object.assign(document.createElement("span"), { className: "sr-only", textContent: t[line.state] }), button);
+    li.append(head, paragraph(line.text), paragraph(line.detail, "meta"));
+    return li;
+  }));
+}
+
+function initLanding() {
+  LANDING.places = placeList(state.config);
+  $("#place-search").addEventListener("input", renderStart);
+  $("#place-list").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-area]");
+    if (!button) return;
+    chooseArea(button.dataset.area, button.dataset.county);
+    if ($("#area").value === button.dataset.area) $("#area-name").focus();
+  });
+  $("#change-area").addEventListener("click", () => {
+    chooseArea("");
+    $("#place-search").value = "";
+    renderStart();
+    $("#place-search").focus();
+  });
+  // A line's search is the element's board, the same paid search as its tile in Layers.
+  $("#element-lines").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-force]");
+    if (!button) return;
+    document.querySelector(`#layer-forces .force-row[data-force="${button.dataset.force}"] .force-tile`)?.click();
+    showTopic();
+  });
+}
+
 // ---------------------------------------------------------------- start
 
 async function start() {
@@ -1379,6 +1625,19 @@ async function start() {
     fail(new Error(UI[state.lang].invalidLink));
     return;
   }
+  initLanding();
+  $("#progress-toggle").addEventListener("click", () => foldProgress(!$("#progress").classList.contains("folded")));
+  $("#topic-chips").addEventListener("click", (event) => {
+    const chip = event.target.closest("button[data-topic]");
+    if (!chip) return;
+    const row = document.querySelector(`#layer-forces .force-row[data-force="${$("#force").value}"]`);
+    (chip.dataset.topic ? row?.querySelector(`.force-topic[data-topic="${chip.dataset.topic}"]`) : row?.querySelector(".force-tile"))?.click();
+    showTopic();
+  });
+  const plainVisit = [...params.keys()].every((key) => key === "lang");
+  const remembered = plainVisit && params.get("demo") !== "1" ? readRemembered(STORE, state.config) : null;
+  if (remembered) chooseArea(remembered.id, remembered.county);
+  renderLanding();
   filterResult(); // Shared direct-data links also hide the searched-brief prompt.
   MAP.fema?.update(); // Show the known high-risk flood zones by default.
   renderWaterLayers();
