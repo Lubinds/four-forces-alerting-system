@@ -11,7 +11,7 @@
 </head>
 <body class="ff">
 <header class="topbar">
-  <div class="brand"><span class="symbols" aria-hidden="true">💨💧🔥⛰️</span> FourForces Watch</div>
+  <div class="brand" role="heading" aria-level="1"><span class="symbols" aria-hidden="true">💨💧🔥⛰️</span> FourForces Watch</div>
   <p class="notice" data-i18n="notice"></p>
   <div class="langs" role="group" aria-label="Language">
     <button type="button" data-lang="es">Español</button>
@@ -24,7 +24,8 @@
   <section id="start-view" class="landing" aria-labelledby="start-title" hidden>
     <div id="official-alerts" class="summary-box" role="status"></div>
     <h2 id="start-title"></h2>
-    <input id="place-search" type="search" autocomplete="off" spellcheck="false">
+    <input id="place-search" type="search" autocomplete="off" spellcheck="false" aria-describedby="place-count" aria-controls="place-list">
+    <p id="place-count" class="sr-only" role="status"></p>
     <ul id="place-list" class="place-list"></ul>
   </section>
   <section id="area-view" class="landing" aria-labelledby="area-name" hidden>
@@ -44,7 +45,7 @@
 
   <!-- Redesign step 5: the Topic bar names the element and its topics above a board. -->
   <nav id="topic-bar" class="topic-bar" hidden>
-    <h2 id="topic-title"></h2>
+    <h2 id="topic-title" tabindex="-1"></h2>
     <div id="topic-chips" class="topic-chips" role="group"></div>
   </nav>
   <section id="progress" class="progress" hidden aria-live="polite">
@@ -74,7 +75,8 @@
     </div>
   </section>
 
-  <section id="result" class="result" aria-live="polite"></section>
+  <p id="search-status" class="sr-only" role="status"></p>
+  <section id="result" class="result" aria-labelledby="topic-title"></section>
   <p id="empty" class="hint" data-i18n="hint"></p>
 
   <section class="map-panel" aria-label="Map">

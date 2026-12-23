@@ -22,6 +22,7 @@ export const SUMMARY_TEXT = {
     streetsSome: "{n} NWS street-flood report(s) in {county}", streetsNone: "No NWS street-flood reports",
     streetsFailed: "Could not reach NWS street reports", landGap: "Closures and power: no automatic feed",
     allCounties: "Miami-Dade and Broward", noneActive: "{county}: none active",
+    placesFound: "{n} place(s). Enter opens the first.",
   },
   es: {
     pickTitle: "¿Dónde estás?", pickSearch: "Busca entre 66 lugares, p. ej. Doral", pickNone: "Ningún lugar coincide con «{q}».",
@@ -35,6 +36,7 @@ export const SUMMARY_TEXT = {
     streetsSome: "{n} reporte(s) del NWS de calles inundadas en {county}", streetsNone: "Sin reportes del NWS de calles inundadas",
     streetsFailed: "No se pudieron consultar los reportes de calles del NWS", landGap: "Cierres y apagones: sin fuente automática",
     allCounties: "Miami-Dade y Broward", noneActive: "{county}: ninguna vigente",
+    placesFound: "{n} lugar(es). Intro abre el primero.",
   },
 };
 

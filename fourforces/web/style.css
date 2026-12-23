@@ -131,6 +131,15 @@ body.ff { min-height: 100vh; }
   main.wide > .map-panel .map { aspect-ratio: auto; height: min(560px, calc(100vh - 240px)); }
 }
 
+/* ------------------------------------------------ accessibility (redesign step 7) */
+/* Links that stand on their own line in an answer get at least a 24 px tall target (WCAG 2.5.8). */
+#result .card h3 a, #result a.maplink, #result a.chip, #result .sources a, #result li > a:only-child {
+  display: inline-block; min-height: 24px; padding-block: 4px; line-height: 16px;
+}
+#result a.chip { min-width: 24px; text-align: center; }
+#topic-title:focus { outline: none; }
+#topic-title:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; border-radius: var(--radius-sm); }
+
 /* ------------------------------------------------ controls */
 .controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 18px; }
 .controls label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }

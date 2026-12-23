@@ -59,7 +59,7 @@ const UI = {
     step_search: "busca en fuentes aprobadas", step_synthesis: "escribe un resumen corto con fechas y fuentes citadas",
     step_done: "Listo", topics_done: "temas listos", cached: "desde caché", county: "Todo el condado",
     hint: "Elige un lugar y pulsa «Buscar fuentes» en un elemento.", error: "No se pudo completar",
-    howSearched: "Cómo buscamos", allOf: "Todo: {element}",
+    howSearched: "Cómo buscamos", allOf: "Todo: {element}", ready: "{title}: resultados listos.",
     invalidLink: "El enlace no coincide con un condado, una zona o un filtro disponible.",
     map_hint: "También puedes elegir tu lugar en el mapa.",
     map_county_hint: "Las búsquedas cubren todo el condado.",
@@ -98,7 +98,7 @@ const UI = {
     step_search: "searches approved sources", step_synthesis: "writes a short summary with dates and cited sources",
     step_done: "Ready", topics_done: "topics done", cached: "from cache", county: "Whole county",
     hint: "Choose a place, then Search sources on an element.", error: "Could not complete",
-    howSearched: "How we searched", allOf: "All {element}",
+    howSearched: "How we searched", allOf: "All {element}", ready: "{title}: results ready.",
     invalidLink: "This link does not match a supported county, area or filter.",
     map_hint: "You can also pick your place on the map.",
     map_county_hint: "Searches cover the whole county.",
@@ -1074,8 +1074,10 @@ function renderTopicBar() {
     chip.setAttribute("aria-pressed", String(state.selectedTopic === source.dataset.topic));
     return chip;
   });
+  const focused = document.activeElement?.closest?.("#topic-chips button")?.dataset.topic;
   $("#topic-chips").setAttribute("aria-label", name);
   $("#topic-chips").replaceChildren(all, ...chips);
+  if (focused !== undefined) $("#topic-chips").querySelector(`button[data-topic="${focused}"]`)?.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- requests
@@ -1223,6 +1225,7 @@ async function runSearch(kind, query, handlers) {
       if (kind === "brief") finishSteps(first.data);
       else $("#progress").hidden = true;
       renderCountyBriefs(results);
+      answerReady();
       return first;
     }
     const res = await request(`/api/${kind}`, query, handlers, search.signal);
@@ -1230,9 +1233,13 @@ async function runSearch(kind, query, handlers) {
     if (kind === "brief") finishSteps(res.data);
     else $("#progress").hidden = true;
     render(res);
+    answerReady();
     return res;
   } catch (err) {
-    if (!search.signal.aborted) fail(err);
+    if (!search.signal.aborted) {
+      fail(err);
+      answerReady(err.message);
+    }
   } finally {
     if (state.search === search) {
       state.search = null;
@@ -1458,6 +1465,8 @@ function renderStart() {
   }
   const places = filterPlaces(LANDING.places, search.value);
   const list = $("#place-list");
+  const count = search.value.trim() ? (places.length ? t.placesFound.replace("{n}", places.length) : t.pickNone.replace("{q}", search.value.trim())) : "";
+  if ($("#place-count").textContent !== count) text($("#place-count"), count);
   if (!places.length) {
     list.replaceChildren(Object.assign(document.createElement("li"), { className: "none",
       textContent: t.pickNone.replace("{q}", search.value.trim()) }));
@@ -1525,6 +1534,8 @@ function renderArea(id) {
   }
   view.dataset.loaded = state.county;
   const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang });
+  const focused = document.activeElement?.closest?.("#element-lines button")?.dataset.force;
+  queueMicrotask(() => focused && $(`#element-lines button[data-force="${focused}"]`)?.focus({ preventScroll: true }));
   $("#element-lines").replaceChildren(...lines.map((line) => {
     const li = document.createElement("li");
     li.className = "element-line";
@@ -1550,6 +1561,11 @@ function renderArea(id) {
 function initLanding() {
   LANDING.places = placeList(state.config);
   $("#place-search").addEventListener("input", renderStart);
+  $("#place-search").addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.target.value.trim()) return;
+    event.preventDefault();
+    $("#place-list button[data-area]")?.click();
+  });
   $("#place-list").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-area]");
     if (!button) return;
@@ -1566,9 +1582,20 @@ function initLanding() {
   $("#element-lines").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-force]");
     if (!button) return;
+    state.focusAnswer = true;
     document.querySelector(`#layer-forces .force-row[data-force="${button.dataset.force}"] .force-tile`)?.click();
     showTopic();
+    if (!state.search) answerReady();  // Served from the page already: no search ran.
   });
+}
+
+// Keyboard and screen-reader users land on the answer's heading and hear one short line (step 7).
+function answerReady(error) {
+  const title = $("#topic-title");
+  text($("#search-status"), error ? `${UI[state.lang].error}: ${error}` : UI[state.lang].ready.replace("{title}", title.textContent));
+  if (!state.focusAnswer) return;
+  state.focusAnswer = false;
+  if (!$("#topic-bar").hidden) title.focus({ preventScroll: true });
 }
 
 // ---------------------------------------------------------------- start
