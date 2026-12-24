@@ -94,6 +94,8 @@ body.ff { min-height: 100vh; }
   border-radius: var(--radius-sm); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 @media (max-width: 920px) { .area-bar { top: 96px; } }
 @media (max-width: 490px) { .area-bar { top: 100px; } }
+/* Four lines fit one 360 × 812 screen, even with wide system fonts and a tide reading in Spanish. */
+@media (max-width: 490px) { .element-line { padding-block: 6px; } }
 
 /* ------------------------------------------------ Topic bar, folded steps, placeholder (redesign step 5) */
 .topic-bar { margin: 0 0 var(--sp-3); max-width: 680px; }
