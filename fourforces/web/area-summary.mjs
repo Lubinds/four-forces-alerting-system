@@ -6,8 +6,8 @@
 // The NWS notice layers behind each element's line (combineWarnings' layer ids).
 export const NOTICE_LAYERS = { air: ["storms", "smoke"], water: ["flood", "coastal", "rip"], fire: ["heat", "wildfire"] };
 
-// The four states of a line: a symbol and words, never color alone (step 2, "Reading order").
-export const SYMBOLS = { reported: "●", none: "◐", failed: "✕", unchecked: "○" };
+// The states of a line: a symbol and words, never color alone (step 2, "Reading order").
+export const SYMBOLS = { reported: "●", none: "◐", failed: "✕", unchecked: "○", loading: "…" };
 
 export const SUMMARY_TEXT = {
   en: {
@@ -78,15 +78,18 @@ export function filterPlaces(places, query) {
 
 /**
  * One line per element for the chosen county.
- * warnings: the county's /api/flood-warnings answer, or null if it could not be read.
- * streets: the county's /api/storm-reports answer, or null.
- * Returns [{force, state, text, detail}], where state is reported | none | failed | unchecked.
+ * warnings: the county's /api/flood-warnings answer, null if it could not be read, undefined while it loads.
+ * streets: the county's /api/storm-reports answer, likewise. Each feed fills its own lines when it arrives.
+ * Returns [{force, state, text, detail}], where state is reported | none | failed | unchecked | loading.
  */
-export function elementLines({ warnings, streets, countyName, lang, now = Date.now(), checkedAt = now }) {
+export function elementLines({ warnings, streets, countyName, lang, now = Date.now(), checkedAt = now, streetsCheckedAt = checkedAt }) {
   const t = SUMMARY_TEXT[lang];
   const checked = fill(t.checked, { time: shortTime(checkedAt, lang, false) });
+  const streetsChecked = fill(t.checked, { time: shortTime(streetsCheckedAt, lang, false) });
+  const loading = (force) => ({ force, state: "loading", text: t.loading, detail: "NWS" });
   const okWarnings = warnings && ["ok", "stale"].includes(warnings.status);
   const lines = Object.entries(NOTICE_LAYERS).map(([force, layers]) => {
+    if (warnings === undefined) return loading(force);
     if (!okWarnings) return { force, state: "failed", text: t.nwsFailed, detail: `NWS · ${checked}` };
     const active = warnings.notices
       .filter((notice) => layers.includes(notice.layer) && Date.parse(notice.expiresAt) > now)
@@ -100,12 +103,13 @@ export function elementLines({ warnings, streets, countyName, lang, now = Date.n
     return { force, state: "reported", text: `${first.event} · ${fill(t.until, { time: shortTime(first.endsAt, lang) })}${more}`,
       detail: `NWS · ${checked}${stale}`, url: first.url };
   });
+  if (streets === undefined) return [...lines, loading("land")];
   const reports = streets && ["ok", "stale"].includes(streets.status) ? streets.reports.length : null;
   lines.push(reports === null
     ? { force: "land", state: "failed", text: t.streetsFailed, detail: t.landGap }
     : reports
-      ? { force: "land", state: "reported", text: fill(t.streetsSome, { n: reports, county: countyName }), detail: `NWS · ${checked} · ${t.landGap}` }
-      : { force: "land", state: "unchecked", text: t.landGap, detail: `${t.streetsNone} · ${checked}` });
+      ? { force: "land", state: "reported", text: fill(t.streetsSome, { n: reports, county: countyName }), detail: `NWS · ${streetsChecked} · ${t.landGap}` }
+      : { force: "land", state: "unchecked", text: t.landGap, detail: `${t.streetsNone} · ${streetsChecked}` });
   return lines;
 }
 

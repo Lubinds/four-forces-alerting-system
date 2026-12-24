@@ -370,9 +370,13 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     monkeypatch.setattr(app, "flood_zones", zones)
     monkeypatch.setattr(app, "firm_panels", panels)
     page.wait_for_function("() => testMap.getZoom() === 12")
+    open_layers(page)  # Opening Layers turns the default FEMA layer off.
+    playwright.expect(page.locator("#fema-enabled")).not_to_be_checked()
+    page.wait_for_load_state("networkidle")  # Requests from when it was on.
+    calls.clear()
     page.evaluate("() => testMap.setView([25.811, -80.363], 14, {animate:false})")
-    assert calls == []
-    open_layers(page)
+    page.wait_for_timeout(500)
+    assert calls == []  # Moving the map loads no zones while the layer is off.
     page.evaluate("() => document.querySelector('#fema-enabled').click()")
     page.locator("#map-layers-close").click()
     path = page.locator(".leaflet-fema-pane path.fema-zone")
@@ -388,9 +392,17 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     page.locator(".leaflet-popup-close-button").last.click()
     calls.clear()
     page.evaluate("() => testMap.setView([26.121, -80.143], 14, {animate:false})")
+    # Closing the popup can still reload the old view, so count only requests for the new one.
+    def new_view():
+        return sorted(county for county, bounds in calls if bounds[1] < 26.121 < bounds[3])
+    for _ in range(100):
+        if len(new_view()) >= 2:
+            break
+        page.wait_for_timeout(50)
     playwright.expect(path).to_have_count(1)
-    assert sorted(county for county, _ in calls) == ["broward", "miami-dade"]
-    assert calls[-1][1][1] < 26.121 < calls[-1][1][3]
+    assert new_view() == ["broward", "miami-dade"], page.evaluate("""() => JSON.stringify({
+      center: testMap.getCenter(), zoom: testMap.getZoom(), popups: document.querySelectorAll(".leaflet-popup").length,
+      fema: document.querySelector("#fema-enabled").checked, status: document.querySelector("#fema-status")?.textContent })""")
     page.locator('[data-lang="es"]').click()
     path.press("Space")
     playwright.expect(popup.locator("time")).to_have_attribute("datetime", "2024-07-31")

@@ -76,3 +76,12 @@ test("only a known county:area pair is remembered, and storage errors are ignore
   assert.equal(readRemembered(broken, config), null);
   remember(broken, "broward", "x");
 });
+
+test("each feed fills its own lines; a feed still loading never reads as clear or failed", () => {
+  const ok = { status: "ok", notices: [notice("smoke", "Air Quality Alert")] };
+  const states = (feeds, lang = "en") => elementLines({ ...feeds, countyName: "X", lang, now: NOW }).map((line) => line.state);
+  assert.deepEqual(states({}), ["loading", "loading", "loading", "loading"]);
+  assert.deepEqual(states({ warnings: ok }), ["reported", "none", "none", "loading"]);
+  assert.deepEqual(states({ streets: { status: "ok", reports: [] } }), ["loading", "loading", "loading", "unchecked"]);
+  assert.deepEqual(states({ warnings: null, streets: null }), ["failed", "failed", "failed", "failed"]);
+});

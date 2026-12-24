@@ -1,4 +1,4 @@
-"""Shared test setup: no test ever calls api.weather.gov. Tests that need alerts pass `nws_client=`."""
+"""Shared test setup: no test ever calls a live feed. Tests that need alerts pass `nws_client=`."""
 
 import sys
 import threading
@@ -33,6 +33,26 @@ def no_live_nws(monkeypatch):
     monkeypatch.setattr(brief, "fetch_nws_alerts", fake)
     monkeypatch.setattr(brief, "fetch_county_nws_features", lambda county: [])
     return calls
+
+
+@pytest.fixture(autouse=True)
+def no_live_storm_reports(monkeypatch):
+    """The area summary reads street reports on every page; a slow live feed would hold all its lines back."""
+    monkeypatch.setattr(app, "STORM_REPORTS", app.StormReportFeed(lambda: {"reports": [], "rejectedCount": 0}))
+
+
+@pytest.fixture(autouse=True)
+def no_live_fema_or_census(monkeypatch):
+    """Flood zone, panel and county boundary lookups fail at once; tests that need them patch in their own."""
+    from urllib.error import URLError
+    import fema_zones
+    import storm_report_locations
+
+    def offline(*args, **kwargs):
+        raise URLError("Tests never call live feeds")
+
+    monkeypatch.setattr(fema_zones, "urlopen", offline)
+    monkeypatch.setattr(storm_report_locations, "urlopen", offline)
 
 
 @pytest.fixture(autouse=True)

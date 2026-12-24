@@ -1513,9 +1513,17 @@ async function loadAreaFeeds(county) {
       return null;
     }
   };
-  const [warnings, streets] = await Promise.all([read("flood-warnings", validWarnings), read("storm-reports", validStreets)]);
+  // Each feed fills its own lines when it arrives: slow street reports must not hold back storm alerts.
+  const feeds = LANDING.feeds[county] ??= {};
+  const show = (name) => (body) => {
+    feeds[name] = body;
+    feeds[`${name}At`] = Date.now();
+    renderLanding();
+  };
+  await Promise.all([read("flood-warnings", validWarnings).then(show("warnings")),
+    read("storm-reports", validStreets).then(show("streets"))]);
   LANDING.pending[county] = false;
-  LANDING.feeds[county] = { warnings, streets, at: Date.now() };
+  feeds.at = Date.now();
   renderLanding();
 }
 
@@ -1525,43 +1533,44 @@ function renderArea(id) {
   text($("#area-name"), `${place?.name ?? id} · ${countyView().name.replace(/ County$/, "")}`);
   text($("#change-area"), t.change);
   const view = $("#area-view");
-  const feeds = LANDING.feeds[state.county];
-  if (!feeds || Date.now() - feeds.at > FRESH_MS) void loadAreaFeeds(state.county);
-  if (!feeds) {
-    delete view.dataset.loaded;
-    delete view.dataset.key;
-    $("#element-lines").replaceChildren(Object.assign(document.createElement("li"), { className: "meta", textContent: t.loading }));
-    return;
-  }
-  view.dataset.loaded = state.county;
-  const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang, checkedAt: feeds.at });
-  // Rebuild only when the lines change: another county's feed arriving must not replace the buttons
-  // under a tap or a screen reader's place.
-  const key = JSON.stringify([state.lang, state.county, id, lines]);
-  if (view.dataset.key === key && $("#element-lines button")) return;
-  view.dataset.key = key;
-  const focused = document.activeElement?.closest?.("#element-lines button")?.dataset.force;
-  queueMicrotask(() => focused && $(`#element-lines button[data-force="${focused}"]`)?.focus({ preventScroll: true }));
-  $("#element-lines").replaceChildren(...lines.map((line) => {
-    const li = document.createElement("li");
-    li.className = "element-line";
-    li.dataset.force = line.force;
+  const feeds = LANDING.feeds[state.county] ?? {};
+  if (!feeds.at || Date.now() - feeds.at > FRESH_MS) void loadAreaFeeds(state.county);
+  if (feeds.at) view.dataset.loaded = state.county;
+  else delete view.dataset.loaded;
+  const lines = elementLines({ warnings: feeds.warnings, streets: feeds.streets, countyName: shortCounty(countyView().name),
+    lang: state.lang, checkedAt: feeds.warningsAt, streetsCheckedAt: feeds.streetsAt });
+  // Update each line in place: a feed arriving must not replace a button under a tap, or move keyboard focus.
+  const list = $("#element-lines");
+  for (const line of lines) {
+    const li = list.querySelector(`li[data-force="${line.force}"]`) ?? list.appendChild(elementLine(line.force));
     li.dataset.state = line.state;
-    const head = document.createElement("div");
-    head.className = "head";
     const name = state.config.labels[state.lang][line.force];
-    // The state is said in words by the line itself; screen readers also hear it named.
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "secondary search-element";
-    button.dataset.force = line.force;
-    button.textContent = t.search;
+    const button = li.querySelector("button");
+    text(button, t.search);
     button.setAttribute("aria-label", t.searchFull.replace("{element}", name));
-    head.append(symbol(line.state), Object.assign(document.createElement("b"), { textContent: name }),
-      Object.assign(document.createElement("span"), { className: "sr-only", textContent: t[line.state] }), button);
-    li.append(head, paragraph(line.text), paragraph(line.detail, "meta"));
-    return li;
-  }));
+    li.querySelector(".sym").replaceWith(symbol(line.state));
+    text(li.querySelector("b"), name);
+    // The state is said in words by the line itself; screen readers also hear it named.
+    text(li.querySelector(".sr-only"), line.state === "loading" ? "" : t[line.state]);
+    text(li.querySelector("p"), line.text);
+    text(li.querySelector("p.meta"), line.detail);
+  }
+}
+
+function elementLine(force) {
+  const li = document.createElement("li");
+  li.className = "element-line";
+  li.dataset.force = force;
+  const head = document.createElement("div");
+  head.className = "head";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary search-element";
+  button.dataset.force = force;
+  head.append(symbol("loading"), document.createElement("b"),
+    Object.assign(document.createElement("span"), { className: "sr-only" }), button);
+  li.append(head, paragraph(""), paragraph("", "meta"));
+  return li;
 }
 
 function initLanding() {

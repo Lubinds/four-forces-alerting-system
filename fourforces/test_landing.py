@@ -157,3 +157,40 @@ def test_a_late_feed_from_the_other_county_keeps_the_search_buttons(phone, serve
         assert phone.evaluate("() => window.waterButton.isConnected")
     finally:
         release.set()
+
+
+@pytest.mark.parametrize(("slow", "ready", "waiting"), [
+    ("STORM_REPORTS", ["air", "water", "fire"], ["land"]),
+    ("FLOOD_WARNINGS", ["land"], ["air", "water", "fire"]),
+])
+def test_a_slow_feed_holds_back_only_its_own_lines(phone, server, monkeypatch, slow, ready, waiting):
+    from threading import Event
+    alerts(monkeypatch, "Tropical Storm Warning")
+    release, feed = Event(), getattr(app, slow)
+
+    class Slow:
+        def get(self):
+            release.wait(20)
+            return feed.get()
+
+    monkeypatch.setattr(app, slow, Slow())
+    line = lambda force: phone.locator(f'#element-lines li[data-force="{force}"]')
+    try:
+        open_page(phone, server, "?lang=en&area=doral&county=miami-dade")
+        for force in ready:
+            expect(line(force)).not_to_have_attribute("data-state", "loading")
+        for force in waiting:
+            expect(line(force)).to_have_attribute("data-state", "loading")
+            expect(line(force)).to_contain_text("Checking official feeds…")
+            expect(line(force).locator("button")).to_be_enabled()  # A search need not wait for the free feed.
+        button = line(waiting[0]).locator("button")
+        button.focus()
+        handle = button.element_handle()
+        release.set()
+        phone.locator("#area-view[data-loaded]").wait_for()
+        for force in waiting:
+            expect(line(force)).not_to_have_attribute("data-state", "loading")
+        # The line filled in around its button: same element, and keyboard focus stayed on it.
+        assert handle.evaluate("el => el.isConnected && el === document.activeElement")
+    finally:
+        release.set()

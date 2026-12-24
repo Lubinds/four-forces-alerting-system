@@ -171,6 +171,7 @@ Times measure each coding step through verification. Gaps between steps are excl
 | M4.23 | **Done · S1** · Redesign step 7, accessibility (WCAG 2.2 AA, keyboard and accessibility tree). Fixed: focus fell to the page top after Search sources (now moves to the answer's heading); the whole answer was a live region (now one short status line); chips and area buttons lost focus when redrawn; place search had no feedback and Enter did nothing; no level-1 heading; standalone answer links were 15 px tall (now ≥ 24 px). Kept: 12 px map dots, since the place list offers the same choice. Not done: a real screen-reader pass on a phone. [test_accessibility.py](fourforces/test_accessibility.py), 6 tests. Full suites pass locally. Page: [docs/redesign/7-accessibility.md](docs/redesign/7-accessibility.md). Timed 13:13:54–13:21:58 EST. | 20–40 | 25 min | 8 min 4 s |
 | M4.24 | **Done · S1** · Redesign step 8, tests, screenshots and docs. README, user guide and specification describe the area landing, Search sources, Topic bar and keyboard focus; Get brief removed from the docs. After-screenshots and taps in `docs/redesign/after/`; before/after in `docs/redesign/8-summary.md`. CI fix: the NOAA and USGS map tests now wait for the chip's board to finish before counting searches (placeholder lines made `#result` visible early), and the Topic view placeholder test clicks directly. 497 pytest + 55 JS pass locally. | 14:58:43–15:05:57 EST | 30 min | 7 min 14 s |
 | M4.25 | **Done · S6** · Audit of browser tests for search-timing races. The "no new search" checks now wait for the search to finish. The Topic placeholder and NOAA predictions tests no longer freeze the thread that lets the browser's requests through (`wait_for_event`), which caused the intermittent failures. App fix: the area lines are rebuilt only when their content changes, so a late feed from the other county can't replace **Search sources** under a tap; covered by a new test in `test_landing.py` that fails without the fix. The "checked" time is now when the feed was read. 20 repeat runs of the timing tests, 498 pytest and 55 JS pass locally. | 15:23:26–about 15:46 and 20:07:00–20:13:44 EST | 20 min | about 29 min |
+| M4.26 | **Done · S6** · CI failure on Python 3.13 ([run 51480733471](https://github.com/Lubinds/four-forces-alerting-system/actions/runs/51480733471)): page tests called the live NWS street-report feed, and a slow answer held back the area summary (16 failed, 87 errors). `conftest.py` now fakes that feed for every test, and FEMA zone, panel and Census boundary lookups fail at once. Verified on 3.13 with outside lookups blocked and logged: 498 pass, no outside host requested. | 20:27:57–20:32:46 EST | — | 4 min 49 s |
 
 - [x] **M4 complete** — A12 passed with overlapping warning and FEMA geometry, unknown and unmapped zones, localized dates and independent switches.
 
@@ -372,7 +373,7 @@ Original estimate **30–60 min**, with a **45 min** target. Total actual time *
 
 ### Broader interface redesign
 
-- [ ] Front end UX/UI rework (`fourforces/web/`), with a design pass before any code (2–3 h):
+- [x] Front end UX/UI rework (`fourforces/web/`), with a design pass before any code (2–3 h). **Done December 23, 2026** in 9 steps, M4.16–M4.24: 1 h 30 min 49 s against the 3 h 55 min sum of step estimates. [Before and after](docs/redesign/8-summary.md). The original brief was:
   - Research: who opens it (resident on a phone, in Spanish, in a hurry) and the top tasks: "is anything happening near me?", "what about X?", "where do I check live?".
   - Information architecture: area-first landing (the four forces summary for my area), then drill into a topic; keep "unknown" honest and visible.
   - Mobile first: one column, large tap targets, sticky area picker; check at 360 px.
@@ -381,6 +382,7 @@ Original estimate **30–60 min**, with a **45 min** target. Total actual time *
   - Content: plain-language labels in EN/ES, short headlines, dates as "today / until Tue 16 Dec", source names before URLs.
   - Accessibility: WCAG AA contrast, keyboard and screen reader pass, `prefers-reduced-motion`, no color-only meaning.
   - Deliverables: wireframes for landing / topic / board, then implementation, screenshots in light/dark at 360 / 768 / 1280 px, tests for the new views.
+- [ ] Follow-up: test with a real screen reader (VoiceOver, and TalkBack on a phone). Step 7 checked the accessibility tree and keyboard only (30–45 min).
 
 ### Immigration policy and enforcement briefs
 
