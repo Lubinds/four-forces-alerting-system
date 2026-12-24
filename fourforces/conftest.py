@@ -111,6 +111,17 @@ def no_live_noaa_water(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_live_tide_gauges(monkeypatch):
+    """Every gauge reads below flood stage, a few minutes ago; tests set others through the returned dict."""
+    from datetime import datetime, timezone
+    from fakes.tide_gauges import gauge_response
+
+    levels = {}
+    monkeypatch.setattr(app, "TIDE_GAUGES", app.TideGaugeFeed(lambda: gauge_response(datetime.now(timezone.utc), levels)))
+    return levels
+
+
+@pytest.fixture(autouse=True)
 def no_live_noaa_tides(monkeypatch):
     from fakes.noaa_water import prediction_response
 

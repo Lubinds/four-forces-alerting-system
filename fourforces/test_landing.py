@@ -194,3 +194,70 @@ def test_a_slow_feed_holds_back_only_its_own_lines(phone, server, monkeypatch, s
         assert handle.evaluate("el => el.isConnected && el === document.activeElement")
     finally:
         release.set()
+
+
+def test_a_high_tide_near_the_place_raises_water_on_one_phone_screen(phone, server, monkeypatch, no_live_tide_gauges):
+    alerts(monkeypatch)
+    no_live_tide_gauges["HLIF1"] = "minor"
+    open_page(phone, server, "?lang=es&area=bal_harbour&county=miami-dade")
+    phone.locator("#area-view[data-loaded]").wait_for()
+    water = phone.locator('#element-lines li[data-force="water"]')
+    expect(water).to_have_attribute("data-state", "reported")
+    expect(water).to_contain_text("Marea en nivel de inundación menor · Haulover, a 1 km")
+    expect(phone.locator('#element-lines li[data-force="fire"]')).to_have_attribute("data-state", "none")
+    last = phone.locator("#element-lines .element-line").last.bounding_box()
+    assert last["y"] + last["height"] <= FOLD
+    measured = phone.evaluate(MEASURE)
+    assert not measured["sideways"] and measured["lowContrastItems"] == []
+
+
+def test_a_low_tide_fits_one_phone_screen_and_far_places_do_not_mention_it(phone, server, monkeypatch):
+    alerts(monkeypatch)
+    open_page(phone, server, "?lang=es&area=bal_harbour&county=miami-dade")
+    phone.locator("#area-view[data-loaded]").wait_for()
+    water = phone.locator('#element-lines li[data-force="water"]')
+    expect(water).to_contain_text("marea por debajo del nivel de inundación en Haulover, a 1 km")
+    expect(water).to_contain_text("no prueba que no haya riesgo")
+    last = phone.locator("#element-lines .element-line").last.bounding_box()
+    assert last["y"] + last["height"] <= FOLD
+    open_page(phone, server, "?lang=es&area=doral&county=miami-dade")
+    phone.locator("#area-view[data-loaded]").wait_for()
+    expect(water).not_to_contain_text("marea")
+
+
+def test_satellite_heat_from_across_the_county_line_raises_fire(phone, server, monkeypatch):
+    """Golden Beach is in Miami-Dade; the detection 2 km north is in Broward."""
+    from fakes.firms import boundaries, csv_text, rows
+    alerts(monkeypatch)
+
+    def fetch(product, key):
+        [row, _] = rows(product, datetime.now(timezone.utc))
+        return csv_text([{**row, "latitude": "25.985", "longitude": "-80.122"}])
+
+    monkeypatch.setattr(app, "FIRMS", app.FirmsFeed(fetch, boundaries=boundaries, credential=lambda: "test-only-key"))
+    open_page(phone, server, "?lang=en&area=golden_beach&county=miami-dade")
+    phone.locator("#area-view[data-loaded]").wait_for()
+    fire = phone.locator('#element-lines li[data-force="fire"]')
+    expect(fire).to_have_attribute("data-state", "reported")
+    expect(fire).to_contain_text("Satellite heat detection 2 km away")
+    expect(fire).to_contain_text("not a confirmed fire")
+
+
+def test_slow_readings_do_not_hold_back_the_alerts(phone, server, monkeypatch):
+    from threading import Event
+    alerts(monkeypatch, "Flood Watch")
+    release, tides = Event(), app.TIDE_GAUGES
+
+    class Slow:
+        def get(self):
+            release.wait(20)
+            return tides.get()
+
+    monkeypatch.setattr(app, "TIDE_GAUGES", Slow())
+    try:
+        open_page(phone, server, "?lang=en&area=bal_harbour&county=miami-dade")
+        expect(phone.locator('#element-lines li[data-force="water"]')).to_contain_text("Flood Watch")
+        assert phone.locator("#area-view[data-loaded]").count() == 0
+    finally:
+        release.set()
+    phone.locator("#area-view[data-loaded]").wait_for()

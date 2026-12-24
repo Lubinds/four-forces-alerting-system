@@ -10,7 +10,7 @@ from test_water_map import chrome, page, open_layers, choose_topic, choose_force
 def test_firms_off_by_default_both_counties_bilingual_mobile_and_direct_only(page, no_live_firms, web_clients):
     playwright.expect(page.locator(".firms-fire-pin")).to_have_count(0)
     playwright.expect(page.locator(".firms-pixel-footprint")).to_have_count(0)
-    assert no_live_firms == []
+    assert len(no_live_firms) == 2  # The area summary's one read of each satellite; the layer adds none.
     choose_topic(page, "fire", "firms_fire")
     playwright.expect(page.locator(".firms-fire-pin")).to_have_count(4)
     playwright.expect(page.locator(".firms-pixel-footprint")).to_have_count(4)
@@ -84,10 +84,15 @@ def test_firms_unconfigured_and_partial_provider_states_are_honest(page, monkeyp
 
 
 @pytest.mark.parametrize("page", [(1280, "light")], indirect=True)
-def test_firms_invalid_link_does_not_load_feed(page, no_live_firms):
-    page.goto(page.url.split("?", 1)[0] + "?force=fire&board_topic=firms_fire&county=unknown&lang=en")
+def test_firms_invalid_link_does_not_load_feed(page):
+    url = page.url.split("?", 1)[0]
+    page.goto("about:blank")  # Leave the fixture's valid page, whose area summary reads the feed.
+    requests = []
+    page.on("request", lambda req: requests.append(req.url) if "/api/firms" in req.url or "/api/tide-gauges" in req.url else None)
+    page.goto(url + "?force=fire&board_topic=firms_fire&county=unknown&lang=en")
     playwright.expect(page.locator("#result .error")).to_be_visible()
-    assert no_live_firms == []
+    page.wait_for_load_state("networkidle")
+    assert requests == []
 
 
 @pytest.mark.parametrize("page", [(360, "dark")], indirect=True)

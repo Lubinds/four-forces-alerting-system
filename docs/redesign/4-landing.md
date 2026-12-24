@@ -30,7 +30,7 @@ The most serious alert comes first: warning, then watch, then advisory, then sta
 - **The button label is "Search sources" / "Buscar fuentes",** placed beside the element name. It was "Search agencies and news" on its own row, but in Spanish that pushed Land 50 px past the first phone screen.
   - The full wording stays as the button's accessible name: "Search agencies and news: Water".
   - The state word ("Reported", "Nothing active"…) is read to screen readers. The visible sentence already says it in words.
-- **Fire uses NWS alerts only for now.** Water's NOAA and USGS gauge readings and Fire's NASA FIRMS detections stay on the map. Reading "normal" or "near me" from them needs thresholds and distances that aren't defined yet.
+- **Readings came later (M4.30).** At this step Water and Fire used NWS alerts only. Tide gauges and satellite detections now raise those lines under [approved rules](9-readings-proposal.md); USGS gauges stay on the map only.
 
 ## Measured (offline fakes, 360 × 812 and 1280 × 850)
 

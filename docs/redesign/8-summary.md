@@ -71,5 +71,5 @@ Page height after a search is not comparable. Before, it was one topic (about 2,
 
 - **A real screen-reader pass** (VoiceOver or TalkBack on a phone).
 - **Map dots stay 12 px.** The place list is the large-target alternative.
-- **Fire and Water lines use NWS alerts only.** NOAA, USGS and NASA readings need thresholds before they can say "normal near you".
+- **Fire and Water lines:** done in M4.30. Nearby tide gauges and satellite detections can raise them, under [approved rules](9-readings-proposal.md).
 - **Topic chip names** are unchanged (for example "Boil water").

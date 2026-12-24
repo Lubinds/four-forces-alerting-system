@@ -3,6 +3,7 @@ import { createFirmsOverlay, firmsDetails, firmsStatus } from "./firms-fire.mjs"
 //   GET /api/config               menus (areas, topics, labels)
 //   GET /api/flood-warnings?county  county notices and warning boundaries
 //   GET /api/storm-reports?county   current NWS street flood reports for the county
+//   GET /api/tide-gauges            NWS tide gauges with an official flood stage (area summary)
 //   GET /api/road-closures?county   official closure links, and closure status per pinned report
 //   (Boil water pins come from the places named in boil-water findings, added by the server to each answer.)
 //   GET /api/beach-sites?county     Florida Healthy Beaches sampling sites (no results; each links to its page)
@@ -1521,7 +1522,11 @@ async function loadAreaFeeds(county) {
     renderLanding();
   };
   await Promise.all([read("flood-warnings", validWarnings).then(show("warnings")),
-    read("storm-reports", validStreets).then(show("streets"))]);
+    read("storm-reports", validStreets).then(show("streets")),
+    // Readings from both counties: a place near the county line may be closest to the other side's.
+    read("tide-gauges", (body) => Array.isArray(body?.gauges)).then(show("tides")),
+    countyRequests("firms", (body) => Array.isArray(body?.detections)).then((results) =>
+      Object.values(results).filter(Boolean).flatMap((body) => body.detections)).then(show("detections"))]);
   LANDING.pending[county] = false;
   feeds.at = Date.now();
   renderLanding();
@@ -1537,7 +1542,8 @@ function renderArea(id) {
   if (!feeds.at || Date.now() - feeds.at > FRESH_MS) void loadAreaFeeds(state.county);
   if (feeds.at) view.dataset.loaded = state.county;
   else delete view.dataset.loaded;
-  const lines = elementLines({ warnings: feeds.warnings, streets: feeds.streets, countyName: shortCounty(countyView().name),
+  const lines = elementLines({ warnings: feeds.warnings, streets: feeds.streets, place, tides: feeds.tides,
+    detections: feeds.detections, countyName: shortCounty(countyView().name),
     lang: state.lang, checkedAt: feeds.warningsAt, streetsCheckedAt: feeds.streetsAt });
   // Update each line in place: a feed arriving must not replace a button under a tap, or move keyboard focus.
   const list = $("#element-lines");

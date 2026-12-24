@@ -26,6 +26,7 @@ if __package__:
     from . import brief as ff, keys
     from .beach_site_feed import BeachSiteFeed
     from .noaa_water_feed import NoaaWaterFeed
+    from .tide_gauge_feed import TideGaugeFeed
     from .noaa_prediction_feed import NoaaPredictionFeed
     from .usgs_water_feed import UsgsWaterFeed
     from .firms_feed import FirmsFeed
@@ -42,6 +43,7 @@ else:  # uv run fourforces/app.py
     import keys
     from beach_site_feed import BeachSiteFeed
     from noaa_water_feed import NoaaWaterFeed
+    from tide_gauge_feed import TideGaugeFeed
     from noaa_prediction_feed import NoaaPredictionFeed
     from usgs_water_feed import UsgsWaterFeed
     from firms_feed import FirmsFeed
@@ -68,6 +70,7 @@ STATIC = {  # Only these files are served.
     "/firms-fire.mjs": ("firms-fire.mjs", "text/javascript; charset=utf-8"),
     "/usgs-water.mjs": ("usgs-water.mjs", "text/javascript; charset=utf-8"),
     "/boil-water.mjs": ("boil-water.mjs", "text/javascript; charset=utf-8"),
+    "/area-readings.mjs": ("area-readings.mjs", "text/javascript; charset=utf-8"),
     "/area-summary.mjs": ("area-summary.mjs", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/vendor/leaflet.js": ("vendor/leaflet/leaflet.js", "text/javascript; charset=utf-8"),
@@ -90,6 +93,7 @@ STORM_REPORTS = StormReportFeed()
 ROAD_CLOSURES = RoadClosureFeed()
 BEACH_SITES = BeachSiteFeed()  # Florida Healthy Beaches sampling sites, without results.
 NOAA_WATER = NoaaWaterFeed()
+TIDE_GAUGES = TideGaugeFeed()
 NOAA_TIDES = NoaaPredictionFeed()
 USGS_WATER = UsgsWaterFeed()
 FIRMS = FirmsFeed()
@@ -191,6 +195,10 @@ class Handler(BaseHTTPRequestHandler):
                 reports = {**reports, **locate_county(reports["reports"], county), "county": county}
             status = 503 if reports["status"] == "unavailable" else 200
             self.send(status, json.dumps(reports, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+        elif url.path == "/api/tide-gauges":
+            # Every gauge at once: a place near the county line may be closest to the other county's.
+            # Its fixed list still answers during an outage, so the page can say "no recent reading".
+            self.send(200, json.dumps(TIDE_GAUGES.get()).encode(), "application/json; charset=utf-8")
         elif url.path == "/api/firms":
             try:
                 county = county_id(query)

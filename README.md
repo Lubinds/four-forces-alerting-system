@@ -122,7 +122,7 @@ Choosing a place reads only free feeds. **Search sources** searches all topics i
 
 ```mermaid
 flowchart TD
-    A["Choose a place"] --> B["Area summary from free NWS feeds: Air, Water, Fire, Land"]
+    A["Choose a place"] --> B["Area summary from free NWS and NASA feeds: Air, Water, Fire, Land"]
     B --> C["Search sources on one element"]
     L["Shared link with run=brief"] --> E["One topic"]
     C --> F["That element's topics in parallel"]
