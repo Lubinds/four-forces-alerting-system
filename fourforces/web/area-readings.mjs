@@ -6,9 +6,9 @@ export const TIDE_MS = 90 * 60000;
 export const HEAT_KM = 5;
 const LEVELS = ["no_flooding", "action", "minor", "moderate", "major"];
 
-// Steady heat sources, not wildfires. All 31 detections from November 25 to December 24, 2026 fell within
-// 0.55 km of this point in north Broward, on 15 different days. They stay on the map.
-export const STEADY_HEAT = [{ lat: 26.2807, lon: -80.155, km: 1 }];
+// Steady heat sources, not wildfires: the landfill gas flares at Monarch Hill, north Broward. From August 27 to
+// December 24, 2026 they were detected on 70 days, always within 0.68 km. They stay on the map.
+export const STEADY_HEAT = [{ lat: 26.2803, lon: -80.1539, km: 0.75 }];
 
 export function distanceKm(a, b) {
   const rad = Math.PI / 180;

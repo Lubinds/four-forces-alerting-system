@@ -56,7 +56,13 @@ The app already collects NASA FIRMS detections. They mark hot spots about 375 m 
 
 **The 24 hours and 5 km are our judgment, not a NASA rule.** NASA's FAQ refused automated access, so we could not check its advice on confidence levels. Before release we counted how often the rule fires on past days, to drop sites that trigger it constantly.
 
-**Result (November 25 to December 24, 2026):** all 31 detections in both counties came from one spot in north Broward (26.2807, -80.155), on 15 different days, all within 0.55 km of it. Without a filter, Coconut Creek, Deerfield Beach and Pompano Beach would have read "Reported" on about half of all days. The Fire line ignores detections within 1 km of that spot, so the rule would not have fired at all in those 30 days. The spot stays on the map. **The trade-off:** a real fire there would not raise the Fire line. We have not confirmed what the source is. The list is `STEADY_HEAT` in `web/area-readings.mjs`; recount it before the dry season.
+**Result (August 27 to December 24, 2026):** 124 of the 151 detections in the two-county search area came from one spot in north Broward, on 70 different days, all within 0.68 km of it. Without a filter, Coconut Creek, Deerfield Beach and Pompano Beach would have read "Reported" on more than half of all days.
+
+**What it is:** almost certainly the landfill gas flares at Monarch Hill Landfill (2700 Wiles Road). The [operator's fact sheet](https://www.wmsolutions.com/pdf/factsheet/MonarchHill.pdf) says the site burns its gas in an enclosed flare system, and aerial photos show three tall round stacks at 26.2803, -80.1539, about 90 m from the average detection. We have not confirmed the stacks with the operator or its air permit. The site's two power plants are 0.9 and 1.5 km away, too far to match.
+
+**Filter:** the Fire line ignores detections within 0.75 km of the flares (`STEADY_HEAT` in `web/area-readings.mjs`). They stay on the map. **The trade-off:** a real fire inside that circle, which includes part of the landfill, would not raise the Fire line. An NWS alert still would.
+
+**Everywhere else** the rule would have fired on 3 days in those 120: November 6 (Doral, Medley, Hialeah Gardens), November 9 (Fort Lauderdale, Wilton Manors, Lazy Lake) and November 22 (Dania Beach). Recount before the spring dry season.
 
 ## Rules that protect residents
 

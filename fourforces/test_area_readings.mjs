@@ -96,7 +96,7 @@ test("far, old, low-confidence and steady heat sources do not raise Fire, and no
   }
   const [site] = STEADY_HEAT;
   assert.equal(nearbyHeat(site, [heat(0, { lat: site.lat, lon: site.lon })], NOW), null);
-  assert.ok(nearbyHeat(site, [heat(0, { lat: site.lat + 0.02, lon: site.lon })], NOW));  // 2.2 km from it still counts.
+  assert.ok(nearbyHeat(site, [heat(0, { lat: site.lat + 0.009, lon: site.lon })], NOW));  // 1 km from it still counts.
 });
 
 test("readings wait for the alerts: a line still loading stays loading", () => {
