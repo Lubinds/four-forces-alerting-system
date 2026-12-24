@@ -389,7 +389,10 @@ def test_a11_fema_toggle_and_panel_dates_for_both_counties(page, monkeypatch, we
     playwright.expect(popup).to_contain_text("12086C0317L")
     playwright.expect(popup).to_contain_text("Sep 11, 2009")
     assert panel_calls[-1] == ("miami-dade", tuple(anchor["miami-dade"]))
-    page.locator(".leaflet-popup-close-button").last.click()
+    # By keyboard: the popup slides while the map pans to fit it, so a mouse click can miss the button.
+    # An open popup holds back new zones on purpose.
+    page.locator(".leaflet-popup-close-button").last.press("Enter")
+    playwright.expect(page.locator(".leaflet-popup")).to_have_count(0)
     calls.clear()
     page.evaluate("() => testMap.setView([26.121, -80.143], 14, {animate:false})")
     # Closing the popup can still reload the old view, so count only requests for the new one.

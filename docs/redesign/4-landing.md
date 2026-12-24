@@ -10,6 +10,7 @@ This step builds the **Start** and **Your area** views from the [approved struct
 - **Your area** (one tap on a place, or 0 taps on a return visit):
   - A sticky area bar with **Change**.
   - One line per element, with a symbol, the state read out to screen readers, one sentence, and the source and time.
+  - Since M4.27, each feed fills its own lines: slow street reports (Land) no longer hold back the storm alerts (Air, Water, Fire).
   - A **Search sources** button on each line runs that element's board. This is the same paid search as the element tile in Layers.
 - **The map, Layers and Get brief stay below, unchanged.** Choosing a map dot also opens Your area.
 
