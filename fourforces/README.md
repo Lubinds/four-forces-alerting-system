@@ -230,7 +230,7 @@ node --test fourforces/test_*.mjs              # browser module tests (layers, l
 
 ### Writing a test
 
-Pass fakes as `tavily_client=` and `claude_client=` to keep tests offline. `FakeTavily(results)` returns Tavily-shaped results, and `FakeClaude(output)` returns a structured summary. Both come from [`fakes/`](fakes/). See [`test_examples.py`](test_examples.py) for complete examples.
+Pass fakes as `tavily_client=` and `claude_client=` to keep tests offline. A test that tries to reach a live service [fails and names the host](../DEVOPS.md#no-live-network-calls-in-tests). `FakeTavily(results)` returns Tavily-shaped results, and `FakeClaude(output)` returns a structured summary. Both come from [`fakes/`](fakes/). See [`test_examples.py`](test_examples.py) for complete examples.
 
 ```python
 import brief as ff

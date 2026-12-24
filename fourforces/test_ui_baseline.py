@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from network_guard import CHROME_ARGS
+
 playwright = pytest.importorskip("playwright.sync_api", reason="Baseline uses the optional browser group")
 OUT = os.environ.get("FF_BASELINE_DIR")
 pytestmark = pytest.mark.skipif(not OUT, reason="Set FF_BASELINE_DIR to capture the UI baseline")
@@ -57,7 +59,7 @@ MEASURE = r"""() => {
 @pytest.fixture(scope="module")
 def chrome():
     with playwright.sync_playwright() as driver:
-        browser = driver.chromium.launch(channel="chrome")
+        browser = driver.chromium.launch(channel="chrome", args=CHROME_ARGS)
         yield browser
         browser.close()
 

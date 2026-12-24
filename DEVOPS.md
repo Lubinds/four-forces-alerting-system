@@ -17,6 +17,10 @@ uv run --locked fourforces/brief.py --replay fourforces/demo_board.json --html /
 
 Both HTML files must be nonempty and contain `FourForces Watch`. To match CI without changing the project environment, set `UV_PROJECT_ENVIRONMENT=/tmp/fourforces-ci-311` or `/tmp/fourforces-ci-313` and use `uv sync --locked --group browser --python 3.11` or `3.13` first; retain that environment setting for subsequent uv commands. Run browser suites sequentially on a development machine to avoid resource contention.
 
+## No live network calls in tests
+
+Every pytest test, locally and in CI, runs behind [`network_guard.py`](fourforces/network_guard.py). An outside connection is refused at once, and the test that made it fails with "Live network call blocked" and the host's name, even if the app handled the refusal. Chrome is started so that only the test server's address resolves. When you add a feed, add a fake for it in [`conftest.py`](fourforces/conftest.py) next to the other `no_live_…` fixtures. The guard does not cover the Node module tests or the replay commands.
+
 ## Troubleshooting
 
 - Missing Chrome or shared libraries: rerun the Playwright installation command. Tests launch the Chrome channel.

@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 import app
+from network_guard import CHROME_ARGS
 
 playwright = pytest.importorskip("playwright.sync_api", reason="Map tests use the optional browser group")
 SAMPLE = json.loads((Path(__file__).parent / "fakes/water_layers.json").read_text())
@@ -19,7 +20,7 @@ SEARCHES = {}  # Each page's brief and board requests, in order.
 @pytest.fixture(scope="module")
 def chrome():
     with playwright.sync_playwright() as driver:
-        browser = driver.chromium.launch(channel="chrome")
+        browser = driver.chromium.launch(channel="chrome", args=CHROME_ARGS)
         yield browser
         browser.close()
 

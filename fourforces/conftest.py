@@ -12,8 +12,19 @@ import app  # noqa: E402
 import brief  # noqa: E402
 from fakes import FakeClaude, FakeTavily  # noqa: E402
 from fakes.fixtures import CASES, claude_output, tavily_results  # noqa: E402
+from network_guard import NetworkGuard  # noqa: E402
 
 REAL_FETCH_NWS = brief.fetch_nws_alerts
+GUARD = NetworkGuard()
+GUARD.install()
+
+
+@pytest.fixture(autouse=True)
+def no_live_network():
+    """Fail any test that tries to leave this machine. First here, so it checks after every other fixture ends."""
+    yield GUARD
+    if attempts := GUARD.take():
+        pytest.fail("Live network call blocked; add a fake in conftest.py:\n" + "\n".join(attempts), pytrace=False)
 
 
 @pytest.fixture
