@@ -1534,7 +1534,7 @@ function renderArea(id) {
     return;
   }
   view.dataset.loaded = state.county;
-  const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang });
+  const lines = elementLines({ ...feeds, countyName: shortCounty(countyView().name), lang: state.lang, checkedAt: feeds.at });
   // Rebuild only when the lines change: another county's feed arriving must not replace the buttons
   // under a tap or a screen reader's place.
   const key = JSON.stringify([state.lang, state.county, id, lines]);

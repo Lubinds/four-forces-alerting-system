@@ -147,10 +147,11 @@ def test_a_late_feed_from_the_other_county_keeps_the_search_buttons(phone, serve
 
     monkeypatch.setattr(app, "BROWARD_WARNINGS", Late())
     try:
-        open_page(phone, server, "?lang=en&area=doral&county=miami-dade")
+        open_page(phone, server, "?lang=en")  # Start asks for both counties' alerts.
+        phone.locator('#place-list button[data-area="doral"]').click()
         phone.locator('#element-lines button[data-force="water"]').wait_for()
-        phone.evaluate("() => { window.waterButton = document.querySelector('#element-lines button[data-force=\"water\"]'); }")
-        with phone.expect_response(lambda response: "/api/flood-warnings" in response.url and "broward" in response.url):
+        phone.evaluate("""() => { window.waterButton = document.querySelector('#element-lines button[data-force="water"]'); }""")
+        with phone.expect_response(lambda response: "/api/flood-warnings?county=broward" in response.url):
             release.set()
         phone.wait_for_timeout(300)  # Let the page render what arrived.
         assert phone.evaluate("() => window.waterButton.isConnected")

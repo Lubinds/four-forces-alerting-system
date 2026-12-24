@@ -95,6 +95,19 @@ def test_capture_view(chrome, server, width, lang, scheme):
     (out / f"{stem}.json").write_text(json.dumps({"open": first, "brief": brief}, indent=1, ensure_ascii=False))
 
 
+def wait_for_event(tab, event, seconds=15):
+    """Wait for a server thread's event while the browser keeps running.
+
+    event.wait() would freeze this thread, which also lets the tab's routed requests through,
+    so the request that sets the event might never reach the server.
+    """
+    for _ in range(seconds * 20):
+        if event.is_set():
+            return
+        tab.wait_for_timeout(50)
+    raise AssertionError(f"The server did not get there within {seconds} s")
+
+
 def search_water(tab):
     """Doral, then its Water board: Get brief before the redesign (step 0), Search sources after (step 5)."""
     if tab.locator("#go").is_visible():

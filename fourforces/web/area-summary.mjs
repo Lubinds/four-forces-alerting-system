@@ -82,9 +82,9 @@ export function filterPlaces(places, query) {
  * streets: the county's /api/storm-reports answer, or null.
  * Returns [{force, state, text, detail}], where state is reported | none | failed | unchecked.
  */
-export function elementLines({ warnings, streets, countyName, lang, now = Date.now() }) {
+export function elementLines({ warnings, streets, countyName, lang, now = Date.now(), checkedAt = now }) {
   const t = SUMMARY_TEXT[lang];
-  const checked = fill(t.checked, { time: shortTime(now, lang, false) });
+  const checked = fill(t.checked, { time: shortTime(checkedAt, lang, false) });
   const okWarnings = warnings && ["ok", "stale"].includes(warnings.status);
   const lines = Object.entries(NOTICE_LAYERS).map(([force, layers]) => {
     if (!okWarnings) return { force, state: "failed", text: t.nwsFailed, detail: `NWS · ${checked}` };

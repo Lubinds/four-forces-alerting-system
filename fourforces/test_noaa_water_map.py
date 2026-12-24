@@ -3,6 +3,7 @@
 import pytest
 import app
 
+from test_ui_baseline import wait_for_event
 from test_water_map import chrome, page, settle, choose_force, choose_topic, open_layers, playwright  # noqa: F401
 
 
@@ -142,7 +143,7 @@ def test_slow_predictions_do_not_hold_back_observations_or_close_open_popup(page
     try:
         page.reload()
         choose_topic(page, "water", "noaa_water")
-        assert started.wait(2)
+        wait_for_event(page, started)
         page.locator('[title="NOAA · Virginia Key"]').press("Enter")
         popup = page.locator(".leaflet-popup-content").last
         playwright.expect(popup).to_contain_text("Observed level: 0.286 m · MLLW")
